@@ -1,0 +1,53 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+
+# Next.js / build output
+.next/
+out/
+build/
+dist/
+*.tsbuildinfo
+next-env.d.ts
+
+# Environment and secrets — never commit (docs/SECURITY.md §10)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Supabase local state
+supabase/.branches/
+supabase/.temp/
+supabase/.env
+
+# Testing
+coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Vercel / Sentry
+.vercel/
+.sentryclirc
+
+# Logs and OS/editor files
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+*.log
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# Claude Code personal settings (project settings in .claude/settings.json are committed)
+.claude/settings.local.json
+
+# Local data exports — never commit real customer data
+*.dump
+*.sql.gz
+exports/
