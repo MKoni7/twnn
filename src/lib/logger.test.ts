@@ -16,3 +16,15 @@ describe("logger redaction", () => {
     expect(s).not.toContain("416 555");
   });
 });
+
+describe("tracking token redaction (L-6)", () => {
+  const token = "abcDEF123456_-abcDEF123456xyz";
+  it("redacts t=<token> in bare query strings and free text", () => {
+    expect(redactString(`t=${token}`)).not.toContain(token);
+    expect(redactString(`failed for order ?t=${token}&x=1`)).not.toContain(token);
+    expect(redactString(`param &t=${token}`)).not.toContain(token);
+  });
+  it("leaves short or unrelated t= values alone", () => {
+    expect(redactString("format=json t=1")).toBe("format=json t=1");
+  });
+});

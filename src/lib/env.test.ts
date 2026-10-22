@@ -3,8 +3,8 @@ import { EnvError, parseServerEnv } from "./env";
 
 const base = {
   DATABASE_URL: "postgresql://u:p@127.0.0.1:54322/postgres",
-  NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon",
+  SUPABASE_URL: "http://127.0.0.1:54321",
+  SUPABASE_ANON_KEY: "anon",
   APP_BASE_URL: "http://localhost:3000",
 };
 

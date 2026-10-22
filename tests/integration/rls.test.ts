@@ -75,7 +75,12 @@ describe("RLS on every public table (M1 AC2)", () => {
 
   it("a signed-in non-admin user also gets error or zero rows on every table", async () => {
     const c = anonClient();
-    const { error: signInError } = await c.auth.signInWithPassword({ email: user.email, password: user.password });
+    const { error: signInError } = await c.auth.signInWithPassword({
+      email: user.email,
+      password: user.password,
+      // Supabase Auth CAPTCHA is on locally; Cloudflare's always-pass test secret accepts this dummy token.
+      options: { captchaToken: "XXXX.DUMMY.TOKEN.XXXX" },
+    });
     expect(signInError).toBeNull();
     const leaks: string[] = [];
     for (const t of tables) {

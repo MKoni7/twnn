@@ -6,14 +6,15 @@ const VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
 /**
  * Verifies a Turnstile token server-side. Fails closed on network errors.
- * With no TURNSTILE_SECRET_KEY and APP_ENV local/test, any non-empty token is accepted (warning logged).
+ * With no TURNSTILE_SECRET_KEY, any non-empty token is accepted only when APP_ENV is local/test AND
+ * NODE_ENV is not "production" (L-1); everywhere else a missing secret fails closed.
  */
 export async function verifyTurnstile(token: string | null | undefined, ip?: string): Promise<boolean> {
   if (!token) return false;
   const secret = serverEnv().TURNSTILE_SECRET_KEY;
   if (!secret) {
     const env = appEnv();
-    if (env === "local" || env === "test") {
+    if ((env === "local" || env === "test") && process.env.NODE_ENV !== "production") {
       logger.warn("Turnstile secret not configured; accepting token (local/test only).");
       return true;
     }

@@ -5,10 +5,10 @@ import { requireEnv } from "./load-env";
 const opts = { auth: { persistSession: false, autoRefreshToken: false } } as const;
 
 export const anonClient = (): SupabaseClient =>
-  createClient(requireEnv("NEXT_PUBLIC_SUPABASE_URL"), requireEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY"), opts);
+  createClient(requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_ANON_KEY"), opts);
 
 export const serviceClient = (): SupabaseClient =>
-  createClient(requireEnv("NEXT_PUBLIC_SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"), opts);
+  createClient(requireEnv("SUPABASE_URL"), requireEnv("SUPABASE_SERVICE_ROLE_KEY"), opts);
 
 export const randomPassword = (): string => `Pw-${randomBytes(18).toString("base64url")}`;
 

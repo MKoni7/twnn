@@ -9,6 +9,7 @@ if (publicEnv.sentryDsn) {
     dsn: publicEnv.sentryDsn,
     dataCollection: { ...SENTRY_DATA_COLLECTION, httpBodies: [] },
     beforeSend: (event) => sanitizeSentryEvent(event),
+    beforeSendTransaction: (event) => sanitizeSentryEvent(event),
     beforeBreadcrumb: (b) => (b.category === "ui.input" ? null : b),
   });
 }

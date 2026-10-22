@@ -9,10 +9,11 @@ export type AppEnv = (typeof APP_ENVS)[number];
 const optionalStr = z.string().min(1).optional();
 
 const ServerEnvSchema = z.object({
-  APP_ENV: z.enum(APP_ENVS).default("local"),
+  APP_ENV: z.enum(APP_ENVS),
   DATABASE_URL: z.string().min(1),
-  NEXT_PUBLIC_SUPABASE_URL: z.url(),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(1),
+  // Server-only: the browser never talks to Supabase (docs/SECURITY.md); these are not NEXT_PUBLIC_.
+  SUPABASE_URL: z.url(),
+  SUPABASE_ANON_KEY: z.string().min(1),
   APP_BASE_URL: z.url(),
 
   SUPABASE_SERVICE_ROLE_KEY: optionalStr,
@@ -35,6 +36,8 @@ const ServerEnvSchema = z.object({
   NEXT_PUBLIC_POSTHOG_HOST: optionalStr,
   TOKEN_HASH_PEPPER: optionalStr,
   LOCAL_STORAGE_DIR: optionalStr,
+  /** "1" to trust the left-most X-Forwarded-For entry (only behind a proxy that overwrites it). */
+  TRUST_PROXY_XFF: optionalStr,
   SEED_ADMIN_EMAIL: optionalStr,
   SEED_ADMIN_PASSWORD: optionalStr,
 });
@@ -54,7 +57,22 @@ const REQUIRED_DEPLOYED = [
   "R2_PUBLIC_BUCKET",
   "R2_PRIVATE_BUCKET",
   "NEXT_PUBLIC_ASSET_BASE_URL",
+  "TOKEN_HASH_PEPPER",
 ] as const;
+
+/**
+ * Fail-closed APP_ENV (L-1). Explicit value wins. Absent: on Vercel or with NODE_ENV=production it is
+ * derived from VERCEL_ENV (production -> production, preview -> staging) or undefined (caller errors);
+ * elsewhere (dev, tests) it is "local".
+ */
+export function deriveAppEnv(source: Record<string, string | undefined>): AppEnv | undefined {
+  const explicit = source.APP_ENV?.trim();
+  if (explicit) return APP_ENVS.find((e) => e === explicit);
+  if (!source.VERCEL && source.NODE_ENV !== "production") return "local";
+  if (source.VERCEL_ENV === "production") return "production";
+  if (source.VERCEL_ENV === "preview") return "staging";
+  return undefined;
+}
 
 export class EnvError extends Error {
   constructor(
@@ -75,6 +93,10 @@ export function parseServerEnv(source: Record<string, string | undefined>): Serv
   const cleaned: Record<string, string> = {};
   for (const [k, v] of Object.entries(source)) if (typeof v === "string" && v.trim() !== "") cleaned[k] = v;
 
+  if (cleaned.APP_ENV === undefined) {
+    const derived = deriveAppEnv(cleaned);
+    if (derived) cleaned.APP_ENV = derived;
+  }
   const result = ServerEnvSchema.safeParse(cleaned);
   const missing = new Set<string>();
   const invalid = new Set<string>();
@@ -101,7 +123,9 @@ export function serverEnv(): ServerEnv {
 
 /** APP_ENV alone, tolerant of an otherwise invalid environment (for loggers and guards). */
 export function appEnv(): AppEnv {
-  return APP_ENVS.find((e) => e === process.env.APP_ENV) ?? "local";
+  const derived = deriveAppEnv(process.env);
+  if (!derived) throw new EnvError(["APP_ENV"], []);
+  return derived;
 }
 
 /** Test helper: forget the memoized value. */

@@ -13,6 +13,7 @@ export async function register() {
         environment: env.APP_ENV,
         dataCollection: { ...SENTRY_DATA_COLLECTION, httpBodies: [] },
         beforeSend: (event) => sanitizeSentryEvent(event),
+        beforeSendTransaction: (event) => sanitizeSentryEvent(event),
       });
     }
   }

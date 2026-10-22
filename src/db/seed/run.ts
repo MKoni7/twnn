@@ -148,7 +148,7 @@ async function seedAdmin(tx: Tx): Promise<string> {
   if (!email || !password || !serviceKey) {
     return "skipped (set SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD and SUPABASE_SERVICE_ROLE_KEY to seed an admin)";
   }
-  const auth = createClient(env.NEXT_PUBLIC_SUPABASE_URL, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } }).auth.admin;
+  const auth = createClient(env.SUPABASE_URL, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } }).auth.admin;
 
   let authUserId: string | undefined;
   const created = await auth.createUser({ email, password, email_confirm: true });

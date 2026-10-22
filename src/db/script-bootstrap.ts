@@ -5,6 +5,10 @@
 import { existsSync } from "node:fs";
 import { registerHooks } from "node:module";
 import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+
+// A real file (not a data: URL) so drizzle-kit's CommonJS config loader can resolve it too.
+const STUB = pathToFileURL(resolve(process.cwd(), "src/db/server-only-stub.cjs")).href;
 
 const envFile = resolve(process.cwd(), ".env.local");
 if (existsSync(envFile)) process.loadEnvFile(envFile);
@@ -12,7 +16,7 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 registerHooks({
   resolve(specifier, context, nextResolve) {
     if (specifier === "server-only") {
-      return { url: "data:text/javascript,export default {}", format: "module", shortCircuit: true };
+      return { url: STUB, format: "commonjs", shortCircuit: true };
     }
     return nextResolve(specifier, context);
   },

@@ -1,5 +1,6 @@
 import "server-only";
 import { eq } from "drizzle-orm";
+import { connection } from "next/server";
 import { DomainError } from "@/contracts/results";
 import type { AdminSession } from "@/contracts/admin";
 import { db } from "@/db/client";
@@ -23,14 +24,30 @@ export async function authorizeAdminUser(userId: string | null): Promise<AdminSe
   return { adminId: row.id, authUserId: row.authUserId, email: row.email, displayName: row.displayName };
 }
 
+/** True when the user has a verified TOTP factor but the session has not completed the second step (L-3). */
+export function mfaStepUpRequired(factors: { factor_type: string; status: string }[] | undefined | null, currentLevel: string | null | undefined): boolean {
+  const enrolled = (factors ?? []).some((f) => f.factor_type === "totp" && f.status === "verified");
+  return enrolled && currentLevel !== "aal2";
+}
+
 /**
  * First call of every admin Server Action, Route Handler and page loader. Validates the session with the
  * Supabase Auth server (`getUser()`, not a cookie decode) and then requires an active admins row.
  */
 export async function requireAdmin(): Promise<AdminSession> {
+  // Admin data is per-request: never part of a prerender or prefetch render (Supabase reads the clock).
+  await connection();
   const supabase = await createSupabaseServerClient();
   const { data, error } = await supabase.auth.getUser();
-  return authorizeAdminUser(error ? null : (data.user?.id ?? null));
+  if (error || !data.user) throw new DomainError("UNAUTHORIZED", UNAUTHORIZED_MESSAGE);
+  // Optional MFA: an enrolled admin whose session is still aal1 is not authorized. (The MFA challenge UI is built later.)
+  if (data.user.factors?.some((f) => f.factor_type === "totp" && f.status === "verified")) {
+    const aal = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+    if (mfaStepUpRequired(data.user.factors, aal.error ? null : aal.data.currentLevel)) {
+      throw new DomainError("UNAUTHORIZED", UNAUTHORIZED_MESSAGE);
+    }
+  }
+  return authorizeAdminUser(data.user.id);
 }
 
 /** Like requireAdmin() but returns null instead of throwing UNAUTHORIZED. */

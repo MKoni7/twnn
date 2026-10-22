@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { publicEnv } from "./lib/client/public-env";
+import { serverEnv } from "./lib/env";
+import { authCookieOptions } from "./lib/supabase/cookie-options";
 
 // Convenience layer only: refreshes the Supabase session cookies and bounces anonymous visitors to the
 // login page. Authorization happens in requireAdmin() inside every admin entry point.
@@ -10,7 +11,9 @@ const NEXT_PATH = /^\/admin(\/[\w\-/]*)?$/;
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
-  const supabase = createServerClient(publicEnv.supabaseUrl!, publicEnv.supabaseAnonKey!, {
+  const env = serverEnv();
+  const supabase = createServerClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
+    cookieOptions: authCookieOptions(),
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll: (toSet, headers) => {

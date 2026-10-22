@@ -10,8 +10,11 @@ const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
 const URL_QUERY = /(\bhttps?:\/\/[^\s"'?#]+|\B\/[\w\-./]+)\?[^\s"'#]*/g;
 const PHONE = /\+?\d[\d\s().-]{8,}\d/g;
 
+/** Tracking tokens appear as `t=<token>` even outside URLs (e.g. in a bare query string). */
+const TOKEN_PARAM = /([?&]|\b)t=[A-Za-z0-9_-]{20,}/g;
+
 export function redactString(value: string): string {
-  return value.replace(URL_QUERY, "$1?[redacted]").replace(EMAIL, "[email]").replace(PHONE, "[phone]");
+  return value.replace(URL_QUERY, "$1?[redacted]").replace(TOKEN_PARAM, "$1t=[redacted]").replace(EMAIL, "[email]").replace(PHONE, "[phone]");
 }
 
 export function redact(value: unknown, depth = 0): unknown {
@@ -25,9 +28,19 @@ export function redact(value: unknown, depth = 0): unknown {
   return out;
 }
 
+/** Logging must never throw; an undeterminable environment is treated as production. */
+function safeAppEnv() {
+  try {
+    return appEnv();
+  } catch {
+    return "production";
+  }
+}
+
 function emit(level: Level, message: string, context?: Record<string, unknown>) {
   const entry = { level, time: new Date().toISOString(), message: redactString(message), ...(context ? { context: redact(context) } : {}) };
-  const line = appEnv() === "production" || appEnv() === "staging" ? JSON.stringify(entry) : `[${level}] ${entry.message}${context ? " " + JSON.stringify(entry.context) : ""}`;
+  const env = safeAppEnv();
+  const line = env === "production" || env === "staging" ? JSON.stringify(entry) : `[${level}] ${entry.message}${context ? " " + JSON.stringify(entry.context) : ""}`;
   (level === "error" ? console.error : level === "warn" ? console.warn : console.log)(line);
 }
 

@@ -109,7 +109,9 @@ export async function listProducts(query: ProductListQuery & { maxPriceCents?: n
 
   const where: SQL[] = [VISIBLE];
   if (q.category) where.push(sql`(c.slug = ${q.category} or pc.slug = ${q.category})`);
-  if (q.audience) where.push(sql`p.audience = ${q.audience}`);
+  // D-D13: Men and Women also include Unisex; the Unisex filter shows Unisex only.
+  if (q.audience === "unisex") where.push(sql`p.audience = 'unisex'`);
+  else if (q.audience) where.push(sql`p.audience in (${q.audience}, 'unisex')`);
   if (q.minPrice !== undefined) where.push(sql`fp.from_price >= ${q.minPrice * 100}`);
   if (q.maxPrice !== undefined) where.push(sql`fp.from_price <= ${q.maxPrice * 100}`);
   if (maxPriceCents !== undefined) where.push(sql`fp.from_price < ${Math.trunc(maxPriceCents)}`);

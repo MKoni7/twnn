@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "web-dev", "runtimeExecutable": "pnpm", "runtimeArgs": ["exec", "next", "dev", "--port", "3300"], "port": 3300 }
+  ]
+}
