@@ -48,5 +48,17 @@ export type PublicOrderActions = {
   requestTrackingLink(input: unknown, ctx: PublicRequestContext): Promise<ActionResult<{ sent: true }>>;
 };
 
+// M5 custom item requests. Images are uploaded first, one per request, to
+// POST /api/uploads/request-image (multipart field `file`, plus `turnstileToken` on the
+// first upload is NOT required — the route is rate limited per IP), which responds
+// `{ ok: true, uploadId }` or `{ ok: false, error: { code, message } }`. The ids go into
+// CustomRequestInput.imageUploadIds; unattached uploads expire after 1 hour.
+export type UploadResponse = { ok: true; uploadId: string } | { ok: false; error: { code: string; message: string } };
+
+export type PublicCustomRequestActions = {
+  /** CustomRequestInput: Turnstile + rate limit → customer upsert → request + images in one tx → email after commit. */
+  submitCustomRequest(input: unknown, ctx: PublicRequestContext): Promise<ActionResult<{ reference: string }>>;
+};
+
 // Re-exported for convenience of implementers.
 export type { AcceptQuoteInput, OrderRequestInput, QuoteCartInput, TrackLookupInput };
