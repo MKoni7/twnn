@@ -99,6 +99,8 @@ Full payment (products + logistics) before any item enters a purchasing batch. M
 | D-O10 | Google Workspace timing; payment provider (Stripe) timing; direct-shipping policy; refined freight model; notification cadence (handoff §67) | Later features | Later |
 | D-O11 | Accepted manual payment methods and instructions text | Awaiting-payment page copy | M4 |
 
+**D-P13 — Engine edge-case rulings** (M2): a purchasing line with any null actual input is excluded whole from actual acquisition and each null is listed in `missing`; actual acquisition is rounded half-up per purchasing line then summed; the M6 profit service must treat an order with no purchasing lines or no haul allocations as `incomplete` (the engine only flags nulls); negative half-up rounds away from zero; override exactly at cost warns `BELOW_MIN_PROFIT` only; empty logistics input is an error (callers never estimate an empty cart); a recorded 0 g weight is a real value; haul allocation returns one row per order.
+
 ## Owner-delegated rulings (2026-10-22)
 
 On 2026-10-22 the owner pre-approved all pending approvals and asked the orchestrator to build the full site, listing every ruling made on their behalf for later review. These rulings resolve the OPEN items above **provisionally**; each is status **DELEGATED** (treat as APPROVED until the owner changes it). All copy written under these rulings is marked as draft in the admin settings so it is easy to replace.
