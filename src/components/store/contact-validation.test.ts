@@ -23,6 +23,17 @@ describe("validateContact", () => {
   });
 });
 
+describe("name characters", () => {
+  it("allows letters, marks, apostrophes, dots, hyphens and spaces", () => {
+    expect(validateContact({ ...base, firstName: "Mary-Jane", lastName: "O'Brien Jr." })).toEqual({});
+    expect(validateContact({ ...base, firstName: "José", lastName: "Nguyễn" })).toEqual({});
+  });
+  it("rejects digits and symbols", () => {
+    expect(validateContact({ ...base, firstName: "Ada1" }).firstName).toBe("Use letters only.");
+    expect(validateContact({ ...base, lastName: "L<script>" }).lastName).toBe("Use letters only.");
+  });
+});
+
 describe("contactPayload", () => {
   it("omits blank optional fields and trims", () => {
     expect(contactPayload({ ...base, firstName: " Ada " })).toEqual({ firstName: "Ada", lastName: "L", preferredContact: "email", email: "a@b.co" });
