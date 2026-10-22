@@ -98,8 +98,11 @@ async function ProductContent({ params }: PageProps<"/product/[slug]">) {
 
       <section aria-labelledby="reviews-heading" className="mt-16 max-w-2xl">
         <h2 id="reviews-heading" className="text-xl font-semibold tracking-tight">
-          Reviews
+          Reviews{product.reviewSummary.count > 0 ? ` (${product.reviewSummary.count})` : ""}
         </h2>
+        {product.reviewSummary.count > 0 && product.reviewSummary.averageStars !== null ? (
+          <p className="mt-1 text-sm text-muted-foreground">Average {product.reviewSummary.averageStars.toFixed(1)} out of 5 from verified purchases.</p>
+        ) : null}
         <ReviewList reviews={reviews} />
       </section>
     </>

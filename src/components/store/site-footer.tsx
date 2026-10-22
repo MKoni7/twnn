@@ -20,6 +20,7 @@ export function SiteFooter() {
             <li><Link className={linkClass} href="/under-50">Under $50</Link></li>
             <li><Link className={linkClass} href="/request-item">Request an Item</Link></li>
             <li><Link className={linkClass} href="/how-it-works">How it works</Link></li>
+            <li><Link className={linkClass} href="/track">Track an order</Link></li>
           </ul>
         </nav>
         <nav aria-label="Legal" className="space-y-2">
