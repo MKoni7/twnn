@@ -1,7 +1,8 @@
 import type { Audience, BulkClass, SupplierPlatform, ValueTier } from "../../contracts/enums";
 
 // Synthetic, lawful, UNBRANDED seed catalogue. No real suppliers, URLs or people.
-// Costs are CNY fen; tier prices are intentionally NOT seeded (the M2 engine prices them).
+// Costs are CNY fen; tier prices are intentionally NOT seeded (the pricing service prices them via the M2 engine).
+// All products are published after pricing except those marked `draft`.
 // Per-product weights are synthetic estimates, only where the category has no default weight.
 
 export const CANARY = {
@@ -47,6 +48,8 @@ export type SeedProduct = {
   colours: string[];
   tiers: SeedTier[];
   canary?: boolean;
+  /** Stays `draft` after seeding so draft-hiding is testable. */
+  draft?: boolean;
 };
 
 const single = (valueTier: ValueTier, costFen: number, comparable?: number): SeedTier[] => [
@@ -72,7 +75,7 @@ export const SEED_PRODUCTS: SeedProduct[] = [
   { slug: "long-sleeve-pocket-tee", name: "Long sleeve pocket tee", description: "Cotton long sleeve with chest pocket.", category: "t-shirts", audience: "men", supplier: "Seed Supplier A (synthetic)", platform: "taobao", sizes: apparel, colours: ["Olive", "Sand"], tiers: single("standard", 4100, 3500) },
   { slug: "fleece-pullover-hoodie", name: "Fleece pullover hoodie", description: "Midweight fleece hoodie with kangaroo pocket.", category: "hoodies", audience: "unisex", supplier: "Seed Supplier A (synthetic)", platform: "taobao", sizes: apparel, colours: ["Black", "Charcoal", "Cream"], tiers: two([9800, 8000], [13800, 11000]) },
   { slug: "zip-up-hoodie", name: "Zip-up hoodie", description: "Full-zip cotton blend hoodie.", category: "hoodies", audience: "men", supplier: "Seed Supplier A (synthetic)", platform: "taobao", sizes: apparel, colours: ["Black", "Navy"], tiers: single("standard", 10500, 8500) },
-  { slug: "cropped-pullover-hoodie", name: "Cropped pullover hoodie", description: "Cropped fit hoodie.", category: "hoodies", audience: "women", supplier: "Seed Supplier A (synthetic)", platform: "taobao", sizes: ["XS", "S", "M", "L"], colours: ["Pink", "Grey"], tiers: single("standard", 9200) },
+  { slug: "cropped-pullover-hoodie", name: "Cropped pullover hoodie", description: "Cropped fit hoodie.", category: "hoodies", audience: "women", draft: true, supplier: "Seed Supplier A (synthetic)", platform: "taobao", sizes: ["XS", "S", "M", "L"], colours: ["Pink", "Grey"], tiers: single("standard", 9200) },
   { slug: "straight-leg-chino-pants", name: "Straight-leg chino pants", description: "Cotton twill chinos.", category: "pants", audience: "men", weightG: 520, supplier: "Seed Supplier A (synthetic)", platform: "taobao", sizes: ["30", "32", "34", "36"], colours: ["Khaki", "Black"], tiers: single("standard", 8800, 7000) },
   { slug: "wide-leg-cargo-pants", name: "Wide-leg cargo pants", description: "Relaxed cargo pants with side pockets.", category: "pants", audience: "unisex", weightG: 640, supplier: "Seed Supplier A (synthetic)", platform: "taobao", sizes: apparel, colours: ["Olive", "Black"], tiers: two([11000, 9000], [15000, 12000]) },
   { slug: "tapered-jogger-sweatpants", name: "Tapered jogger sweatpants", description: "Fleece-lined joggers.", category: "sweatpants", audience: "unisex", weightG: 560, supplier: "Seed Supplier A (synthetic)", platform: "taobao", sizes: apparel, colours: ["Grey", "Black"], tiers: single("basic", 7600) },
@@ -81,7 +84,7 @@ export const SEED_PRODUCTS: SeedProduct[] = [
   { slug: "canvas-low-top-sneakers", name: "Canvas low-top sneakers", description: "Vulcanised canvas sneakers.", category: "sneakers", audience: "unisex", supplier: "Seed Supplier B (synthetic)", platform: "1688", sizes: ["36", "37", "38", "39", "40", "41", "42"], colours: ["Black", "White"], tiers: single("basic", 9800) },
   { slug: "running-style-trainers", name: "Running-style trainers", description: "Lightweight mesh trainers.", category: "sneakers", audience: "men", supplier: "Seed Supplier B (synthetic)", platform: "1688", sizes: ["40", "41", "42", "43", "44", "45"], colours: ["Grey", "Black"], tiers: single("strong_value", 17500, 15000) },
   { slug: "reversible-leather-belt", name: "Reversible leather belt", description: "Black/brown reversible belt, plain buckle.", category: "belts", audience: "unisex", weightG: 150, supplier: "Seed Supplier C (synthetic)", platform: "weidian", sizes: ["100 cm", "110 cm", "120 cm"], colours: ["Black/Brown"], tiers: single("basic", 3600) },
-  { slug: "canvas-web-belt", name: "Canvas web belt", description: "Adjustable canvas belt.", category: "belts", audience: "unisex", weightG: 120, supplier: "Seed Supplier C (synthetic)", platform: "weidian", sizes: ["One size"], colours: ["Olive", "Black"], tiers: single("basic", 2400) },
+  { slug: "canvas-web-belt", name: "Canvas web belt", description: "Adjustable canvas belt.", category: "belts", audience: "unisex", draft: true, weightG: 120, supplier: "Seed Supplier C (synthetic)", platform: "weidian", sizes: ["One size"], colours: ["Olive", "Black"], tiers: single("basic", 2400) },
   { slug: "wool-blend-beanie", name: "Wool-blend beanie", description: "Ribbed knit beanie.", category: "hats", audience: "unisex", weightG: 90, supplier: "Seed Supplier C (synthetic)", platform: "weidian", sizes: ["One size"], colours: ["Black", "Grey", "Camel"], tiers: single("standard", 2200) },
   { slug: "everyday-nylon-backpack", name: "Everyday nylon backpack", description: "Water-resistant 20 L daypack.", category: "backpacks", audience: "unisex", weightG: 620, supplier: "Seed Supplier C (synthetic)", platform: "weidian", sizes: [], colours: ["Black", "Navy"], tiers: two([8800, 7500], [12800, 10500]) },
   { slug: "heavy-canvas-tote", name: "Heavy canvas tote", description: "Natural canvas tote bag with inner pocket.", category: "tote-bags", audience: "unisex", weightG: 380, supplier: "Seed Supplier C (synthetic)", platform: "weidian", sizes: [], colours: ["Natural", "Black"], tiers: single("basic", 3900) },

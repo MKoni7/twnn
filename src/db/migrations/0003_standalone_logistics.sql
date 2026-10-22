@@ -1,0 +1,2 @@
+ALTER TABLE "products" ADD COLUMN "standalone_logistics_cents" bigint;--> statement-breakpoint
+ALTER TABLE "products" ADD CONSTRAINT "products_standalone_logistics_chk" CHECK ("products"."standalone_logistics_cents" >= 0);
