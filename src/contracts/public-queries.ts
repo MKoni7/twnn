@@ -38,6 +38,8 @@ export type PublicQueries = {
   getProductBySlug(slug: string): Promise<PublicProduct | null>;
   /** Up to `limit` active products for the home page, newest first. */
   listFeaturedProducts(limit: number): Promise<PublicProductCard[]>;
+  /** Cards for the given ids (wishlist); unknown/inactive ids are omitted. At most 100 ids. */
+  getProductCardsByIds(ids: string[]): Promise<PublicProductCard[]>;
   /** Distinct sizes across active variants, for the size filter. */
   listSizeOptions(): Promise<string[]>;
   /** Approved reviews (empty until M7). */
