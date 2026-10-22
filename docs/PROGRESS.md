@@ -23,6 +23,11 @@ Done:
 Verification evidence (M1): `pnpm lint` clean; `pnpm typecheck` clean; `pnpm test` 272 passed; `pnpm test:integration` 38 passed (RLS on 35/35 tables, 0 policies, anon denied everywhere; auth rejections; settings insert-only; schema triggers); `pnpm build` ok; `pnpm test:e2e` 18 passed (desktop + mobile: health, headers, redirects, generic login error, admin login/logout, non-admin rejected); `pnpm audit --prod` clean after moving shadcn to devDependencies.
 Verification evidence (M2): 178 engine tests, every handoff example named; coverage 100% statements/branches/functions/lines of `src/domain/{money,fx,pricing,shipping,profit}`.
 
+### Resume point (2026-10-22, usage limit)
+- Committed: M3 backend data layer, M3 storefront, M4 storefront flows (frontend only), contracts for M3/M4.
+- In flight when paused: backend-builder doing M1 security fixes (cookies httpOnly/Secure, server-only SUPABASE_URL/ANON_KEY, Auth CAPTCHA, login limits, APP_ENV fail-closed, IP source, pepper, log scrubbing, db:generate fix) then M3 admin catalogue — its edits in src/lib, src/proxy.ts, src/app/admin, tests/support are uncommitted; verify (`pnpm verify`, `pnpm test:e2e`) before committing.
+- Next: backend M4 services `@/server/services/public-orders` (PublicOrderActions) + admin Orders; check real 404 status on `/order/[n]` with a wrong token; then M5–M8 per IMPLEMENTATION_PLAN.
+
 ## Earlier log
 
 ### 2026-10-21 — M0: architecture, documentation, agents
