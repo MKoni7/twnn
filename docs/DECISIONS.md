@@ -116,6 +116,8 @@ On 2026-10-22 the owner pre-approved all pending approvals and asked the orchest
 **D-D9 (D-O9) USD** stays deferred; CAD only.
 **D-D10 (D-O10) Later timings** (Workspace, Stripe, direct shipping, refined freight model, notification cadence) stay deferred; EMAIL.md defaults apply.
 **D-D11 (D-O11) Payment methods:** Interac e-Transfer and cash (plus "other" for admin use). Draft instructions: "Send an Interac e-Transfer for the quoted total to the email shown in your quote, with your order number in the message. We'll confirm on this page once it's received." The recipient email is a setting the owner fills in.
+**D-D13 Audience filter:** Men and Women filters also include Unisex products (Unisex filter shows Unisex only).
+**D-D14 Security review M1 rulings:** Supabase URL/anon key are server-only env (`SUPABASE_URL`, `SUPABASE_ANON_KEY`); Supabase Auth CAPTCHA (Turnstile) protects password login directly; session cookies httpOnly + Secure outside local; login limited per IP, per account and globally; `APP_ENV` must be set when deployed; standalone logistics is precomputed on `products.standalone_logistics_cents` at pricing time (products without a resolvable weight stay hidden).
 **D-D12 Proposed defaults confirmed:** D-P1…D-P12 are treated as APPROVED.
 
 ## Deferred beyond V1 (handoff §61)
