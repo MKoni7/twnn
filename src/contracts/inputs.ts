@@ -131,6 +131,168 @@ export const SaveSettingsInput = z.strictObject({
   note: requiredText(500),
 });
 
+// ── Storefront query (searchParams → validated filters; M3) ─────────────────
+
+export const PRODUCT_SORTS = ["newest", "price_asc", "price_desc"] as const;
+const boolParam = z.union([z.boolean(), z.enum(["1", "true", "0", "false"]).transform((v) => v === "1" || v === "true")]);
+
+export const ProductListQuery = z.object({
+  category: z.string().regex(/^[a-z0-9-]{1,80}$/).optional(),
+  audience: z.enum(["men", "women", "unisex"]).optional(),
+  minPrice: z.coerce.number().int().min(0).max(100000).optional(),
+  maxPrice: z.coerce.number().int().min(0).max(100000).optional(),
+  size: z.string().trim().max(20).optional(),
+  verified: boolParam.optional(),
+  q: z.string().trim().max(100).optional(),
+  sort: z.enum(PRODUCT_SORTS).default("newest"),
+  page: z.coerce.number().int().min(1).max(500).default(1),
+});
+// Unknown search params are ignored (not strict) so shared links never 400.
+
+// ── Admin catalogue inputs (M3). Money is typed by admins as decimal text and
+// converted to cents/fen server-side via src/domain/money. ─────────────────
+
+/** CAD dollars as typed, e.g. "12" or "12.50". */
+export const CadAmountInput = z.string().trim().regex(/^\d{1,7}(\.\d{1,2})?$/, "Enter an amount like 12.50");
+/** CNY as typed, e.g. "130" or "7777.77". */
+export const CnyAmountInput = z.string().trim().regex(/^\d{1,7}(\.\d{1,2})?$/, "Enter an amount like 130.00");
+const slugText = z.string().trim().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, "Lowercase letters, numbers and dashes").max(120);
+const optionalHttpsUrl = z.union([z.literal(""), httpsUrl]).optional();
+const gramsInput = z.coerce.number().int().min(1).max(50000);
+
+export const CategoryInput = z.strictObject({
+  id: z.uuid().optional(),
+  parentId: z.uuid().nullable(),
+  name: requiredText(80),
+  slug: slugText,
+  sortOrder: z.coerce.number().int().min(0).max(10000).default(0),
+  defaultWeightG: gramsInput.nullable(),
+  defaultBulkClass: z.enum(["compact", "normal", "bulky"]).nullable(),
+  active: z.boolean().default(true),
+});
+
+export const SupplierInput = z.strictObject({
+  id: z.uuid().optional(),
+  name: requiredText(120),
+  platform: z.enum(["yupoo", "taobao", "weidian", "1688", "direct", "other"]),
+  contact: optionalText(200),
+  url: optionalHttpsUrl,
+  specialization: optionalText(200),
+  reliability: z.coerce.number().int().min(1).max(5).nullable(),
+  processingSpeedDays: z.coerce.number().int().min(0).max(365).nullable(),
+  domesticShippingNotes: optionalText(LIMITS.noteMax),
+  qualityNotes: optionalText(LIMITS.noteMax),
+  notes: optionalText(LIMITS.noteMax),
+});
+
+export const ProductInput = z.strictObject({
+  id: z.uuid().optional(),
+  name: requiredText(160),
+  slug: slugText,
+  description: optionalText(5000),
+  categoryId: z.uuid(),
+  audience: z.enum(["men", "women", "unisex"]),
+  brand: optionalText(80),
+  isVerifiedQuality: z.boolean().default(false),
+  internal: z.strictObject({
+    estimatedWeightG: gramsInput.nullable(),
+    bulkClass: z.enum(["compact", "normal", "bulky"]),
+    shippingClass: z.enum(["standard", "priority_only"]).default("standard"),
+    boxRemoval: z.boolean().default(false),
+    notes: optionalText(LIMITS.noteMax),
+  }),
+});
+
+export const TierInput = z.strictObject({
+  id: z.uuid().optional(),
+  productId: z.uuid(),
+  code: z.string().trim().regex(/^[a-z0-9_]{1,40}$/),
+  displayName: requiredText(80),
+  description: optionalText(1000),
+  isCustomerFacing: z.boolean(),
+  sortOrder: z.coerce.number().int().min(0).max(1000).default(0),
+  active: z.boolean().default(true),
+  pricing: z.strictObject({
+    valueTier: z.enum(["basic", "standard", "strong_value", "premium_opportunity"]),
+    comparableRetail: CadAmountInput.nullable(),
+    manualOverridePrice: CadAmountInput.nullable(),
+    overrideReason: optionalText(500),
+  }),
+});
+
+export const SourceInput = z.strictObject({
+  id: z.uuid().optional(),
+  tierId: z.uuid(),
+  supplierId: z.uuid(),
+  role: z.enum(["primary", "backup"]),
+  sourceUrl: optionalHttpsUrl,
+  platform: z.enum(["yupoo", "taobao", "weidian", "1688", "direct", "other"]),
+  costCny: CnyAmountInput,
+  estimatedDomesticCny: CnyAmountInput,
+  notes: optionalText(LIMITS.noteMax),
+  active: z.boolean().default(true),
+});
+
+export const GenerateVariantsInput = z.strictObject({
+  productId: z.uuid(),
+  sizes: z.array(requiredText(20)).max(30),
+  colours: z.array(requiredText(40)).max(30),
+});
+
+export const VariantUpdateInput = z.strictObject({
+  id: z.uuid(),
+  availability: z.enum(["available", "check_availability", "unavailable"]),
+  weightOverrideG: gramsInput.nullable(),
+  sortOrder: z.coerce.number().int().min(0).max(1000),
+  active: z.boolean(),
+});
+
+export const ProductImageAttachInput = z.strictObject({
+  productId: z.uuid(),
+  /** Id returned by POST /api/uploads/public-image. */
+  uploadId: z.uuid(),
+  alt: requiredText(200),
+  tierId: z.uuid().nullable(),
+  colour: optionalText(40),
+});
+
+export const ProductStatusInput = z.strictObject({
+  productId: z.uuid(),
+  status: z.enum(["draft", "active", "inactive", "archived"]),
+});
+
+export const AttestBrandInput = z.strictObject({
+  productId: z.uuid(),
+  /** Admin confirms the branded goods are genuine/authorized (D-21). */
+  confirm: z.literal(true),
+});
+
+export const ShippingRouteInput = z.strictObject({
+  id: z.uuid().optional(),
+  name: requiredText(120),
+  routeClass: z.enum(["economy", "standard_air", "priority"]),
+  active: z.boolean().default(true),
+  notes: optionalText(LIMITS.noteMax),
+});
+
+export const ApplyRepricingInput = z.strictObject({
+  /** The settings version the admin previewed; rejected with CONFLICT if no longer current. */
+  settingsVersionId: z.coerce.number().int().positive(),
+});
+
+export type ProductListQuery = z.infer<typeof ProductListQuery>;
+export type CategoryInput = z.infer<typeof CategoryInput>;
+export type SupplierInput = z.infer<typeof SupplierInput>;
+export type ProductInput = z.infer<typeof ProductInput>;
+export type TierInput = z.infer<typeof TierInput>;
+export type SourceInput = z.infer<typeof SourceInput>;
+export type GenerateVariantsInput = z.infer<typeof GenerateVariantsInput>;
+export type VariantUpdateInput = z.infer<typeof VariantUpdateInput>;
+export type ProductImageAttachInput = z.infer<typeof ProductImageAttachInput>;
+export type ProductStatusInput = z.infer<typeof ProductStatusInput>;
+export type AttestBrandInput = z.infer<typeof AttestBrandInput>;
+export type ShippingRouteInput = z.infer<typeof ShippingRouteInput>;
+export type ApplyRepricingInput = z.infer<typeof ApplyRepricingInput>;
 export type CartLineInput = z.infer<typeof CartLineInput>;
 export type QuoteCartInput = z.infer<typeof QuoteCartInput>;
 export type ContactInput = z.infer<typeof ContactInput>;
