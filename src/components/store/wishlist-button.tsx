@@ -1,0 +1,68 @@
+"use client";
+
+import { HeartIcon } from "lucide-react";
+import { useMemo } from "react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { parseWishlist } from "./cart-storage";
+import { readRaw, useRawStore, writeRaw, WISHLIST_KEY } from "./local-store";
+import { track } from "./track";
+
+export function useWishlist() {
+  const raw = useRawStore(WISHLIST_KEY);
+  return useMemo(() => parseWishlist(raw), [raw]);
+}
+
+export function toggleWishlist(productId: string): boolean {
+  const current = parseWishlist(readRaw(WISHLIST_KEY));
+  const saved = current.includes(productId);
+  const next = saved ? current.filter((id) => id !== productId) : [...current, productId].slice(-100);
+  writeRaw(WISHLIST_KEY, JSON.stringify(next));
+  if (!saved) track("wishlist_added", { productId });
+  return !saved;
+}
+
+export function WishlistButton({
+  productId,
+  productName,
+  variant = "icon",
+  className,
+}: {
+  productId: string;
+  productName: string;
+  variant?: "icon" | "full";
+  className?: string;
+}) {
+  const ids = useWishlist();
+  const saved = ids.includes(productId);
+  const label = saved ? `Remove ${productName} from wishlist` : `Save ${productName} to wishlist`;
+
+  function onClick() {
+    const nowSaved = toggleWishlist(productId);
+    toast(nowSaved ? "Saved to your wishlist" : "Removed from your wishlist");
+  }
+
+  if (variant === "full") {
+    return (
+      <Button type="button" variant="outline" size="lg" className={cn("h-11 px-4", className)} aria-pressed={saved} onClick={onClick}>
+        <HeartIcon aria-hidden className={cn(saved && "fill-brand text-brand")} />
+        {saved ? "Saved to wishlist" : "Save to wishlist"}
+      </Button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-pressed={saved}
+      aria-label={label}
+      onClick={onClick}
+      className={cn(
+        "inline-flex size-9 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm outline-none transition-colors hover:bg-background focus-visible:ring-3 focus-visible:ring-ring/60",
+        className,
+      )}
+    >
+      <HeartIcon aria-hidden className={cn("size-4", saved && "fill-brand text-brand")} />
+    </button>
+  );
+}
