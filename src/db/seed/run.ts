@@ -1,9 +1,11 @@
 import "server-only";
 import { createClient } from "@supabase/supabase-js";
-import { eq, inArray, sql as dsql } from "drizzle-orm";
+import { and, eq, inArray, isNull, sql as dsql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { DEFAULT_SETTINGS, SettingsSchema } from "../../contracts/settings";
 import { serverEnv } from "@/lib/env";
+import { priceTier } from "@/server/services/pricing";
+import { seedProductImages } from "./images";
 import * as s from "../schema";
 import { assertLocalOrAllowed, scriptSql } from "../script-utils";
 import { CANARY, SEED_CATEGORIES, SEED_PRODUCTS, SEED_SUPPLIERS } from "./catalogue-data";
@@ -76,7 +78,7 @@ async function seedProducts(tx: Tx, categoryIds: Map<string, string>, supplierId
         categoryId: categoryIds.get(p.category)!,
         audience: p.audience,
         isVerifiedQuality: p.verified ?? false,
-        status: "draft", // prices come from the M2 engine; nothing is publishable yet
+        status: "draft", // published after pricing and images (publishSeedProducts)
       })
       .returning({ id: s.products.id });
     const productId = product!.id;
@@ -113,6 +115,30 @@ async function seedProducts(tx: Tx, categoryIds: Map<string, string>, supplierId
         estimatedDomesticFen: t.domesticFen,
       });
     }
+  }
+}
+
+/** Prices every unpriced tier through the engine-backed pricing service. */
+async function priceTiers(tx: Tx) {
+  const unpriced = await tx
+    .select({ id: s.productQualityTiers.id })
+    .from(s.productQualityTiers)
+    .where(isNull(s.productQualityTiers.currentPriceCents));
+  for (const t of unpriced) await priceTier(t.id, { executor: tx });
+}
+
+/**
+ * Publishes never-published, non-draft seed products (the DB requires a price and an image
+ * first). Staggered publish times give the "newest" sort a stable order.
+ */
+async function publishSeedProducts(db: ReturnType<typeof drizzle<typeof s>>) {
+  const base = Date.now();
+  const publish = SEED_PRODUCTS.filter((p) => !p.draft);
+  for (const [i, p] of publish.entries()) {
+    await db
+      .update(s.products)
+      .set({ status: "active", publishedAt: new Date(base - i * 60_000) })
+      .where(and(eq(s.products.slug, p.slug), eq(s.products.status, "draft"), isNull(s.products.publishedAt)));
   }
 }
 
@@ -161,9 +187,13 @@ export async function seed(): Promise<void> {
       await seedRoutes(tx);
       const supplierIds = await seedSuppliers(tx);
       await seedProducts(tx, categoryIds, supplierIds);
+      await priceTiers(tx);
       adminStatus = await seedAdmin(tx);
     });
-    console.log(`Seed complete. Admin: ${adminStatus}`);
+    // Files go to the storage adapter (local FS without R2), so they are written outside the transaction.
+    const imagesAdded = await seedProductImages(db);
+    await publishSeedProducts(db);
+    console.log(`Seed complete. Admin: ${adminStatus}. Images added for ${imagesAdded} products.`);
   } finally {
     await client.end();
   }

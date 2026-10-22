@@ -52,6 +52,12 @@ export const products = pgTable(
     isVerifiedQuality: boolean("is_verified_quality").notNull().default(false),
     status: text("status").notNull().default("draft"),
     bestValueCombined: boolean("best_value_combined").notNull().default(false),
+    /**
+     * Single-unit standard logistics estimate (CAD cents), precomputed by the pricing service
+     * (SHIPPING_ENGINE §4) so public queries never read private weights. Null = not computable
+     * (e.g. WEIGHT_MISSING); such products are not shown publicly.
+     */
+    standaloneLogisticsCents: money("standalone_logistics_cents"),
     publishedAt: tstz("published_at"),
     /** Maintained by trigger from name, brand and category names. */
     searchVector: tsvector("search_vector"),
@@ -61,6 +67,7 @@ export const products = pgTable(
   (t) => [
     enumCheck("products_audience_chk", t.audience, AUDIENCE.values),
     enumCheck("products_status_chk", t.status, PRODUCT_STATUS.values),
+    nonNegative("products_standalone_logistics_chk", t.standaloneLogisticsCents),
     index("products_status_category_idx").on(t.status, t.categoryId),
     index("products_search_vector_idx").using("gin", t.searchVector),
     index("products_name_trgm_idx").using("gin", sql`${t.name} gin_trgm_ops`),
