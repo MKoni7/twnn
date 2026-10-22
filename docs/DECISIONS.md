@@ -119,6 +119,7 @@ On 2026-10-22 the owner pre-approved all pending approvals and asked the orchest
 **D-D13 Audience filter:** Men and Women filters also include Unisex products (Unisex filter shows Unisex only).
 **D-D14 Security review M1 rulings:** Supabase URL/anon key are server-only env (`SUPABASE_URL`, `SUPABASE_ANON_KEY`); Supabase Auth CAPTCHA (Turnstile) protects password login directly; session cookies httpOnly + Secure outside local; login limited per IP, per account and globally; `APP_ENV` must be set when deployed; standalone logistics is precomputed on `products.standalone_logistics_cents` at pricing time (products without a resolvable weight stay hidden).
 **D-D15 Unknown product/category URLs** render the not-found page with `noindex` but HTTP 200 (Next 16 cacheComponents streams the prerendered shell before `notFound()`); acceptable for V1. Order tracking 404s are unaffected because `/order/*` resolves the token before rendering.
+**D-D16 Admin catalogue rulings (M3):** unattached admin image uploads expire after 1 hour (`pending_uploads`); changing the brand of a live product clears its attestation and returns it to draft; admin-only form schemas may live in `src/server/services/catalogue-inputs.ts` (only backend consumes them); bulk status changes run one transaction per product; MFA enrolment is not offered until the step-up UI exists (L-3).
 **D-D12 Proposed defaults confirmed:** D-P1…D-P12 are treated as APPROVED.
 
 ## Deferred beyond V1 (handoff §61)
