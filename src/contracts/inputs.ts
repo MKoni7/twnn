@@ -51,10 +51,13 @@ export const QuoteCartInput = z.strictObject({
   lines: z.array(CartLineInput).min(1).max(LIMITS.cartLinesMax),
 });
 
+/** Letters, marks, spaces, apostrophes, dots and hyphens only — no URLs or emails (security review M4: names appear in emails). */
+const personName = requiredText(LIMITS.nameMax).regex(/^[\p{L}\p{M}' .-]+$/u, "Use letters only");
+
 export const ContactInput = z
   .strictObject({
-    firstName: requiredText(LIMITS.nameMax),
-    lastName: requiredText(LIMITS.nameMax),
+    firstName: personName,
+    lastName: personName,
     email: z.email().max(254).optional(),
     phone: phone.optional(),
     preferredContact: PREFERRED_CONTACT.schema,
