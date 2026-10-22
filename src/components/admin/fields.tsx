@@ -96,6 +96,17 @@ const CHIP: Record<string, string> = {
   archived: "bg-red-500/10 text-red-700 dark:text-red-400",
   yes: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
   no: "bg-red-500/10 text-red-700 dark:text-red-400",
+  // Order statuses
+  request_submitted: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
+  quote_confirmed: "bg-violet-500/15 text-violet-700 dark:text-violet-400",
+  awaiting_payment: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  paid: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+  ready: "bg-teal-500/15 text-teal-700 dark:text-teal-400",
+  completed: "bg-muted text-foreground",
+  cancelled: "bg-red-500/10 text-red-700 dark:text-red-400",
+  quote_expired: "bg-orange-500/15 text-orange-700 dark:text-orange-400",
+  failed: "bg-red-500/10 text-red-700 dark:text-red-400",
+  sent: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
 };
 
 export function StatusChip({ value, label }: { value: string; label?: string }) {

@@ -46,7 +46,7 @@ export function assertOrderTransition(from: OrderStatus, action: OrderAction): O
 }
 
 /** Statuses in which order_items pricing snapshots may still be rewritten (DATABASE.md snapshot rule 1). */
-export const SNAPSHOT_EDITABLE_STATUSES: readonly OrderStatus[] = ["request_submitted", "quote_confirmed", "awaiting_payment"];
+export const SNAPSHOT_EDITABLE_STATUSES: readonly OrderStatus[] = ["request_submitted", "quote_confirmed", "awaiting_payment", "quote_expired"];
 
 export const ORDER_STATUS_LABEL: Readonly<Record<OrderStatus, string>> = {
   request_submitted: "Request Submitted",
