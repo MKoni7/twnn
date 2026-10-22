@@ -4,17 +4,26 @@ Resume log. Update at the end of every working session: state, evidence, next st
 
 ## Current state
 
-- **Milestone:** M0 complete (setup). **Next:** M1 — Foundation, infrastructure and schema ([IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md)).
-- **Branch:** `setup/m0-docs` (to merge into `master`, which becomes `main` at the start of M1).
-- **Application code:** none yet (intentionally).
-
-## Blockers for M1 (owner actions)
-
-1. Install **Docker Desktop** (D-03) — needed for the Supabase local stack and integration tests.
-2. Install **pnpm** (`npm i -g pnpm`) or authorize the orchestrator to install it.
-3. No external accounts are needed for M1 (local adapters cover R2/Resend/Turnstile/Sentry/PostHog).
+- **Milestones:** M0 ✅ (tag `m0`), M1 ✅ (tag `m1`), M2 ✅ (tag `m2`). **In progress:** M3 (catalogue admin + storefront browsing).
+- **Branch:** `m1/foundation` (all work so far; `main` holds M0). Merge to `main` after M3 or at the next clean gate.
+- **Owner directive (2026-10-22):** build the full site without stopping; all approvals pre-granted; delegated rulings recorded as D-D* in DECISIONS.md and listed for the owner at the end.
+- **Local stack:** `pnpm db:start` (Docker) → `pnpm env:local` → `pnpm db:reset` → `pnpm dev`. Seed admin credentials are generated into `.env.local` (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`).
 
 ## Session log
+
+### 2026-10-22 — M1 foundation + M2 engine
+
+Done:
+- Scaffold: Next.js 16.4 (App Router, cacheComponents; `src/proxy.ts` replaces middleware), TS strict, Tailwind 4, shadcn/ui, ESLint import boundaries, Vitest unit + integration configs, Playwright, CI, Dependabot, Supabase local config.
+- Contracts v1 + M3/M4 inputs, public query signatures, status machine (`src/domain/orders`).
+- backend-builder: 35 tables, CHECKs from contracts, triggers, RLS everywhere with no policies + revoked anon/authenticated privileges, idempotent seed (incl. leak canary), admin login/logout, adapters.
+- commerce-engine: all 17 engine functions, 100% branch coverage.
+- Security review M1: gate PASS (no High/Critical); Medium/Low fixes in progress (D-D14).
+
+Verification evidence (M1): `pnpm lint` clean; `pnpm typecheck` clean; `pnpm test` 272 passed; `pnpm test:integration` 38 passed (RLS on 35/35 tables, 0 policies, anon denied everywhere; auth rejections; settings insert-only; schema triggers); `pnpm build` ok; `pnpm test:e2e` 18 passed (desktop + mobile: health, headers, redirects, generic login error, admin login/logout, non-admin rejected); `pnpm audit --prod` clean after moving shadcn to devDependencies.
+Verification evidence (M2): 178 engine tests, every handoff example named; coverage 100% statements/branches/functions/lines of `src/domain/{money,fx,pricing,shipping,profit}`.
+
+## Earlier log
 
 ### 2026-10-21 — M0: architecture, documentation, agents
 
