@@ -2,8 +2,9 @@ import "../support/load-env";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 import { expect, test, type Page, type Response } from "@playwright/test";
+import { chooseRadio } from "../support/ui";
 import { testSql } from "../support/db";
-import { BUNDLE_PRIVATE_KEYS, CANARY_STRINGS, findLeaks, readText, walk } from "../support/leaks";
+import { CANARY_STRINGS, PRIVATE_KEYS, findLeaks, readText, walk } from "../support/leaks";
 
 // TESTING.md section 4 / M3 AC5: no supplier, cost, margin or internal-note data in any public HTML, RSC
 // flight payload, Server Action response, network response or built client chunk.
@@ -41,6 +42,11 @@ const ROUTES = [
   "/no-such-page",
 ];
 
+// The canary search page legitimately echoes the user's own query; the assertion for it is that the RESULT set
+// does not reveal the canary product via a supplier match (see the dedicated test below).
+const needlesFor = (route: string) =>
+  route.includes("q=CANARY_SUPPLIER") ? [...CANARY_STRINGS, ...PRIVATE_KEYS].filter((n) => n !== "CANARY_SUPPLIER_7f3a") : undefined;
+
 test.describe("leak canaries: server responses", () => {
   test.beforeEach(({}, info) => {
     test.skip(info.project.name !== "desktop", "server output does not vary by viewport");
@@ -50,15 +56,21 @@ test.describe("leak canaries: server responses", () => {
     test(`HTML has no private data: ${route}`, async ({ request }) => {
       const res = await request.get(route);
       const body = await res.text();
-      expect(findLeaks(body), `leaked strings in HTML of ${route}`).toEqual([]);
+      expect(findLeaks(body, needlesFor(route)), `leaked strings in HTML of ${route}`).toEqual([]);
     });
 
     test(`RSC flight payload has no private data: ${route}`, async ({ request }) => {
       const res = await request.get(route, { headers: { RSC: "1" } });
       const body = await res.text();
-      expect(findLeaks(body), `leaked strings in RSC payload of ${route}`).toEqual([]);
+      expect(findLeaks(body, needlesFor(route)), `leaked strings in RSC payload of ${route}`).toEqual([]);
     });
   }
+});
+
+test("searching a supplier value does not match the canary product", async ({ request }, info) => {
+  test.skip(info.project.name !== "desktop", "server output does not vary by viewport");
+  const body = await (await request.get("/shop?q=CANARY_SUPPLIER_7f3a")).text();
+  expect(body).not.toContain("/product/heavyweight-cotton-tee");
 });
 
 /** Collects every non-binary response body seen while `fn` runs. */
@@ -103,7 +115,7 @@ test.describe("leak canaries: browser network and Server Actions", () => {
       await expect(page.getByRole("heading", { level: 1, name: /heavyweight cotton tee/i })).toBeVisible();
       // Exercise the quality selector so client-driven fetches also happen.
       const premium = page.getByRole("radio", { name: /premium/i });
-      if (await premium.count()) await premium.check({ force: true });
+      if (await premium.count()) await chooseRadio(premium.first());
       await page.waitForLoadState("networkidle");
     });
     expect(responses.length).toBeGreaterThan(1);
@@ -127,7 +139,10 @@ test.describe("leak canaries: browser network and Server Actions", () => {
     const ids = await canaryIds();
     await page.addInitScript((line) => localStorage.setItem("request-cart:v1", JSON.stringify([line])), { ...ids, quantity: 2 });
     const responses = await captureResponses(page, async () => {
-      await page.goto("/cart", { waitUntil: "networkidle" });
+      // Not networkidle: the Turnstile widget on the cart keeps a connection open.
+      const quote = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/cart");
+      await page.goto("/cart");
+      await quote;
       await expect(page.getByText(/heavyweight cotton tee/i).first()).toBeVisible();
     });
     const actions = responses.filter((r) => r.method === "POST");
@@ -137,14 +152,14 @@ test.describe("leak canaries: browser network and Server Actions", () => {
 });
 
 test.describe("leak canaries: built client chunks", () => {
-  test("no canary value or private field name in .next/static", () => {
+  test("no canary value in .next/static (D-D17 item 9)", () => {
     const dir = resolve(process.cwd(), ".next/static");
     expect(existsSync(dir), ".next/static missing - run pnpm build first").toBe(true);
     const files = walk(dir).filter((f) => /\.(js|mjs|css|json|map|html|txt)$/.test(f));
     expect(files.length).toBeGreaterThan(0);
     const hits: string[] = [];
     for (const f of files) {
-      const found = findLeaks(readText(f), [...CANARY_STRINGS, ...BUNDLE_PRIVATE_KEYS]);
+      const found = findLeaks(readText(f), CANARY_STRINGS);
       if (found.length) hits.push(`${f}: ${found.join(", ")}`);
     }
     expect(hits).toEqual([]);

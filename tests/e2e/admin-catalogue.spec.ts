@@ -2,17 +2,22 @@ import "../support/load-env";
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
-import { requireEnv } from "../support/load-env";
+import { createTestAdmin, deleteTestAdmin, type TestUser } from "../support/supabase";
 import { testSql } from "../support/db";
 
 // M3 admin catalogue, end to end: log in, create a product, add a supplier source (engine prices the
 // tier), generate variants, upload an image, publish, and see it on the storefront.
 const slug = `e2e-admin-${randomUUID().slice(0, 8)}`;
 
+let admin: TestUser;
+test.beforeAll(async () => {
+  admin = await createTestAdmin("e2e-catalogue-admin");
+});
+
 async function login(page: Page) {
   await page.goto("/admin/login");
-  await page.getByLabel(/email/i).fill(requireEnv("SEED_ADMIN_EMAIL"));
-  await page.getByLabel(/password/i).fill(requireEnv("SEED_ADMIN_PASSWORD"));
+  await page.getByLabel(/email/i).fill(admin.email);
+  await page.getByLabel(/password/i).fill(admin.password);
   await expect
     .poll(async () => page.locator('input[name="cf-turnstile-response"]').inputValue().catch(() => ""), { timeout: 30_000 })
     .not.toBe("");
@@ -21,6 +26,7 @@ async function login(page: Page) {
 }
 
 test.afterAll(async () => {
+  if (admin) await deleteTestAdmin(admin.id);
   const sql = testSql();
   try {
     await sql`delete from products where slug = ${slug}`;
