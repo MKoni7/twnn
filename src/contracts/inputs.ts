@@ -280,6 +280,118 @@ export const ApplyRepricingInput = z.strictObject({
   settingsVersionId: z.coerce.number().int().positive(),
 });
 
+// ── Admin order inputs (M4). Every action re-reads the order and validates state
+// server-side; `expectedRevision` / `expectedUpdatedAt` guard against stale edits. ──
+
+const orderId = z.uuid();
+
+export const QuoteLineEdit = z.strictObject({
+  orderItemId: z.uuid(),
+  quantity: z.number().int().min(LIMITS.quantityMin).max(LIMITS.quantityMax),
+  /** Admin-set unit price (CAD). Null keeps the engine/materialized price. */
+  unitPrice: CadAmountInput.nullable(),
+  /** Remove the line from the quote (marks the item cancelled before payment). */
+  remove: z.boolean().default(false),
+});
+
+export const QuoteAdjustmentEdit = z.strictObject({
+  id: z.uuid().optional(),
+  kind: z.enum(["discount", "fee", "refund", "other"]),
+  /** Signed CAD text, e.g. "-5.00" for a discount. */
+  amount: z.string().trim().regex(/^-?\d{1,7}(\.\d{1,2})?$/),
+  reason: requiredText(300),
+  customerVisible: z.boolean().default(true),
+});
+
+export const UpdateQuoteInput = z.strictObject({
+  orderId,
+  expectedRevision: z.number().int().min(0),
+  lines: z.array(QuoteLineEdit).max(LIMITS.cartLinesMax),
+  shippingClass: z.enum(["standard", "priority"]),
+  /** Customer logistics charge (CAD). Standard: engine estimate by default; priority: admin-entered. */
+  logistics: CadAmountInput,
+  /** For priority: actual route cost and the multiplier used (audit). */
+  priorityRouteCost: CadAmountInput.nullable().default(null),
+  priorityMultiplier: z.string().regex(/^\d(\.\d{1,4})?$/).nullable().default(null),
+  adjustments: z.array(QuoteAdjustmentEdit).max(20),
+  adminNotes: optionalText(LIMITS.noteMax),
+});
+
+export const ConfirmQuoteInput = z.strictObject({
+  orderId,
+  expectedRevision: z.number().int().min(0),
+  sendEmail: z.boolean().default(true),
+});
+
+export const RecordAcceptanceInput = z.strictObject({
+  orderId,
+  revision: z.number().int().min(1),
+  note: requiredText(500),
+});
+
+export const RecordPaymentInput = z.strictObject({
+  orderId,
+  amount: CadAmountInput,
+  method: z.enum(["etransfer", "cash", "other"]),
+  reference: optionalText(120),
+  /** ISO date-time the money was received; defaults to now server-side. */
+  receivedAt: z.iso.datetime({ offset: true }).optional(),
+  notes: optionalText(500),
+  sendEmail: z.boolean().default(true),
+});
+
+export const AddOrderNoteInput = z.strictObject({
+  orderId,
+  message: requiredText(1000),
+  customerVisible: z.boolean(),
+  sendEmail: z.boolean().default(false),
+});
+
+export const CancelOrderInput = z.strictObject({
+  orderId,
+  reason: requiredText(500),
+  sendEmail: z.boolean().default(true),
+});
+
+export const OrderTransitionInput = z.strictObject({
+  orderId,
+  action: z.enum(["mark_ready", "complete", "reissue_quote"]),
+  sendEmail: z.boolean().default(true),
+  /** complete: proceed even when actual-profit inputs are missing (stored as incomplete). */
+  allowIncomplete: z.boolean().default(false),
+});
+
+export const CancelItemInput = z.strictObject({
+  orderItemId: z.uuid(),
+  reason: requiredText(500),
+  /** Refund amount (CAD) creating a negative `refund` adjustment and moving the item to refunded. */
+  refundAmount: CadAmountInput.nullable().default(null),
+});
+
+export const TokenActionInput = z.strictObject({
+  orderId,
+  action: z.enum(["regenerate", "revoke"]),
+  /** regenerate: email the new link to the customer. */
+  sendEmail: z.boolean().default(false),
+});
+
+export const SetDeliveryMethodInput = z.strictObject({
+  orderId,
+  deliveryMethod: z.enum(["pickup", "delivery", "undecided"]),
+});
+
+export type QuoteLineEdit = z.infer<typeof QuoteLineEdit>;
+export type QuoteAdjustmentEdit = z.infer<typeof QuoteAdjustmentEdit>;
+export type UpdateQuoteInput = z.infer<typeof UpdateQuoteInput>;
+export type ConfirmQuoteInput = z.infer<typeof ConfirmQuoteInput>;
+export type RecordAcceptanceInput = z.infer<typeof RecordAcceptanceInput>;
+export type RecordPaymentInput = z.infer<typeof RecordPaymentInput>;
+export type AddOrderNoteInput = z.infer<typeof AddOrderNoteInput>;
+export type CancelOrderInput = z.infer<typeof CancelOrderInput>;
+export type OrderTransitionInput = z.infer<typeof OrderTransitionInput>;
+export type CancelItemInput = z.infer<typeof CancelItemInput>;
+export type TokenActionInput = z.infer<typeof TokenActionInput>;
+export type SetDeliveryMethodInput = z.infer<typeof SetDeliveryMethodInput>;
 export type ProductListQuery = z.infer<typeof ProductListQuery>;
 export type CategoryInput = z.infer<typeof CategoryInput>;
 export type SupplierInput = z.infer<typeof SupplierInput>;
