@@ -380,6 +380,160 @@ export const SetDeliveryMethodInput = z.strictObject({
   deliveryMethod: z.enum(["pickup", "delivery", "undecided"]),
 });
 
+// ── M5: custom requests, customers, imports ──────────────────────────────────
+
+export const UpdateCustomRequestInput = z.strictObject({
+  id: z.uuid(),
+  status: z.enum(["new", "reviewing", "need_more_info", "found_option", "accepted", "cannot_source", "converted", "closed"]),
+  adminNotes: optionalText(LIMITS.noteMax),
+});
+
+export const ConvertCustomRequestInput = z.strictObject({
+  id: z.uuid(),
+  /** Category for the draft product (defaults to the request's category). */
+  categoryId: z.uuid().optional(),
+});
+
+export const CustomerUpdateInput = z.strictObject({
+  id: z.uuid(),
+  firstName: requiredText(LIMITS.nameMax),
+  lastName: requiredText(LIMITS.nameMax),
+  email: z.union([z.literal(""), z.email().max(254)]).optional(),
+  phone: z.union([z.literal(""), phone]).optional(),
+  preferredContact: z.enum(["sms", "whatsapp", "email"]),
+  instagram: optionalText(60),
+  notes: optionalText(LIMITS.noteMax),
+});
+
+export const MergeCustomersInput = z
+  .strictObject({ sourceId: z.uuid(), targetId: z.uuid() })
+  .refine((m) => m.sourceId !== m.targetId, "Pick two different customers");
+
+/** D-P5: removes PII, keeps anonymized financial rows. */
+export const DeleteCustomerPiiInput = z.strictObject({ id: z.uuid(), confirm: z.literal(true) });
+
+export const ImportRowEditInput = z.strictObject({
+  rowId: z.uuid(),
+  /** Normalized field values as edited in the review table (keys per docs/IMPORTS.md columns). */
+  normalized: z.record(z.string().max(60), z.string().max(5000)),
+});
+
+export const ImportSelectInput = z.strictObject({
+  batchId: z.uuid(),
+  rowIds: z.array(z.uuid()).max(LIMITS.importRowsMax),
+  selected: z.boolean(),
+});
+
+export const ImportPublishInput = z.strictObject({
+  batchId: z.uuid(),
+  /** Publish at most this many selected rows per call (docs/IMPORTS.md: chunks of 50). */
+  limit: z.number().int().min(1).max(50).default(50),
+  status: z.enum(["draft", "active"]),
+  updateExisting: z.boolean().default(false),
+});
+
+// ── M6: purchasing batches, warehouse, hauls ─────────────────────────────────
+
+const rateText = z.string().trim().regex(/^\d{1,6}(\.\d{1,6})?$/, "Enter a rate like 0.23983");
+
+export const CreateBatchInput = z.strictObject({ code: optionalText(40), notes: optionalText(LIMITS.noteMax) });
+
+export const AddItemsToBatchInput = z.strictObject({
+  batchId: z.uuid(),
+  items: z.array(z.strictObject({ orderItemId: z.uuid(), quantity: z.number().int().min(1).max(LIMITS.quantityMax) })).min(1).max(200),
+});
+
+export const SupplierOrderUpdateInput = z.strictObject({
+  id: z.uuid(),
+  platformOrderRef: optionalText(120),
+  actualGoodsCny: CnyAmountInput.nullable(),
+  actualDomesticFreightCny: CnyAmountInput.nullable(),
+  allocationMethod: z.enum(["proportional", "equal"]),
+  status: z.enum(["pending", "ordered", "shipped_domestic", "received"]),
+  notes: optionalText(LIMITS.noteMax),
+  /** Per batch-item actual unit cost (CNY); null leaves it unknown. */
+  itemCosts: z.array(z.strictObject({ batchItemId: z.uuid(), actualUnitCostCny: CnyAmountInput.nullable() })).max(200),
+});
+
+export const BatchUpdateInput = z.strictObject({
+  id: z.uuid(),
+  actualCnyToCadRate: rateText.nullable(),
+  notes: optionalText(LIMITS.noteMax),
+});
+
+export const BatchTransitionInput = z.strictObject({
+  id: z.uuid(),
+  to: z.enum(["open", "purchasing", "purchased", "closed"]),
+});
+
+export const ReceiveUnitInput = z.strictObject({
+  warehouseItemId: z.uuid(),
+  weightG: z.coerce.number().int().min(1).max(50000),
+  qcStatus: z.enum(["arrived", "qc_issue", "ready"]),
+  qcNotes: optionalText(LIMITS.noteMax),
+  boxRemoved: z.boolean().default(false),
+  /** Ids returned by POST /api/uploads/warehouse-photo. */
+  photoUploadIds: z.array(z.uuid()).max(LIMITS.imagesPerSubmissionMax).default([]),
+});
+
+export const CreateHaulInput = z.strictObject({
+  routeId: z.uuid(),
+  code: optionalText(40),
+  warehouseItemIds: z.array(z.uuid()).min(1).max(500),
+});
+
+export const HaulUnitsInput = z.strictObject({
+  haulId: z.uuid(),
+  action: z.enum(["add", "remove"]),
+  warehouseItemIds: z.array(z.uuid()).min(1).max(500),
+});
+
+export const HaulUpdateInput = z.strictObject({
+  id: z.uuid(),
+  costCurrency: z.enum(["CNY", "USD"]),
+  /** Minor-unit amounts typed as decimal text in the haul currency. */
+  initialFreight: CnyAmountInput.nullable(),
+  refund: CnyAmountInput.nullable(),
+  /** CNY→CAD actual rate; for USD the server computes market × bank multiplier unless provided. */
+  actualFxToCadRate: rateText.nullable(),
+  lengthCm: z.string().regex(/^\d{1,4}(\.\d)?$/).nullable(),
+  widthCm: z.string().regex(/^\d{1,4}(\.\d)?$/).nullable(),
+  heightCm: z.string().regex(/^\d{1,4}(\.\d)?$/).nullable(),
+  actualWeightG: z.coerce.number().int().min(0).max(1_000_000).nullable(),
+  chargeableWeightG: z.coerce.number().int().min(0).max(1_000_000).nullable(),
+  trackingNumber: optionalText(80),
+  carrierTrackingUrl: optionalHttpsUrl,
+  otherDirectCosts: CadAmountInput.nullable(),
+  notes: optionalText(LIMITS.noteMax),
+  services: z
+    .array(z.strictObject({ name: requiredText(80), amount: CnyAmountInput, currency: z.enum(["CNY", "USD"]) }))
+    .max(20),
+});
+
+export const HaulTransitionInput = z.strictObject({
+  id: z.uuid(),
+  to: z.enum(["draft", "packing", "shipped", "in_transit", "arrived", "closed"]),
+  sendEmail: z.boolean().default(true),
+});
+
+export type UpdateCustomRequestInput = z.infer<typeof UpdateCustomRequestInput>;
+export type ConvertCustomRequestInput = z.infer<typeof ConvertCustomRequestInput>;
+export type CustomerUpdateInput = z.infer<typeof CustomerUpdateInput>;
+export type MergeCustomersInput = z.infer<typeof MergeCustomersInput>;
+export type DeleteCustomerPiiInput = z.infer<typeof DeleteCustomerPiiInput>;
+export type ImportRowEditInput = z.infer<typeof ImportRowEditInput>;
+export type ImportSelectInput = z.infer<typeof ImportSelectInput>;
+export type ImportPublishInput = z.infer<typeof ImportPublishInput>;
+export type CreateBatchInput = z.infer<typeof CreateBatchInput>;
+export type AddItemsToBatchInput = z.infer<typeof AddItemsToBatchInput>;
+export type SupplierOrderUpdateInput = z.infer<typeof SupplierOrderUpdateInput>;
+export type BatchUpdateInput = z.infer<typeof BatchUpdateInput>;
+export type BatchTransitionInput = z.infer<typeof BatchTransitionInput>;
+export type ReceiveUnitInput = z.infer<typeof ReceiveUnitInput>;
+export type CreateHaulInput = z.infer<typeof CreateHaulInput>;
+export type HaulUnitsInput = z.infer<typeof HaulUnitsInput>;
+export type HaulUpdateInput = z.infer<typeof HaulUpdateInput>;
+export type HaulTransitionInput = z.infer<typeof HaulTransitionInput>;
 export type QuoteLineEdit = z.infer<typeof QuoteLineEdit>;
 export type QuoteAdjustmentEdit = z.infer<typeof QuoteAdjustmentEdit>;
 export type UpdateQuoteInput = z.infer<typeof UpdateQuoteInput>;
