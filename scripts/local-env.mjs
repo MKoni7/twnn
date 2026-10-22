@@ -1,14 +1,11 @@
 // Writes .env.local for local development and CI from the running Supabase local stack.
 // Usage: node scripts/local-env.mjs   (after `pnpm db:start`)
 // Existing keys in .env.local are kept unless they are Supabase-derived; values are never printed.
-import { execFileSync } from "node:child_process";
+import { execSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
-const raw = execFileSync(process.platform === "win32" ? "pnpm.cmd" : "pnpm", ["exec", "supabase", "status", "-o", "env"], {
-  encoding: "utf8",
-  shell: process.platform === "win32",
-});
+const raw = execSync("pnpm exec supabase status -o env", { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
 const status = Object.fromEntries(
   raw
     .split(/\r?\n/)
@@ -32,7 +29,11 @@ const derived = {
 // Local defaults, written only when missing. Turnstile values are Cloudflare's published
 // always-pass test keys (https://developers.cloudflare.com/turnstile/troubleshooting/testing/).
 const defaults = {
+  APP_ENV: "local",
   APP_BASE_URL: "http://localhost:3000",
+  SEED_ADMIN_EMAIL: "admin@example.test",
+  SEED_ADMIN_PASSWORD: randomBytes(18).toString("base64url"),
+  LOCAL_STORAGE_DIR: ".local-storage",
   NEXT_PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
   TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
   EMAIL_FROM: "orders@example.test",
