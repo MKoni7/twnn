@@ -4,7 +4,7 @@ Resume log. Update at the end of every working session: state, evidence, next st
 
 ## Current state
 
-- **Milestones:** M0 ✅ (tag `m0`), M1 ✅ (tag `m1`), M2 ✅ (tag `m2`). **In progress:** M3 (catalogue admin + storefront browsing).
+- **Milestones:** M0 ✅ `m0`, M1 ✅ `m1`, M2 ✅ `m2`, M3 ✅ `m3` (Lighthouse ≥ 85 still to measure in M8). M4 built (committed 280aade; security gate running). M5 backend in progress; storefront for M5/M7 committed.
 - **Branch:** `m1/foundation` (all work so far; `main` holds M0). Merge to `main` after M3 or at the next clean gate.
 - **Owner directive (2026-10-22):** build the full site without stopping; all approvals pre-granted; delegated rulings recorded as D-D* in DECISIONS.md and listed for the owner at the end.
 - **Local stack:** `pnpm db:start` (Docker) → `pnpm env:local` → `pnpm db:reset` → `pnpm dev`. Seed admin credentials are generated into `.env.local` (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`).
@@ -22,6 +22,9 @@ Done:
 
 Verification evidence (M1): `pnpm lint` clean; `pnpm typecheck` clean; `pnpm test` 272 passed; `pnpm test:integration` 38 passed (RLS on 35/35 tables, 0 policies, anon denied everywhere; auth rejections; settings insert-only; schema triggers); `pnpm build` ok; `pnpm test:e2e` 18 passed (desktop + mobile: health, headers, redirects, generic login error, admin login/logout, non-admin rejected); `pnpm audit --prod` clean after moving shadcn to devDependencies.
 Verification evidence (M2): 178 engine tests, every handoff example named; coverage 100% statements/branches/functions/lines of `src/domain/{money,fx,pricing,shipping,profit}`.
+
+### 2026-10-22 (cont.) — M3 accepted, M4 built
+Evidence: `pnpm test` 383 passed; `pnpm test:integration` 106 passed (at M4 commit); full `pnpm test:e2e` 138 passed / 0 failed (desktop + mobile; leak canaries over 29 routes incl. RSC payloads, actions and `.next/static`; storefront browse; axe a11y; admin auth + catalogue; order flow). Real 404 for every bad tracking link via proxy gate. Rulings D-D16, D-D17. Agents share the local DB using the `.db-test.lock` protocol.
 
 ### Resume point (2026-10-22, usage limit)
 - Committed: M3 backend data layer, M3 storefront, M4 storefront flows (frontend only), contracts for M3/M4.
