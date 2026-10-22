@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { AcceptQuote, TrackingViewed } from "@/components/store/accept-quote";
 import { formatMoney } from "@/components/store/format";
 import { formatUtc, safeCarrierUrl } from "@/components/store/order-format";
-import { OrderNumber, OrderToken } from "@/contracts/inputs";
+import { ReviewForm } from "@/components/store/review-form";
+import { LIMITS, OrderNumber, OrderToken } from "@/contracts/inputs";
 import { publicImageUrl } from "@/lib/client/images";
 import { getOrderPage } from "@/server/services/public-orders";
 
@@ -114,6 +115,14 @@ export default async function Page({ params, searchParams }: PageProps<"/order/[
                   {[i.tierDisplayName, i.size, i.colour].filter(Boolean).join(" · ")} · Qty {i.quantity}
                 </p>
                 <p className="mt-1 text-sm">Status: {i.fulfillmentLabel}</p>
+                {i.canReview ? (
+                  <ReviewForm
+                    orderNumber={order.number}
+                    orderItemId={i.id}
+                    productName={i.productName}
+                    limits={{ textMax: LIMITS.reviewTextMax, images: LIMITS.imagesPerSubmissionMax, imageBytes: LIMITS.imageBytesMax }}
+                  />
+                ) : null}
               </div>
               <div className="text-right text-sm">
                 <p className="font-medium">{formatMoney(i.lineTotalCents)}</p>
