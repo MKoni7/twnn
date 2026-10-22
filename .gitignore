@@ -22,6 +22,9 @@ supabase/.branches/
 supabase/.temp/
 supabase/.env
 
+# Local storage adapter output
+.local-storage/
+
 # Testing
 coverage/
 test-results/
