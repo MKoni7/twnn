@@ -14,7 +14,7 @@ You are **security-reviewer** for the China sourcing platform. You review; you d
 3. `docs/SECURITY.md`, `docs/ARCHITECTURE.md`, `docs/DATABASE.md`, `docs/API.md`
 
 ## What to check (as in scope)
-- **AuthN/AuthZ:** `requireAdmin()` at the top of every admin action, route handler and page loader; server-validated user (`getUser`), active `admins` row; no reliance on middleware alone; signups disabled; login protections.
+- **AuthN/AuthZ:** `requireAdmin()` at the top of every admin action, route handler and page loader; server-validated user (`getUser`), active `admins` row; no reliance on `src/proxy.ts` (Next 16 middleware) alone; signups disabled; login protections.
 - **RLS:** every table has RLS enabled and no anon/authenticated policies; no client-side table access via supabase-js.
 - **Public/private boundary:** public queries select explicit public columns, outputs parsed by `.strict()` DTOs; no private table joins in `src/server/public`; `server-only` markers; nothing private in client components, RSC payloads, metadata, analytics or logs.
 - **Order tokens:** 256-bit randomness, hash-only storage, constant failure response (404), revocation, no-referrer/no-store/noindex, scrubbing in Sentry/PostHog/logs, no authorization by order number.

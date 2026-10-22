@@ -80,6 +80,8 @@ Full payment (products + logistics) before any item enters a purchasing batch. M
 **D-P8 — Engineering limits and targets:** quantity 1–20 per line; ≤ 6 images per request/review; ≤ 4 MB per uploaded image; import ≤ 10 MB / 5,000 rows; Lighthouse mobile ≥ 85 on shop/product pages; WCAG 2.2 AA target. Values live in code constants/settings and can change without a contract change.
 **D-P9 — Review display name** = customer first name + last initial.
 **D-P10 — Payment method list** `etransfer | cash | other` is a placeholder until D-O11 is answered.
+**D-P11 — Priority shipping charge precision** (M1 contracts): route cost CAD × multiplier is rounded half-up to cents (not whole dollars); the admin confirms or edits it in the quote. The handoff does not define this rounding.
+**D-P12 — Allocation edge cases** (M1 contracts): largest-remainder ties go to the earlier line/order in input order; proportional domestic allocation with all-zero item costs falls back to equal split and is flagged in the result; allocating over zero units or zero total weight is an error.
 
 ## Open business decisions (do not implement beyond neutral placeholders)
 

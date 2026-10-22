@@ -1,0 +1,56 @@
+// Writes .env.local for local development and CI from the running Supabase local stack.
+// Usage: node scripts/local-env.mjs   (after `pnpm db:start`)
+// Existing keys in .env.local are kept unless they are Supabase-derived; values are never printed.
+import { execFileSync } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+
+const raw = execFileSync(process.platform === "win32" ? "pnpm.cmd" : "pnpm", ["exec", "supabase", "status", "-o", "env"], {
+  encoding: "utf8",
+  shell: process.platform === "win32",
+});
+const status = Object.fromEntries(
+  raw
+    .split(/\r?\n/)
+    .map((l) => l.match(/^([A-Z_]+)="?(.*?)"?$/))
+    .filter(Boolean)
+    .map((m) => [m[1], m[2]]),
+);
+const need = (...keys) => {
+  for (const k of keys) if (status[k]) return status[k];
+  throw new Error(`supabase status did not report any of: ${keys.join(", ")}`);
+};
+
+// Supabase-derived values are always refreshed.
+const derived = {
+  DATABASE_URL: need("DB_URL"),
+  NEXT_PUBLIC_SUPABASE_URL: need("API_URL"),
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: need("ANON_KEY", "PUBLISHABLE_KEY"),
+  SUPABASE_SERVICE_ROLE_KEY: need("SERVICE_ROLE_KEY", "SECRET_KEY"),
+};
+
+// Local defaults, written only when missing. Turnstile values are Cloudflare's published
+// always-pass test keys (https://developers.cloudflare.com/turnstile/troubleshooting/testing/).
+const defaults = {
+  APP_BASE_URL: "http://localhost:3000",
+  NEXT_PUBLIC_TURNSTILE_SITE_KEY: "1x00000000000000000000AA",
+  TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA",
+  EMAIL_FROM: "orders@example.test",
+  EMAIL_REPLY_TO: "support@example.test",
+  CRON_SECRET: randomBytes(24).toString("base64url"),
+};
+
+const path = ".env.local";
+const current = existsSync(path)
+  ? Object.fromEntries(
+      readFileSync(path, "utf8")
+        .split(/\r?\n/)
+        .map((l) => l.match(/^([A-Z0-9_]+)=(.*)$/))
+        .filter(Boolean)
+        .map((m) => [m[1], m[2]]),
+    )
+  : {};
+
+const merged = { ...defaults, ...current, ...derived };
+writeFileSync(path, Object.entries(merged).map(([k, v]) => `${k}=${v}`).join("\n") + "\n");
+console.log(`Wrote ${path} (${Object.keys(merged).length} keys: ${Object.keys(merged).join(", ")})`);

@@ -24,11 +24,11 @@ Milestones are sequential gates; work inside a milestone may run in parallel per
   - Supabase CLI config (`supabase/`), local stack scripts.
   - Drizzle schema for **all** DATABASE.md tables, check constraints, sequences, triggers (updated_at, snapshot freeze, insert-only tables, category depth), RLS enable + no policies.
   - Seed: settings version 1 (handoff defaults), categories with default weights, shipping routes (EMS Preferential Line-XN etc.), one admin, synthetic lawful catalogue (~20 products incl. canary supplier).
-  - Admin auth: login (Turnstile test keys), logout, `requireAdmin()`, middleware redirect, empty admin shell with nav (only links to screens that exist; others hidden until built).
+  - Admin auth: login (Turnstile test keys), logout, `requireAdmin()`, proxy redirect (`src/proxy.ts`), empty admin shell with nav (only links to screens that exist; others hidden until built).
   - Adapters with interfaces: storage (R2 + local FS), email (Resend + console), Turnstile (real + test), rate limiter, logger; Sentry/PostHog wiring disabled without DSN/key.
   - `src/contracts/*` v1: enums, money, settings, engine signatures, public DTOs, inputs, results, analytics.
   - CI workflow, Dependabot, `.github/pull_request_template.md`.
-- **Files:** `package.json`, `next.config.ts`, `tsconfig.json`, `eslint.config.mjs`, `vitest.config.ts`, `vitest.integration.config.ts`, `playwright.config.ts`, `supabase/config.toml`, `drizzle.config.ts`, `src/db/**`, `src/lib/**`, `src/contracts/**`, `src/app/admin/(auth)/login/**`, `src/middleware.ts`, `.github/**`.
+- **Files:** `package.json`, `next.config.ts`, `tsconfig.json`, `eslint.config.mjs`, `vitest.config.ts`, `vitest.integration.config.ts`, `playwright.config.ts`, `supabase/config.toml`, `drizzle.config.ts`, `src/db/**`, `src/lib/**`, `src/contracts/**`, `src/app/admin/(auth)/login/**`, `src/proxy.ts`, `.github/**`.
 - **Acceptance criteria:**
   1. `pnpm verify` passes on a clean clone after `supabase start`.
   2. Anon-key client gets 0 rows / denied on every table (integration test enumerates all tables from `information_schema`).
@@ -37,7 +37,7 @@ Milestones are sequential gates; work inside a milestone may run in parallel per
   5. App boots with missing optional integrations (Sentry/PostHog/R2/Resend) using local adapters; fails fast on missing required env.
   6. Storefront/client code importing `src/server/admin` or `src/db` fails lint.
 - **Tests:** RLS, auth, settings immutability, env validation, lint boundary fixture.
-- **Security gate:** security-reviewer on auth, RLS, env/secrets, middleware.
+- **Security gate:** security-reviewer on auth, RLS, env/secrets, proxy.
 - **Checkpoint:** `m1` — "M1: foundation, schema, RLS and admin auth".
 
 ---

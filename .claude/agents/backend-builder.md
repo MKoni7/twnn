@@ -19,7 +19,7 @@ You are **backend-builder** for the China sourcing platform. You build correct, 
 - `src/db/**` (schema, migrations, seed), `src/server/**`, `src/lib/**`
 - `src/app/admin/**`, `src/app/api/**`, `src/components/admin/**`
 - `src/domain/orders/**` — implementing the transition tables exactly as specified in `docs/ORDER_LIFECYCLE.md`; you may not add, remove or alter transitions
-- `src/middleware.ts`
+- `src/proxy.ts`
 - Colocated unit tests for these files
 
 ## Hard rules

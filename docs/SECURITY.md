@@ -37,7 +37,7 @@ Enforcement layers:
 - Two levels only: `public`, `admin`. No RBAC.
 - Admin: Supabase Auth email/password; public signups disabled; minimum password length 12 with Supabase leaked-password protection where available; MFA (TOTP) optional, never mandatory.
 - Login protected by Turnstile + Supabase rate limits; generic error messages.
-- Sessions: `@supabase/ssr` httpOnly, `Secure`, `SameSite=Lax` cookies; session refreshed in middleware.
+- Sessions: `@supabase/ssr` httpOnly, `Secure`, `SameSite=Lax` cookies; session refreshed in `src/proxy.ts` (Next.js 16 proxy, formerly middleware).
 - `requireAdmin()` (in `src/lib/auth`) verifies the Supabase user via `getUser()` (server-validated, not just cookie decode) **and** an active `admins` row. Called at the top of every admin Server Action, Route Handler and admin page/layout loader. Middleware redirect is convenience only.
 - Server Actions rely on Next.js origin checking; `serverActions.allowedOrigins` set explicitly per environment.
 - Every admin mutation writes `audit_logs` (who, what, before/after for financial fields).
@@ -78,7 +78,7 @@ Applies to custom-request images, review images, admin product images, warehouse
 
 ## 8. HTTP security headers
 
-Set in `next.config` / middleware: `Content-Security-Policy` (self + R2 CDN host + Turnstile + PostHog proxy + Sentry; nonces for inline scripts), `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (overridden to `no-referrer` on `/order/*`), `Permissions-Policy` minimal, `frame-ancestors 'none'`.
+Set in `next.config` / `src/proxy.ts`: `Content-Security-Policy` (self + R2 CDN host + Turnstile + PostHog proxy + Sentry; nonces for inline scripts), `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (overridden to `no-referrer` on `/order/*`), `Permissions-Policy` minimal, `frame-ancestors 'none'`.
 
 ## 9. Import SSRF guard
 
