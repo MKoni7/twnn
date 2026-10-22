@@ -21,8 +21,8 @@ const need = (...keys) => {
 // Supabase-derived values are always refreshed.
 const derived = {
   DATABASE_URL: need("DB_URL"),
-  NEXT_PUBLIC_SUPABASE_URL: need("API_URL"),
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: need("ANON_KEY", "PUBLISHABLE_KEY"),
+  SUPABASE_URL: need("API_URL"),
+  SUPABASE_ANON_KEY: need("ANON_KEY", "PUBLISHABLE_KEY"),
   SUPABASE_SERVICE_ROLE_KEY: need("SERVICE_ROLE_KEY", "SECRET_KEY"),
 };
 

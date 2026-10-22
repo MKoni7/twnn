@@ -47,7 +47,7 @@ settings_versions, admins, audit_logs, import_batches ──< import_rows, email
 `id`, `parent_id → categories` (null = top level; max depth 2 enforced by trigger), `name`, `slug unique`, `sort_order`, `default_weight_g` 🔒 (nullable), `default_bulk_class` 🔒, `active`.
 
 ### products 🔓
-`id`, `slug unique`, `name`, `description`, `category_id → categories`, `audience` (`men|women|unisex`), `brand` (nullable), `is_verified_quality bool`, `status` (`draft|active|inactive|archived`), `best_value_combined bool` (computed flag, see SHIPPING_ENGINE §4), `published_at`, `search_vector tsvector` (generated; name, brand, category names).
+`id`, `slug unique`, `name`, `description`, `category_id → categories`, `audience` (`men|women|unisex`), `brand` (nullable), `is_verified_quality bool`, `status` (`draft|active|inactive|archived`), `best_value_combined bool` and `standalone_logistics_cents` (both computed at pricing time, see SHIPPING_ENGINE §4; D-D14), `published_at`, `search_vector tsvector` (generated; name, brand, category names).
 Constraint: `status='active'` requires ≥1 active tier with a price and ≥1 image (trigger) and, if `brand` is not null, `product_internal.brand_attested_at` not null.
 
 ### ➕ product_internal 🔒 (1:1 products)
