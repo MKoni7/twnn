@@ -14,7 +14,9 @@ const PAGES = [
 
 for (const p of PAGES) {
   test(`axe: no serious/critical violations on ${p.name}`, async ({ page }) => {
-    await page.goto(p.path, { waitUntil: "networkidle" });
+    await page.goto(p.path, { waitUntil: "load" });
+    await expect(page.locator("main").first()).toBeVisible();
+    if (p.path === "/product/oversized-plain-tee") await page.waitForLoadState("networkidle");
     const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
     const bad = results.violations.filter((v) => v.impact === "serious" || v.impact === "critical");
     expect(

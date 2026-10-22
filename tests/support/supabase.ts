@@ -26,3 +26,28 @@ export async function createTestUser(label: string): Promise<TestUser> {
 export async function deleteTestUser(id: string): Promise<void> {
   await serviceClient().auth.admin.deleteUser(id);
 }
+
+/** Creates an auth user plus an active `admins` row (local DB only). Pair with `deleteTestAdmin`. */
+export async function createTestAdmin(label: string): Promise<TestUser> {
+  const { testSql } = await import("./db");
+  const u = await createTestUser(label);
+  const sql = testSql();
+  try {
+    await sql`insert into admins (auth_user_id, email, display_name, active) values (${u.id}, ${u.email}, ${"E2E " + label}, true)`;
+  } finally {
+    await sql.end();
+  }
+  return u;
+}
+
+/** The admins row stays (audit_logs / order_events may reference it) but is deactivated; the auth user is deleted. */
+export async function deleteTestAdmin(id: string): Promise<void> {
+  const { testSql } = await import("./db");
+  const sql = testSql();
+  try {
+    await sql`update admins set active = false where auth_user_id = ${id}`;
+  } finally {
+    await sql.end();
+  }
+  await deleteTestUser(id);
+}

@@ -1,7 +1,7 @@
 import "../support/load-env";
 import { expect, test, type Page } from "@playwright/test";
 import { requireEnv } from "../support/load-env";
-import { createTestUser, deleteTestUser, type TestUser } from "../support/supabase";
+import { createTestAdmin, createTestUser, deleteTestAdmin, deleteTestUser, type TestUser } from "../support/supabase";
 
 // M1 AC: admin auth end to end. Credentials come from .env.local / env and are never printed.
 const GENERIC_ERROR = "Invalid email or password.";
@@ -45,12 +45,15 @@ test.describe("platform basics", () => {
 
 test.describe("admin authentication", () => {
   let nonAdmin: TestUser;
+  let admin: TestUser; // own admin: logout signs out globally, so never share a session with other specs
 
   test.beforeAll(async () => {
     nonAdmin = await createTestUser("e2e-nonadmin");
+    admin = await createTestAdmin("e2e-auth-admin");
   });
   test.afterAll(async () => {
     if (nonAdmin) await deleteTestUser(nonAdmin.id);
+    if (admin) await deleteTestAdmin(admin.id);
   });
 
   test("unauthenticated /admin redirects to /admin/login with next", async ({ page }) => {
@@ -75,9 +78,9 @@ test.describe("admin authentication", () => {
     await expect(page.getByText(GENERIC_ERROR)).toBeVisible();
   });
 
-  test("seeded admin logs in, sees their email, logs out and is redirected", async ({ page }) => {
-    const email = requireEnv("SEED_ADMIN_EMAIL");
-    await fillLogin(page, email, requireEnv("SEED_ADMIN_PASSWORD"));
+  test("admin logs in, sees their email, logs out and is redirected", async ({ page }) => {
+    const email = admin.email;
+    await fillLogin(page, email, admin.password);
     await expect(page).toHaveURL(/\/admin(?!\/login)/, { timeout: 30_000 });
     await expect(page.getByText(email, { exact: false }).first()).toBeVisible();
 

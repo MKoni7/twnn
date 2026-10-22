@@ -1,6 +1,7 @@
 import "../support/load-env";
 import { expect, test, type Page } from "@playwright/test";
 import { testSql } from "../support/db";
+import { chooseRadio } from "../support/ui";
 
 // M3 AC2 / AC3 (IMPLEMENTATION_PLAN) and TESTING.md scenario 1 (browse part). Runs on desktop and mobile viewports.
 // Expectations come from the seeded database via independent SQL, not from the app's own query code.
@@ -22,8 +23,10 @@ async function activeProducts(): Promise<Row[]> {
     return await sql<Row[]>`
       select p.slug, p.name, p.audience, p.is_verified_quality, min(t.current_price_cents)::int as from_cents
       from products p
-      join product_quality_tiers t on t.product_id = p.id and t.active and t.is_customer_facing and t.current_price_cents is not null
-      where p.status = 'active'
+      join product_quality_tiers t on t.product_id = p.id and t.active and t.current_price_cents is not null
+      join categories c on c.id = p.category_id and c.active
+      left join categories pc on pc.id = c.parent_id
+      where p.status = 'active' and p.standalone_logistics_cents is not null and (pc.id is null or pc.active)
       group by p.id`;
   } finally {
     await sql.end();
@@ -41,7 +44,8 @@ async function resultsText(page: Page) {
 
 async function applyFilters(page: Page) {
   await Promise.all([page.waitForURL((u) => u.search !== ""), page.getByRole("button", { name: "Apply filters" }).click()]);
-  await page.waitForLoadState("networkidle");
+  await expect(page.locator("#results-heading")).toBeVisible();
+  await page.waitForLoadState("load");
 }
 
 test.describe("home", () => {
@@ -81,7 +85,7 @@ test.describe("shop listing and filters", () => {
 
   test("category filter changes results and URL", async ({ page }) => {
     await page.goto("/shop");
-    await page.getByLabel("Category").selectOption("t-shirts");
+    await page.getByLabel("Category", { exact: true }).selectOption("t-shirts");
     await applyFilters(page);
     expect(page.url()).toContain("category=t-shirts");
     const slugs = await cardSlugs(page);
@@ -101,7 +105,7 @@ test.describe("shop listing and filters", () => {
     const rows = await activeProducts();
     const expected = rows.filter((r) => r.audience === "men" || r.audience === "unisex").map((r) => r.slug);
     await page.goto("/shop");
-    await page.getByLabel("For").selectOption("men");
+    await page.getByLabel("For", { exact: true }).selectOption("men");
     await applyFilters(page);
     expect(page.url()).toContain("audience=men");
     const slugs = await cardSlugs(page);
@@ -135,7 +139,7 @@ test.describe("shop listing and filters", () => {
 
   test("size filter changes results and URL", async ({ page }) => {
     await page.goto("/shop");
-    await page.getByLabel("Size").selectOption("42");
+    await page.getByLabel("Size", { exact: true }).selectOption("42");
     await applyFilters(page);
     expect(page.url()).toContain("size=42");
     const slugs = await cardSlugs(page);
@@ -218,7 +222,7 @@ test.describe("product page", () => {
     // Each quality tier option shows its DB price, and selecting it updates the headline price.
     for (const t of tiers) {
       const radio = page.getByRole("radio", { name: new RegExp(t.display_name) });
-      await radio.check({ force: true });
+      await chooseRadio(radio);
       await expect(page.locator("p.text-3xl")).toHaveText(money(t.current_price_cents));
       await expect(page.locator("label", { hasText: t.display_name }).first()).toContainText(money(t.current_price_cents));
     }
@@ -231,8 +235,8 @@ test.describe("product page", () => {
 
   test("add to request updates the cart count; localStorage holds only ids and quantity", async ({ page }) => {
     await page.goto("/product/oversized-plain-tee");
-    await page.getByRole("radio", { name: /^M( |$)/ }).check({ force: true });
-    await page.getByRole("radio", { name: /^Grey( |$)/ }).check({ force: true });
+    await chooseRadio(page.getByRole("radio", { name: /^M( |$)/ }));
+    await chooseRadio(page.getByRole("radio", { name: /^Grey( |$)/ }));
     await page.getByLabel("Quantity").fill("2");
     await page.getByRole("button", { name: "Add to request" }).click();
     await expect(page.getByText(/2 items in your cart/).first()).toBeAttached();
@@ -258,7 +262,7 @@ test.describe("product page", () => {
   test("unknown product slug renders a not-found page without a purchase panel", async ({ page }) => {
     await page.goto("/product/does-not-exist");
     await expect(page.getByRole("button", { name: "Add to request" })).toHaveCount(0);
-    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    await expect(page.locator('head meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   });
 });
 
