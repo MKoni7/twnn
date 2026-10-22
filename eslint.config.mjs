@@ -31,6 +31,12 @@ const eslintConfig = defineConfig([
     rules: { "no-restricted-imports": ["error", { patterns: [DB, SERVER_ADMIN, LIB_SERVER] }] },
   },
   {
+    // Storefront Server Actions run on the server ("use server"): they may use server-only
+    // lib helpers (request IP, etc.) but still never touch the database or admin queries.
+    files: ["src/app/(store)/**/actions.ts", "src/app/order/**/actions.ts"],
+    rules: { "no-restricted-imports": ["error", { patterns: [DB, SERVER_ADMIN] }] },
+  },
+  {
     files: ["src/components/admin/**"],
     rules: { "no-restricted-imports": ["error", { patterns: [DB] }] },
   },
