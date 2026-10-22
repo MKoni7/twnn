@@ -9,7 +9,15 @@ export type RateLimitResult = { allowed: boolean; remaining: number; resetAt: Da
 
 /** PROPOSED values (docs/SECURITY.md §7), kept in code constants. */
 export const RATE_LIMITS = {
+  /** Admin product image uploads (SECURITY §7: 30/hour/IP, PROPOSED). */
+  adminUpload: { bucket: "admin_upload", limit: 30, windowSeconds: 60 * 60 },
   adminLogin: { bucket: "admin_login", limit: 10, windowSeconds: 15 * 60 },
+  /** Requests with no trustworthy client IP share this bucket (L-2). */
+  adminLoginUnknownIp: { bucket: "admin_login_unknown_ip", limit: 20, windowSeconds: 15 * 60 },
+  /** Per normalized email, so a distributed attack on one account is throttled (PROPOSED). */
+  adminLoginAccount: { bucket: "admin_login_account", limit: 5, windowSeconds: 15 * 60 },
+  /** Across all sources (PROPOSED). */
+  adminLoginGlobal: { bucket: "admin_login_global", limit: 100, windowSeconds: 15 * 60 },
 } as const;
 
 /**

@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { cents, fen, grams } from "@/contracts/money";
+import type { ValueTier } from "@/contracts/enums";
 import { SettingsSchema, type Settings } from "@/contracts/settings";
 import { db, schema, type Database } from "@/db/client";
 import { evaluateOverride, recommendedPrice, resolveUnitWeight, standaloneEstimate } from "@/domain";
@@ -46,14 +47,19 @@ export async function loadSettingsVersion(ex: Executor, id?: number): Promise<Se
   return { id: row.id, data: SettingsSchema.parse(row.data) };
 }
 
-/** Prices one tier: recommended, effective (override wins), expected margin; then refreshes the product's logistics estimate. */
-export async function priceTier(
-  tierId: string,
-  options: { executor?: Executor; settings?: SettingsVersion } = {},
-): Promise<PriceTierResult> {
-  const ex = options.executor ?? db;
-  const settings = options.settings ?? (await loadSettingsVersion(ex));
+type TierInputs = {
+  productId: string;
+  valueTier: ValueTier;
+  override: number | null;
+  costFen: number;
+  domesticFen: number;
+};
 
+/** Reads a tier's pricing inputs: value tier, override and the active primary source's cost. Null when unpriceable. */
+async function loadTierInputs(
+  ex: Executor,
+  tierId: string,
+): Promise<TierInputs | { skipped: "NO_PRIMARY_SOURCE" | "TIER_NOT_FOUND" }> {
   const [row] = await ex
     .select({
       productId: tiers.productId,
@@ -63,29 +69,54 @@ export async function priceTier(
     .from(tiers)
     .innerJoin(pricing, eq(pricing.tierId, tiers.id))
     .where(eq(tiers.id, tierId));
-  if (!row) return { status: "skipped", tierId, reason: "TIER_NOT_FOUND" };
+  if (!row) return { skipped: "TIER_NOT_FOUND" };
 
   const [source] = await ex
     .select({ costFen: sources.costFen, domesticFen: sources.estimatedDomesticFen })
     .from(sources)
     .where(and(eq(sources.tierId, tierId), eq(sources.role, "primary"), eq(sources.active, true)));
-  if (!source) return { status: "skipped", tierId, reason: "NO_PRIMARY_SOURCE" };
+  if (!source) return { skipped: "NO_PRIMARY_SOURCE" };
+  return { productId: row.productId, valueTier: row.valueTier as ValueTier, override: row.override, ...source };
+}
 
+/** Engine run for given inputs and settings; shared by priceTier, the repricing preview and the live engine panel. */
+export function runTierEngine(input: Pick<TierInputs, "valueTier" | "override" | "costFen" | "domesticFen">, settings: SettingsVersion["data"]) {
   const recommended = recommendedPrice({
-    costFen: fen(source.costFen),
-    domesticFen: fen(source.domesticFen),
-    valueTier: row.valueTier as Parameters<typeof recommendedPrice>[0]["valueTier"],
-    fx: { internalCnyToCad: settings.data.fx.internalCnyToCad },
-    pricing: settings.data.pricing,
+    costFen: fen(input.costFen),
+    domesticFen: fen(input.domesticFen),
+    valueTier: input.valueTier,
+    fx: { internalCnyToCad: settings.fx.internalCnyToCad },
+    pricing: settings.pricing,
   });
-
-  const overridden = row.override !== null;
-  const effectiveCents = overridden ? row.override! : recommended.recommendedPriceCents;
+  const overridden = input.override !== null;
+  const effectiveCents = overridden ? input.override! : recommended.recommendedPriceCents;
   const evaluated = evaluateOverride({
     overridePriceCents: cents(effectiveCents),
     acquisitionCad: recommended.acquisitionCad,
     minimumProfitCents: recommended.minimumProfitCents,
   });
+  return { recommended, overridden, effectiveCents, evaluated };
+}
+
+/** What a tier would be priced at under `settings`, without writing anything (repricing preview). */
+export async function previewTierPrice(ex: Executor, tierId: string, settings: SettingsVersion) {
+  const inputs = await loadTierInputs(ex, tierId);
+  if ("skipped" in inputs) return null;
+  const run = runTierEngine(inputs, settings.data);
+  return { productId: inputs.productId, recommendedPriceCents: run.recommended.recommendedPriceCents, effectiveCents: run.effectiveCents, overridden: run.overridden };
+}
+
+/** Prices one tier: recommended, effective (override wins), expected margin; then refreshes the product's logistics estimate. */
+export async function priceTier(
+  tierId: string,
+  options: { executor?: Executor; settings?: SettingsVersion } = {},
+): Promise<PriceTierResult> {
+  const ex = options.executor ?? db;
+  const settings = options.settings ?? (await loadSettingsVersion(ex));
+
+  const inputs = await loadTierInputs(ex, tierId);
+  if ("skipped" in inputs) return { status: "skipped", tierId, reason: inputs.skipped };
+  const { recommended, overridden, effectiveCents, evaluated } = runTierEngine(inputs, settings.data);
   const now = new Date();
 
   await ex
@@ -95,9 +126,9 @@ export async function priceTier(
       expectedMarginCents: evaluated.marginCents,
       pricingInputs: {
         settingsVersionId: settings.id,
-        costFen: source.costFen,
-        domesticFen: source.domesticFen,
-        valueTier: row.valueTier,
+        costFen: inputs.costFen,
+        domesticFen: inputs.domesticFen,
+        valueTier: inputs.valueTier,
         overridden,
         effectivePriceCents: effectiveCents,
         warnings: evaluated.warnings,
@@ -112,7 +143,7 @@ export async function priceTier(
     .set({ currentPriceCents: effectiveCents, pricedSettingsVersionId: settings.id, pricedAt: now, updatedAt: now })
     .where(eq(tiers.id, tierId));
 
-  await recomputeProductLogistics(row.productId, { executor: ex, settings });
+  await recomputeProductLogistics(inputs.productId, { executor: ex, settings });
   return {
     status: "priced",
     tierId,
@@ -121,6 +152,34 @@ export async function priceTier(
     expectedMarginCents: evaluated.marginCents,
     overridden,
   };
+}
+
+/**
+ * SHIPPING_ENGINE §2 at product level: actual warehouse weight, else product estimate, else category
+ * (or parent category) default. Variant overrides are per-variant and not applied to the single-unit estimate.
+ */
+export async function resolveProductWeight(
+  ex: Executor,
+  input: { actual: number | null; estimated: number | null; categoryId: string | null },
+) {
+  let categoryDefault: number | null = null;
+  if (input.categoryId) {
+    const [cat] = await ex
+      .select({ weight: categories.defaultWeightG, parentId: categories.parentId })
+      .from(categories)
+      .where(eq(categories.id, input.categoryId));
+    categoryDefault = cat?.weight ?? null;
+    if (categoryDefault === null && cat?.parentId) {
+      const [parent] = await ex.select({ weight: categories.defaultWeightG }).from(categories).where(eq(categories.id, cat.parentId));
+      categoryDefault = parent?.weight ?? null;
+    }
+  }
+  return resolveUnitWeight({
+    actualWarehouseG: input.actual === null ? null : grams(input.actual),
+    variantOverrideG: null,
+    productEstimatedG: input.estimated === null ? null : grams(input.estimated),
+    categoryDefaultG: categoryDefault === null ? null : grams(categoryDefault),
+  });
 }
 
 /**
@@ -147,22 +206,7 @@ export async function recomputeProductLogistics(
     .where(eq(products.id, productId));
   if (!row) throw new Error("Product not found.");
 
-  const [cat] = await ex
-    .select({ weight: categories.defaultWeightG, parentId: categories.parentId })
-    .from(categories)
-    .where(eq(categories.id, row.categoryId));
-  let categoryDefault = cat?.weight ?? null;
-  if (categoryDefault === null && cat?.parentId) {
-    const [parent] = await ex.select({ weight: categories.defaultWeightG }).from(categories).where(eq(categories.id, cat.parentId));
-    categoryDefault = parent?.weight ?? null;
-  }
-
-  const weight = resolveUnitWeight({
-    actualWarehouseG: row.actual == null ? null : grams(row.actual),
-    variantOverrideG: null,
-    productEstimatedG: row.estimated == null ? null : grams(row.estimated),
-    categoryDefaultG: categoryDefault === null ? null : grams(categoryDefault),
-  });
+  const weight = await resolveProductWeight(ex, { actual: row.actual ?? null, estimated: row.estimated ?? null, categoryId: row.categoryId });
 
   let result: { standaloneLogisticsCents: number | null; bestValueCombined: boolean };
   if (weight.ok) {

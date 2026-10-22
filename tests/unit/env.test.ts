@@ -3,8 +3,8 @@ import { parseServerEnv } from "@/lib/env";
 
 const MIN = {
   DATABASE_URL: "postgresql://user:SECRETPASS@127.0.0.1:54322/postgres",
-  NEXT_PUBLIC_SUPABASE_URL: "http://127.0.0.1:54321",
-  NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key-value-XYZ",
+  SUPABASE_URL: "http://127.0.0.1:54321",
+  SUPABASE_ANON_KEY: "anon-key-value-XYZ",
   APP_BASE_URL: "http://localhost:3000",
 };
 
@@ -20,6 +20,7 @@ const PROD_ONLY = [
   "R2_PUBLIC_BUCKET",
   "R2_PRIVATE_BUCKET",
   "NEXT_PUBLIC_ASSET_BASE_URL",
+  "TOKEN_HASH_PEPPER",
 ] as const;
 
 const FULL: Record<string, string> = {
@@ -36,6 +37,7 @@ const FULL: Record<string, string> = {
   R2_PUBLIC_BUCKET: "pub",
   R2_PRIVATE_BUCKET: "priv",
   NEXT_PUBLIC_ASSET_BASE_URL: "https://assets.example.test",
+  TOKEN_HASH_PEPPER: "pepper-value-xyz",
 };
 
 function messageOf(fn: () => unknown): string {
@@ -61,7 +63,7 @@ describe("parseServerEnv (M1 AC5)", () => {
 
   it("lists every missing name and never prints values", () => {
     const msg = messageOf(() => parseServerEnv({ DATABASE_URL: MIN.DATABASE_URL }));
-    for (const n of ["NEXT_PUBLIC_SUPABASE_URL", "NEXT_PUBLIC_SUPABASE_ANON_KEY", "APP_BASE_URL"]) expect(msg).toContain(n);
+    for (const n of ["SUPABASE_URL", "SUPABASE_ANON_KEY", "APP_BASE_URL"]) expect(msg).toContain(n);
     expect(msg).not.toContain("SECRETPASS");
     expect(msg).not.toContain(MIN.DATABASE_URL);
   });
@@ -77,7 +79,7 @@ describe("parseServerEnv (M1 AC5)", () => {
   });
 
   it("does not leak provided values when another variable is invalid", () => {
-    const msg = messageOf(() => parseServerEnv({ ...MIN, APP_BASE_URL: "not a url", NEXT_PUBLIC_SUPABASE_ANON_KEY: "anon-key-value-XYZ" }));
+    const msg = messageOf(() => parseServerEnv({ ...MIN, APP_BASE_URL: "not a url", SUPABASE_ANON_KEY: "anon-key-value-XYZ" }));
     expect(msg).not.toContain("anon-key-value-XYZ");
     expect(msg).not.toContain("SECRETPASS");
   });
@@ -105,14 +107,28 @@ describe("parseServerEnv (M1 AC5)", () => {
     });
   });
 
-  it("does not care about NODE_ENV", () => {
-    for (const nodeEnv of ["production", "development", "test", undefined]) {
-      expect(() => parseServerEnv({ ...MIN, NODE_ENV: nodeEnv })).not.toThrow();
-    }
-    // NODE_ENV=production must not trigger the production integration requirements.
-    expect(parseServerEnv({ ...MIN, NODE_ENV: "production" }).APP_ENV).toBe("local");
-    // ...and APP_ENV=production with NODE_ENV=development still does.
+  it("derives APP_ENV fail-closed (L-1)", () => {
+    // Plain dev/test: absent APP_ENV means local.
+    expect(parseServerEnv({ ...MIN, NODE_ENV: "development" }).APP_ENV).toBe("local");
+    expect(parseServerEnv({ ...MIN, NODE_ENV: "test" }).APP_ENV).toBe("local");
+    // Production runtime or Vercel without APP_ENV must not silently become local.
+    expect(messageOf(() => parseServerEnv({ ...MIN, NODE_ENV: "production" }))).toContain("APP_ENV");
+    expect(messageOf(() => parseServerEnv({ ...MIN, VERCEL: "1" }))).toContain("APP_ENV");
+    // ...unless VERCEL_ENV says what it is (then the deployed requirements apply).
+    expect(messageOf(() => parseServerEnv({ ...MIN, NODE_ENV: "production", VERCEL_ENV: "production" }))).toContain("CRON_SECRET");
+    expect(messageOf(() => parseServerEnv({ ...MIN, VERCEL: "1", VERCEL_ENV: "preview" }))).toContain("CRON_SECRET");
+    expect(parseServerEnv({ ...FULL, NODE_ENV: "production", APP_ENV: undefined, VERCEL_ENV: "preview" }).APP_ENV).toBe("staging");
+    // An explicit local APP_ENV with NODE_ENV=production (e2e next start) is allowed.
+    expect(parseServerEnv({ ...MIN, NODE_ENV: "production", APP_ENV: "local" }).APP_ENV).toBe("local");
+    // APP_ENV=production with NODE_ENV=development still applies the production requirements.
     expect(messageOf(() => parseServerEnv({ ...MIN, APP_ENV: "production", NODE_ENV: "development" }))).toContain("CRON_SECRET");
+  });
+
+  it("requires TOKEN_HASH_PEPPER in staging and production", () => {
+    const src: Record<string, string | undefined> = { ...FULL };
+    delete src.TOKEN_HASH_PEPPER;
+    expect(messageOf(() => parseServerEnv(src))).toContain("TOKEN_HASH_PEPPER");
+    expect(() => parseServerEnv({ ...MIN })).not.toThrow();
   });
 
   it("treats optional integrations (Sentry, PostHog, EMAIL_REPLY_TO) as optional", () => {

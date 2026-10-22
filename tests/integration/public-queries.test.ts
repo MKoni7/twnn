@@ -41,6 +41,14 @@ describe("public catalogue reads (seeded database)", () => {
     const women = await q.listProducts({ ...base, audience: "women" });
     expect(women.items.length).toBeGreaterThan(0);
     expect(women.items.every((p) => p.slug !== "cropped-pullover-hoodie")).toBe(true);
+    // D-D13: women/men include unisex; unisex shows unisex only.
+    expect(women.items.every((p) => p.audience === "women" || p.audience === "unisex")).toBe(true);
+    expect(women.items.some((p) => p.audience === "unisex")).toBe(true);
+    const men = await q.listProducts({ ...base, audience: "men" });
+    expect(men.items.every((p) => p.audience === "men" || p.audience === "unisex")).toBe(true);
+    const unisex = await q.listProducts({ ...base, audience: "unisex" });
+    expect(unisex.items.length).toBeGreaterThan(0);
+    expect(unisex.items.every((p) => p.audience === "unisex")).toBe(true);
 
     const size44 = await q.listProducts({ ...base, size: "44" });
     expect(size44.items.length).toBeGreaterThan(0);
@@ -188,7 +196,7 @@ describe("pricing service", () => {
       const [pr] = await tx.select().from(schema.productTierPricing).where(eq(schema.productTierPricing.tierId, id));
       expect(pr!.recommendedPriceCents).toBe(1300);
       expect(pr!.expectedMarginCents).toBe(1300 - 931);
-      expect(pr!.pricingInputs).toMatchObject({ settingsVersionId: 1, costFen: 3200, domesticFen: 600 });
+      expect(pr!.pricingInputs).toMatchObject({ settingsVersionId: (await loadSettingsVersion(tx)).id, costFen: 3200, domesticFen: 600 });
     });
   });
 
@@ -200,7 +208,7 @@ describe("pricing service", () => {
       expect(r).toMatchObject({ recommendedPriceCents: 1300, currentPriceCents: 2000, overridden: true });
       const [tier] = await tx.select().from(schema.productQualityTiers).where(eq(schema.productQualityTiers.id, id));
       expect(tier!.currentPriceCents).toBe(2000);
-      expect(tier!.pricedSettingsVersionId).toBe(1);
+      expect(tier!.pricedSettingsVersionId).toBe((await loadSettingsVersion(tx)).id);
     });
   });
 

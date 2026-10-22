@@ -81,6 +81,16 @@ test.describe("admin authentication", () => {
     await expect(page).toHaveURL(/\/admin(?!\/login)/, { timeout: 30_000 });
     await expect(page.getByText(email, { exact: false }).first()).toBeVisible();
 
+    // M-1: the Supabase session cookies are HttpOnly (scripts cannot read them).
+    const authCookies = (await page.context().cookies()).filter((c) => /^sb-.*-auth-token/.test(c.name));
+    expect(authCookies.length).toBeGreaterThan(0);
+    for (const c of authCookies) {
+      expect(c.httpOnly).toBe(true);
+      expect(c.sameSite).toBe("Lax");
+      expect(c.path).toBe("/");
+    }
+    expect(await page.evaluate(() => document.cookie)).not.toContain("auth-token");
+
     // Session persists across navigation.
     await page.goto("/admin");
     await expect(page).not.toHaveURL(/\/admin\/login/);

@@ -257,3 +257,24 @@ export const productSources = pgTable(
     index("product_sources_supplier_idx").on(t.supplierId),
   ],
 ).enableRLS();
+
+/**
+ * Admin product-image uploads awaiting attachment to a product (POST /api/uploads/public-image).
+ * The three WebP widths already live in the public bucket under `storage_key`; unattached uploads
+ * expire (1 h) and are purged with their files.
+ */
+export const pendingUploads = pgTable(
+  "pending_uploads",
+  {
+    id: pk(),
+    /** Base key `product/{uuid}`; files are `{storage_key}/{width}.webp`. */
+    storageKey: text("storage_key").notNull().unique(),
+    width: integer("width").notNull(),
+    height: integer("height").notNull(),
+    createdBy: uuid("created_by").references(() => admins.id),
+    expiresAt: tstz("expires_at").notNull(),
+    consumedAt: tstz("consumed_at"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("pending_uploads_expires_idx").on(t.expiresAt)],
+).enableRLS();
