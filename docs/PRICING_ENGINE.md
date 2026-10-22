@@ -165,7 +165,8 @@ Seed `settings_versions` row 1 (all editable in Admin → Settings; each save cr
   },
   "shipping": { /* see SHIPPING_ENGINE §8 */ },
   "storefront": { "underPriceThresholdCad": 50 },
-  "quotes": { "expiryDays": 7 }
+  "quotes": { "expiryDays": 7 },
+  "customerCopy": { "etransferEmail": "", "paymentInstructions": "…", "pickupDeliveryNote": "…", "taxNote": "…" }  // D-D1/D-D4/D-D11, draft copy
 }
 ```
 Rounding `mode` is fixed to `ceil` by D-01; the field exists only so a future decision doesn't require a migration.

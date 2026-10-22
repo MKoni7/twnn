@@ -99,6 +99,23 @@ Full payment (products + logistics) before any item enters a purchasing batch. M
 | D-O10 | Google Workspace timing; payment provider (Stripe) timing; direct-shipping policy; refined freight model; notification cadence (handoff §67) | Later features | Later |
 | D-O11 | Accepted manual payment methods and instructions text | Awaiting-payment page copy | M4 |
 
+## Owner-delegated rulings (2026-10-22)
+
+On 2026-10-22 the owner pre-approved all pending approvals and asked the orchestrator to build the full site, listing every ruling made on their behalf for later review. These rulings resolve the OPEN items above **provisionally**; each is status **DELEGATED** (treat as APPROVED until the owner changes it). All copy written under these rulings is marked as draft in the admin settings so it is easy to replace.
+
+**D-D1 (D-O1) Tax and duties.** V1 quotes carry no tax lines; any duty or tax actually charged is added by the admin as a visible `fee` adjustment with a reason. Storefront copy: "Taxes or import duties, if any apply, are shown in your confirmed quote." Owner should confirm with an accountant before launch.
+**D-D2 (D-O2) Cancellation/refund policy (draft copy).** Free cancellation before payment. After payment, items not yet purchased from the supplier are refunded in full; purchased items are handled case by case (supplier returns permitting). The system only records facts (D-04 unchanged).
+**D-D3 (D-O3) Quote expiry** 7 days (setting `quotes.expiryDays`, D-P1 confirmed).
+**D-D4 (D-O4) Pickup/delivery.** Admin sets `delivery_method` per order; customer sees "We'll contact you to arrange pickup or local delivery." No scheduling in V1.
+**D-D5 (D-O5) Name and domain.** Working brand name **"Bridge Sourcing"**, configured in one place (`src/lib/client/brand.ts` / env `NEXT_PUBLIC_BRAND_NAME`) so it can be renamed without code changes. Domain not registered (owner action); email stays on console/sandbox adapters.
+**D-D6 (D-O6) Privacy/terms and analytics consent.** Draft privacy, terms and refund pages generated from the facts in this doc set, marked "Draft — pending owner review". PostHog runs cookieless (`persistence: memory`) with no PII, so no consent banner in V1.
+**D-D7 (D-O7) Visual direction.** Clean editorial minimalism: warm off-white background, near-black text, one muted terracotta accent, generous whitespace, large product photography, system-friendly sans (Geist) with tight headings; dark mode supported. Reference sensibility: Everlane, Muji, Aesop (structure and restraint only — no copied assets or branding).
+**D-D8 (D-O8) Priority shipping** is admin-only; the request form has the "I need this urgently" checkbox (already in contracts).
+**D-D9 (D-O9) USD** stays deferred; CAD only.
+**D-D10 (D-O10) Later timings** (Workspace, Stripe, direct shipping, refined freight model, notification cadence) stay deferred; EMAIL.md defaults apply.
+**D-D11 (D-O11) Payment methods:** Interac e-Transfer and cash (plus "other" for admin use). Draft instructions: "Send an Interac e-Transfer for the quoted total to the email shown in your quote, with your order number in the message. We'll confirm on this page once it's received." The recipient email is a setting the owner fills in.
+**D-D12 Proposed defaults confirmed:** D-P1…D-P12 are treated as APPROVED.
+
 ## Deferred beyond V1 (handoff §61)
 
 Customer accounts, loyalty, referrals, direct online checkout, automatic supplier ordering, automatic WhatsApp, complex roles, microservices, AI recommendations, broad automatic scraping, multi-currency checkout, direct China-to-customer automation, Yupoo/supplier-catalogue-assisted import.

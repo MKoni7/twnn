@@ -74,8 +74,16 @@ export const SettingsSchema = z.strictObject({
     underPriceThresholdCad: positive,
   }),
   quotes: z.strictObject({
-    /** PROPOSED D-P1 / OPEN D-O3 (owner to confirm). */
+    /** D-P1 / D-D3. */
     expiryDays: z.number().int().min(1).max(90),
+  }),
+  /** Customer-facing copy the owner edits in Admin → Settings (D-D1, D-D4, D-D11). Draft until reviewed. */
+  customerCopy: z.strictObject({
+    /** Interac e-Transfer recipient shown on awaiting-payment orders; empty until the owner sets it. */
+    etransferEmail: z.union([z.literal(""), z.email().max(254)]),
+    paymentInstructions: z.string().trim().min(1).max(2000),
+    pickupDeliveryNote: z.string().trim().min(1).max(1000),
+    taxNote: z.string().trim().min(1).max(500),
   }),
 });
 
@@ -110,4 +118,11 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   storefront: { underPriceThresholdCad: 50 },
   quotes: { expiryDays: 7 },
+  customerCopy: {
+    etransferEmail: "",
+    paymentInstructions:
+      "Send an Interac e-Transfer for the quoted total to the email shown here, with your order number in the message. We'll confirm on this page once it's received. Cash is also accepted by arrangement.",
+    pickupDeliveryNote: "We'll contact you to arrange pickup or local delivery.",
+    taxNote: "Taxes or import duties, if any apply, are shown in your confirmed quote.",
+  },
 };
