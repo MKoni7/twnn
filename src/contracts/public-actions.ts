@@ -60,5 +60,16 @@ export type PublicCustomRequestActions = {
   submitCustomRequest(input: unknown, ctx: PublicRequestContext): Promise<ActionResult<{ reference: string }>>;
 };
 
+// M7 reviews. Review photos upload to POST /api/uploads/review-image (multipart `file`,
+// `orderNumber`, `token`) → UploadResponse; the route validates the token like the page.
+export type PublicReviewActions = {
+  /**
+   * ReviewInput: token + order completed + item belongs to order + item not cancelled/refunded
+   * + no existing review → pending review (display name per D-P9). Any token/ownership
+   * failure → NOT_FOUND; already reviewed → CONFLICT.
+   */
+  submitReview(input: unknown, ctx: PublicRequestContext): Promise<ActionResult<{ status: "pending" }>>;
+};
+
 // Re-exported for convenience of implementers.
 export type { AcceptQuoteInput, OrderRequestInput, QuoteCartInput, TrackLookupInput };
