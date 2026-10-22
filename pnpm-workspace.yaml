@@ -1,0 +1,7 @@
+# pnpm blocks dependency build scripts unless listed here.
+allowBuilds:
+  sharp: true
+  unrs-resolver: true
+  esbuild: true
+  supabase: true
+  core-js: false

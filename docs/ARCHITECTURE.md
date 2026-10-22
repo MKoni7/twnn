@@ -106,7 +106,7 @@ Editable business constants are stored as immutable rows in `settings_versions` 
 ## 8. Authentication and authorization
 
 - Admin: Supabase Auth email/password, signups disabled, admins provisioned via seed script/Supabase dashboard and listed in `admins`. Optional TOTP MFA (not enforced).
-- `requireAdmin()` runs inside every admin Server Action, Route Handler and admin page loader; `middleware.ts` only redirects unauthenticated users to `/admin/login` for convenience.
+- `requireAdmin()` runs inside every admin Server Action, Route Handler and admin page loader; `src/proxy.ts` (Next.js 16 renamed `middleware` to `proxy`) only refreshes the session and redirects unauthenticated users to `/admin/login` for convenience.
 - Public: no authentication. Order access via token ([SECURITY.md § 4](SECURITY.md#4-accountless-order-access)).
 
 ## 9. Error handling
