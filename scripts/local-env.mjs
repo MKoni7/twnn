@@ -39,6 +39,7 @@ const defaults = {
   EMAIL_FROM: "orders@example.test",
   EMAIL_REPLY_TO: "support@example.test",
   CRON_SECRET: randomBytes(24).toString("base64url"),
+  TOKEN_ENCRYPTION_KEY: randomBytes(32).toString("base64"),
 };
 
 const path = ".env.local";

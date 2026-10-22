@@ -2,7 +2,8 @@ import "server-only";
 import { sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { rateLimitHits } from "@/db/schema";
-import { sha256Hex } from "./crypto";
+import { hashIp, sha256Hex } from "./crypto";
+import { UNKNOWN_IP } from "./request";
 
 export type RateLimitInput = { bucket: string; key: string; limit: number; windowSeconds: number };
 export type RateLimitResult = { allowed: boolean; remaining: number; resetAt: Date };
@@ -18,6 +19,16 @@ export const RATE_LIMITS = {
   adminLoginAccount: { bucket: "admin_login_account", limit: 5, windowSeconds: 15 * 60 },
   /** Across all sources (PROPOSED). */
   adminLoginGlobal: { bucket: "admin_login_global", limit: 100, windowSeconds: 15 * 60 },
+  /** Public order requests (SECURITY §7: 5/hour/IP, D-P2). */
+  orderRequest: { bucket: "order_request", limit: 5, windowSeconds: 60 * 60 },
+  /** Requests with no trustworthy client IP share one stricter-per-person, looser-overall bucket. */
+  orderRequestUnknownIp: { bucket: "order_request_unknown_ip", limit: 20, windowSeconds: 60 * 60 },
+  /** Track Order lookups (SECURITY §7: 10/hour/IP). */
+  trackLookup: { bucket: "track_lookup", limit: 10, windowSeconds: 60 * 60 },
+  trackLookupUnknownIp: { bucket: "track_lookup_unknown_ip", limit: 30, windowSeconds: 60 * 60 },
+  /** Quote acceptance by token (PROPOSED). Failed guesses count too, which slows token probing. */
+  acceptQuote: { bucket: "accept_quote", limit: 30, windowSeconds: 60 * 60 },
+  acceptQuoteUnknownIp: { bucket: "accept_quote_unknown_ip", limit: 60, windowSeconds: 60 * 60 },
 } as const;
 
 /**
@@ -42,4 +53,12 @@ export async function rateLimit({ bucket, key, limit, windowSeconds }: RateLimit
 /** Cron cleanup helper: deletes windows older than `olderThanSeconds`. */
 export async function purgeRateLimitHits(olderThanSeconds = 24 * 3600): Promise<void> {
   await db.delete(rateLimitHits).where(sql`${rateLimitHits.windowStart} < now() - make_interval(secs => ${olderThanSeconds})`);
+}
+
+type Limit = { bucket: string; limit: number; windowSeconds: number };
+
+/** Per-IP limit using the hashed IP; requests with no usable IP share the `unknown` bucket (L-2). */
+export async function rateLimitByIp(known: Limit, unknown: Limit, ip: string | null | undefined): Promise<RateLimitResult> {
+  if (!ip || ip === UNKNOWN_IP) return rateLimit({ ...unknown, key: "unknown" });
+  return rateLimit({ ...known, key: hashIp(ip) });
 }
