@@ -46,7 +46,7 @@ export function OptionGroup({
               <label
                 htmlFor={id}
                 className={cn(
-                  "flex min-h-10 cursor-pointer flex-col justify-center rounded-lg border border-input bg-background px-3 py-1.5 text-sm transition-colors",
+                  "flex min-h-11 cursor-pointer flex-col justify-center rounded-lg border border-input bg-background px-3 py-1.5 text-sm transition-colors",
                   "hover:border-foreground/50 peer-checked:border-foreground peer-checked:ring-1 peer-checked:ring-foreground",
                   "peer-focus-visible:ring-3 peer-focus-visible:ring-ring/60",
                   "peer-disabled:cursor-not-allowed peer-disabled:text-muted-foreground peer-disabled:opacity-60",

@@ -37,7 +37,7 @@ export function ProductCard({ product, priority = false }: { product: PublicProd
           Quality Verified
         </Badge>
       ) : null}
-      <WishlistButton productId={product.id} productName={product.name} className="absolute right-2 top-2" />
+      <WishlistButton productId={product.id} productName={product.name} className="absolute right-0.5 top-0.5" />
     </article>
   );
 }

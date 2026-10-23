@@ -44,21 +44,21 @@ async function ProductContent({ params }: PageProps<"/product/[slug]">) {
       <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
         <ol className="flex flex-wrap items-center gap-1.5">
           <li>
-            <Link href="/shop" className="underline-offset-4 hover:underline">
+            <Link href="/shop" className="inline-flex min-h-8 items-center underline-offset-4 hover:underline">
               Shop
             </Link>
           </li>
           {product.parentCategory ? (
             <li className="flex items-center gap-1.5">
               <span aria-hidden>/</span>
-              <Link href={`/shop/${product.parentCategory.slug}`} className="underline-offset-4 hover:underline">
+              <Link href={`/shop/${product.parentCategory.slug}`} className="inline-flex min-h-8 items-center underline-offset-4 hover:underline">
                 {product.parentCategory.name}
               </Link>
             </li>
           ) : null}
           <li className="flex items-center gap-1.5">
             <span aria-hidden>/</span>
-            <Link href={`/shop/${product.category.slug}`} className="underline-offset-4 hover:underline">
+            <Link href={`/shop/${product.category.slug}`} className="inline-flex min-h-8 items-center underline-offset-4 hover:underline">
               {product.category.name}
             </Link>
           </li>

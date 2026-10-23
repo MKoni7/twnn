@@ -13,10 +13,10 @@ export function CartLink() {
   return (
     <Link
       href="/cart"
-      className="relative inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-sm outline-none hover:text-brand focus-visible:ring-3 focus-visible:ring-ring/60"
+      className="relative inline-flex min-h-11 items-center gap-1.5 rounded-md px-2.5 text-sm outline-none hover:text-brand focus-visible:ring-3 focus-visible:ring-ring/60"
     >
       <ShoppingBagIcon aria-hidden className="size-4" />
-      <span>Cart</span>
+      <span className="sr-only md:not-sr-only">Cart</span>
       {count > 0 ? (
         <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-foreground px-1.5 text-xs font-medium text-background">
           {count}

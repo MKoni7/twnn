@@ -28,6 +28,10 @@ describe("name characters", () => {
     expect(validateContact({ ...base, firstName: "Mary-Jane", lastName: "O'Brien Jr." })).toEqual({});
     expect(validateContact({ ...base, firstName: "José", lastName: "Nguyễn" })).toEqual({});
   });
+  it("allows a dot followed by a space but not by a character", () => {
+    expect(validateContact({ ...base, firstName: "J. R." })).toEqual({});
+    expect(validateContact({ ...base, firstName: "www.evil-pay.com" }).firstName).toBe("Use letters only.");
+  });
   it("rejects digits and symbols", () => {
     expect(validateContact({ ...base, firstName: "Ada1" }).firstName).toBe("Use letters only.");
     expect(validateContact({ ...base, lastName: "L<script>" }).lastName).toBe("Use letters only.");

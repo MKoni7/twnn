@@ -20,7 +20,7 @@ export type ShopFilterValues = {
 };
 
 const selectClass =
-  "h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+  "h-11 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 const FILTER_KEYS = { category: "category", audience: "audience", minPrice: "price", maxPrice: "price", size: "size", verified: "verified", q: "search", sort: "sort" } as const;
 
@@ -71,7 +71,7 @@ export function ShopFilters({
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <div className="col-span-2 space-y-1.5 md:col-span-4">
           <Label htmlFor="f-q">Search</Label>
-          <Input id="f-q" name="q" type="search" defaultValue={values.q ?? ""} maxLength={100} placeholder="Search products" />
+          <Input className="h-11" id="f-q" name="q" type="search" defaultValue={values.q ?? ""} maxLength={100} placeholder="Search products" />
         </div>
         {!fixedCategory ? (
           <div className="space-y-1.5">
@@ -132,15 +132,15 @@ export function ShopFilters({
           <fieldset className="col-span-2 space-y-1.5">
             <legend className="text-sm font-medium">Price (CAD, whole dollars)</legend>
             <div className="flex items-center gap-2">
-              <Input aria-label="Minimum price" name="minPrice" type="number" inputMode="numeric" min={0} max={100000} step={1} placeholder="Min" defaultValue={values.minPrice ?? ""} />
+              <Input className="h-11" aria-label="Minimum price" name="minPrice" type="number" inputMode="numeric" min={0} max={100000} step={1} placeholder="Min" defaultValue={values.minPrice ?? ""} />
               <span aria-hidden className="text-muted-foreground">
                 to
               </span>
-              <Input aria-label="Maximum price" name="maxPrice" type="number" inputMode="numeric" min={0} max={100000} step={1} placeholder="Max" defaultValue={values.maxPrice ?? ""} />
+              <Input className="h-11" aria-label="Maximum price" name="maxPrice" type="number" inputMode="numeric" min={0} max={100000} step={1} placeholder="Max" defaultValue={values.maxPrice ?? ""} />
             </div>
           </fieldset>
         ) : null}
-        <div className="col-span-2 flex items-center gap-2 md:col-span-1 md:self-end md:pb-2">
+        <div className="col-span-2 flex min-h-11 items-center gap-2 md:col-span-1 md:self-end">
           <input
             id="f-verified"
             name="verified"
@@ -156,7 +156,7 @@ export function ShopFilters({
         <Button type="submit" size="lg" className="h-10 px-5">
           Apply filters
         </Button>
-        <Link href={basePath} className="rounded-sm text-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
+        <Link href={basePath} className="inline-flex min-h-11 items-center rounded-sm text-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
           Clear all
         </Link>
       </div>

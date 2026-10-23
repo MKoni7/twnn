@@ -20,12 +20,12 @@ async function Categories() {
       <h2 id="categories-heading" className="text-2xl font-semibold tracking-tight">
         Shop by category
       </h2>
-      <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      <ul className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {categories.map((c) => (
           <li key={c.id}>
             <Link
               href={`/shop/${c.slug}`}
-              className="flex min-h-20 items-end rounded-lg border border-border p-4 text-base font-medium tracking-tight outline-none transition-colors hover:border-brand hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
+              className="flex min-h-24 items-end rounded-lg border border-border p-4 text-base font-medium tracking-tight outline-none transition-colors hover:border-brand hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/60"
             >
               {c.name}
             </Link>
@@ -44,7 +44,7 @@ async function Featured() {
         <h2 id="featured-heading" className="text-2xl font-semibold tracking-tight">
           New in the catalogue
         </h2>
-        <Link href="/shop" className="text-sm underline underline-offset-4">
+        <Link href="/shop" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
           See everything
         </Link>
       </div>
@@ -71,7 +71,7 @@ async function Featured() {
 export default function Page() {
   return (
     <>
-      <section className="max-w-3xl py-6 sm:py-12">
+      <section className="max-w-4xl py-6 sm:py-14">
         <p className="text-sm font-medium text-muted-foreground">Request and quote sourcing</p>
         <h1 className="mt-3 text-4xl font-semibold leading-[1.05] tracking-tight sm:text-6xl">
           Find it. Request it. Pay only once your quote is confirmed.
@@ -105,7 +105,7 @@ export default function Page() {
           <h2 id="how-heading" className="text-2xl font-semibold tracking-tight">
             How it works
           </h2>
-          <Link href="/how-it-works" className="text-sm underline underline-offset-4">
+          <Link href="/how-it-works" className="inline-flex min-h-11 items-center text-sm underline underline-offset-4">
             Full details
           </Link>
         </div>

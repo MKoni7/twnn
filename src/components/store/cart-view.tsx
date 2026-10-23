@@ -51,7 +51,7 @@ function QuantityField({ id, value, max, label, onCommit }: { id: string; value:
       max={max}
       step={1}
       value={text}
-      className="h-10 w-20"
+      className="h-11 w-20"
       onChange={(e) => {
         setText(e.target.value);
         const n = Number.parseInt(e.target.value, 10);
@@ -257,7 +257,7 @@ export function CartView({ taxNote, quantityMax, noteMax }: { taxNote: string; q
                     <QuantityField id={id} value={l.quantity} max={quantityMax} label={`Quantity for ${q?.productName ?? "item"}`} onCommit={(n) => updateQuantity(l, n)} />
                   ) : null}
                   {q && !blocked ? <p className="w-20 text-right font-medium">{formatMoney(q.lineTotalCents)}</p> : null}
-                  <Button type="button" variant="ghost" size="lg" className="h-10" onClick={() => remove(l)} aria-label={`Remove ${q?.productName ?? "item"}`}>
+                  <Button type="button" variant="ghost" size="lg" className="h-11" onClick={() => remove(l)} aria-label={`Remove ${q?.productName ?? "item"}`}>
                     Remove
                   </Button>
                 </div>
@@ -308,10 +308,10 @@ export function CartView({ taxNote, quantityMax, noteMax }: { taxNote: string; q
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
             <Field id="c-first" label="First name" error={err("firstName")}>
-              <Input id="c-first" name="firstName" autoComplete="given-name" maxLength={80} value={values.firstName} onChange={(e) => set("firstName", e.target.value)} aria-invalid={!!err("firstName")} aria-describedby={describedBy("c-first", err("firstName"))} aria-required />
+              <Input className="h-11" id="c-first" name="firstName" autoComplete="given-name" maxLength={80} value={values.firstName} onChange={(e) => set("firstName", e.target.value)} aria-invalid={!!err("firstName")} aria-describedby={describedBy("c-first", err("firstName"))} aria-required />
             </Field>
             <Field id="c-last" label="Last name" error={err("lastName")}>
-              <Input id="c-last" name="lastName" autoComplete="family-name" maxLength={80} value={values.lastName} onChange={(e) => set("lastName", e.target.value)} aria-invalid={!!err("lastName")} aria-describedby={describedBy("c-last", err("lastName"))} aria-required />
+              <Input className="h-11" id="c-last" name="lastName" autoComplete="family-name" maxLength={80} value={values.lastName} onChange={(e) => set("lastName", e.target.value)} aria-invalid={!!err("lastName")} aria-describedby={describedBy("c-last", err("lastName"))} aria-required />
             </Field>
           </div>
 
@@ -325,7 +325,7 @@ export function CartView({ taxNote, quantityMax, noteMax }: { taxNote: string; q
                   ["whatsapp", "WhatsApp"],
                 ] as [PreferredContact, string][]
               ).map(([v, label]) => (
-                <label key={v} className="flex min-h-9 items-center gap-2 text-sm">
+                <label key={v} className="flex min-h-11 items-center gap-2 text-sm">
                   <input type="radio" name="preferredContact" value={v} checked={values.preferredContact === v} onChange={() => set("preferredContact", v)} className="size-4 accent-[var(--brand)] outline-none focus-visible:ring-3 focus-visible:ring-ring/60" />
                   {label}
                 </label>
@@ -334,13 +334,13 @@ export function CartView({ taxNote, quantityMax, noteMax }: { taxNote: string; q
           </fieldset>
 
           <Field id="c-email" label={values.preferredContact === "email" ? "Email (required)" : "Email"} error={err("email")}>
-            <Input id="c-email" name="email" type="email" autoComplete="email" maxLength={254} value={values.email} onChange={(e) => set("email", e.target.value)} aria-invalid={!!err("email")} aria-describedby={describedBy("c-email", err("email"))} />
+            <Input className="h-11" id="c-email" name="email" type="email" autoComplete="email" maxLength={254} value={values.email} onChange={(e) => set("email", e.target.value)} aria-invalid={!!err("email")} aria-describedby={describedBy("c-email", err("email"))} />
           </Field>
           <Field id="c-phone" label={values.preferredContact !== "email" ? "Phone (required)" : "Phone"} error={err("phone")} hint="Include your area code.">
-            <Input id="c-phone" name="phone" type="tel" autoComplete="tel" maxLength={20} value={values.phone} onChange={(e) => set("phone", e.target.value)} aria-invalid={!!err("phone")} aria-describedby={describedBy("c-phone", err("phone"), "hint")} />
+            <Input className="h-11" id="c-phone" name="phone" type="tel" autoComplete="tel" maxLength={20} value={values.phone} onChange={(e) => set("phone", e.target.value)} aria-invalid={!!err("phone")} aria-describedby={describedBy("c-phone", err("phone"), "hint")} />
           </Field>
           <Field id="c-ig" label="Instagram username (optional)" error={err("instagram")}>
-            <Input id="c-ig" name="instagram" maxLength={60} value={values.instagram} onChange={(e) => set("instagram", e.target.value)} aria-invalid={!!err("instagram")} aria-describedby={describedBy("c-ig", err("instagram"))} />
+            <Input className="h-11" id="c-ig" name="instagram" maxLength={60} value={values.instagram} onChange={(e) => set("instagram", e.target.value)} aria-invalid={!!err("instagram")} aria-describedby={describedBy("c-ig", err("instagram"))} />
           </Field>
           <Field id="c-note" label="Notes (optional)" error={err("customerNote")}>
             <textarea id="c-note" name="customerNote" maxLength={noteMax} value={note} onChange={(e) => setNote(e.target.value)} className={textareaClass} aria-invalid={!!err("customerNote")} aria-describedby={describedBy("c-note", err("customerNote"))} />
@@ -361,7 +361,7 @@ export function CartView({ taxNote, quantityMax, noteMax }: { taxNote: string; q
             {pending ? "Sending…" : "Submit Order Request"}
           </Button>
           {sendable.length === 0 && !loading ? <p className="text-sm text-muted-foreground">Add at least one available item to send a request.</p> : null}
-          <Link href="/shop" className={cn(buttonVariants({ variant: "ghost", size: "lg" }), "h-10 w-full")}>
+          <Link href="/shop" className={cn(buttonVariants({ variant: "ghost", size: "lg" }), "h-11 w-full")}>
             Keep browsing
           </Link>
         </form>

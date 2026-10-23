@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useId, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -47,6 +47,16 @@ export function ProductPurchase({
   const [quantity, setQuantity] = useState("1");
   const [message, setMessage] = useState<string | null>(null);
   const [imageKey, setImageKey] = useState<string | null>(null);
+  const actionRef = useRef<HTMLDivElement>(null);
+  const [actionVisible, setActionVisible] = useState(true);
+
+  useEffect(() => {
+    const el = actionRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(([entry]) => setActionVisible(entry.isIntersecting));
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
 
   const tier = tiers.find((t) => t.id === tierId) ?? tiers[0];
   const variant = resolveVariant(product.variants, sizes, colours, size, colour);
@@ -78,12 +88,17 @@ export function ProductPurchase({
 
   function addToRequest() {
     setMessage(null);
-    if (sizes.length > 0 && size === null) return setMessage("Choose a size.");
-    if (colours.length > 0 && colour === null) return setMessage("Choose a colour.");
-    if (!variant) return setMessage("That combination isn't available. Try a different option.");
-    if (variant.availability === "unavailable") return setMessage("That option is currently unavailable.");
+    const problem = (text: string) => {
+      setMessage(text);
+      const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      actionRef.current?.scrollIntoView({ block: "center", behavior: reduce ? "auto" : "smooth" });
+    };
+    if (sizes.length > 0 && size === null) return problem("Choose a size.");
+    if (colours.length > 0 && colour === null) return problem("Choose a colour.");
+    if (!variant) return problem("That combination isn't available. Try a different option.");
+    if (variant.availability === "unavailable") return problem("That option is currently unavailable.");
     const qty = Number.parseInt(quantity, 10);
-    if (!Number.isInteger(qty) || qty < 1) return setMessage("Enter a quantity of at least 1.");
+    if (!Number.isInteger(qty) || qty < 1) return problem("Enter a quantity of at least 1.");
     const q = Math.min(qty, quantityMax);
     const before = parseCart(readRaw(CART_KEY));
     const result = addLine(before, { productId: product.id, tierId: tier.id, variantId: variant.id, quantity: q }, { quantityMax, cartLinesMax });
@@ -100,8 +115,8 @@ export function ProductPurchase({
   const unavailable = variant?.availability === "unavailable";
 
   return (
-    <div className="grid gap-8 lg:grid-cols-2 lg:gap-14">
-      <div className="space-y-3">
+    <div className="grid gap-8 pb-20 md:pb-0 lg:grid-cols-2 lg:gap-14">
+      <div className="space-y-3 lg:sticky lg:top-6 lg:self-start">
         <ProductImage image={mainImage} priority sizes="(min-width: 1024px) 50vw, 100vw" className="rounded-md" />
         {images.length > 1 ? (
           <ul className="flex flex-wrap gap-2" aria-label="Product photos">
@@ -162,7 +177,7 @@ export function ProductPurchase({
             step={1}
             value={quantity}
             onChange={(e) => setQuantity(e.target.value)}
-            className="h-10 w-24"
+            className="h-11 w-24"
             aria-describedby={`${qtyId}-hint`}
           />
           <p id={`${qtyId}-hint`} className="text-xs text-muted-foreground">
@@ -170,7 +185,7 @@ export function ProductPurchase({
           </p>
         </div>
 
-        <div className="space-y-3">
+        <div ref={actionRef} className="scroll-mt-24 space-y-3">
           <div className="flex flex-wrap gap-3">
             <Button type="button" size="lg" className="h-11 flex-1 px-6 text-base sm:flex-none" onClick={addToRequest} disabled={unavailable} aria-describedby={msgId}>
               {unavailable ? "Unavailable" : "Add to request"}
@@ -195,6 +210,18 @@ export function ProductPurchase({
           <p className="text-muted-foreground">Final price is confirmed in your quote. {taxNote}</p>
         </div>
       </div>
+
+      {!actionVisible ? (
+        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:hidden">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium">{product.name}</p>
+            <p className="text-sm text-muted-foreground">{formatMoney(tier.priceCents)} est.</p>
+          </div>
+          <Button type="button" size="lg" className="h-11 px-5 text-base" onClick={addToRequest} disabled={unavailable}>
+            {unavailable ? "Unavailable" : "Add to request"}
+          </Button>
+        </div>
+      ) : null}
     </div>
   );
 }

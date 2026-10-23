@@ -23,7 +23,7 @@ const BUDGETS = [
 ] as const;
 
 const selectClass =
-  "h-9 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+  "h-11 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 const textareaClass =
   "min-h-24 w-full rounded-lg border border-input bg-background px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive";
 
@@ -207,7 +207,7 @@ export function RequestItemForm({ categories, limits }: { categories: PublicCate
           The item
         </h2>
         <Field id="r-name" label="What are you looking for?" error={e.itemName}>
-          <Input id="r-name" name="itemName" maxLength={200} value={itemName} onChange={(ev) => setItemName(ev.target.value)} aria-required aria-invalid={!!e.itemName} aria-describedby={describedBy("r-name", e.itemName)} />
+          <Input className="h-11" id="r-name" name="itemName" maxLength={200} value={itemName} onChange={(ev) => setItemName(ev.target.value)} aria-required aria-invalid={!!e.itemName} aria-describedby={describedBy("r-name", e.itemName)} />
         </Field>
 
         <fieldset className="space-y-2" aria-describedby="r-img-hint">
@@ -265,7 +265,7 @@ export function RequestItemForm({ categories, limits }: { categories: PublicCate
         </fieldset>
 
         <Field id="r-link" label="Link to the item (optional)" error={e.link} hint="A product page or listing, starting with https://">
-          <Input id="r-link" name="link" type="url" inputMode="url" maxLength={2000} value={link} onChange={(ev) => setLink(ev.target.value)} aria-invalid={!!e.link} aria-describedby={describedBy("r-link", e.link, "hint")} />
+          <Input className="h-11" id="r-link" name="link" type="url" inputMode="url" maxLength={2000} value={link} onChange={(ev) => setLink(ev.target.value)} aria-invalid={!!e.link} aria-describedby={describedBy("r-link", e.link, "hint")} />
         </Field>
 
         <div className="grid gap-4 sm:grid-cols-2">
@@ -292,13 +292,13 @@ export function RequestItemForm({ categories, limits }: { categories: PublicCate
             </select>
           </Field>
           <Field id="r-quality" label="Quality preference (optional)" error={e.qualityPreference}>
-            <Input id="r-quality" name="qualityPreference" maxLength={200} value={quality} onChange={(ev) => setQuality(ev.target.value)} aria-describedby={describedBy("r-quality", e.qualityPreference)} />
+            <Input className="h-11" id="r-quality" name="qualityPreference" maxLength={200} value={quality} onChange={(ev) => setQuality(ev.target.value)} aria-describedby={describedBy("r-quality", e.qualityPreference)} />
           </Field>
           <Field id="r-size" label="Size (optional)" error={e.size}>
-            <Input id="r-size" name="size" maxLength={40} value={size} onChange={(ev) => setSize(ev.target.value)} aria-describedby={describedBy("r-size", e.size)} />
+            <Input className="h-11" id="r-size" name="size" maxLength={40} value={size} onChange={(ev) => setSize(ev.target.value)} aria-describedby={describedBy("r-size", e.size)} />
           </Field>
           <Field id="r-colour" label="Colour (optional)" error={e.colour}>
-            <Input id="r-colour" name="colour" maxLength={40} value={colour} onChange={(ev) => setColour(ev.target.value)} aria-describedby={describedBy("r-colour", e.colour)} />
+            <Input className="h-11" id="r-colour" name="colour" maxLength={40} value={colour} onChange={(ev) => setColour(ev.target.value)} aria-describedby={describedBy("r-colour", e.colour)} />
           </Field>
         </div>
 
@@ -308,7 +308,7 @@ export function RequestItemForm({ categories, limits }: { categories: PublicCate
           </legend>
           <div className="flex flex-wrap gap-x-5 gap-y-2">
             {BUDGETS.map(([v, label]) => (
-              <label key={v} className="flex min-h-9 items-center gap-2 text-sm">
+              <label key={v} className="flex min-h-11 items-center gap-2 text-sm">
                 <input type="radio" name="budgetBucket" value={v} checked={budget === v} onChange={() => setBudget(v)} className="size-4 accent-[var(--brand)] outline-none focus-visible:ring-3 focus-visible:ring-ring/60" />
                 {label}
               </label>
@@ -326,7 +326,7 @@ export function RequestItemForm({ categories, limits }: { categories: PublicCate
         </Field>
       </section>
 
-      <section aria-labelledby="contact-heading" className="space-y-4">
+      <section aria-labelledby="contact-heading" className="space-y-4 border-t border-border pt-8">
         <h2 id="contact-heading" className="text-xl font-semibold tracking-tight">
           How can we reach you?
         </h2>

@@ -52,10 +52,10 @@ export function ContactFields({
     <>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id={id("first")} label="First name" error={errors.firstName}>
-          <Input id={id("first")} name="firstName" autoComplete="given-name" maxLength={80} value={values.firstName} onChange={(e) => onChange("firstName", e.target.value)} aria-invalid={!!errors.firstName} aria-describedby={describedBy(id("first"), errors.firstName)} aria-required />
+          <Input className="h-11" id={id("first")} name="firstName" autoComplete="given-name" maxLength={80} value={values.firstName} onChange={(e) => onChange("firstName", e.target.value)} aria-invalid={!!errors.firstName} aria-describedby={describedBy(id("first"), errors.firstName)} aria-required />
         </Field>
         <Field id={id("last")} label="Last name" error={errors.lastName}>
-          <Input id={id("last")} name="lastName" autoComplete="family-name" maxLength={80} value={values.lastName} onChange={(e) => onChange("lastName", e.target.value)} aria-invalid={!!errors.lastName} aria-describedby={describedBy(id("last"), errors.lastName)} aria-required />
+          <Input className="h-11" id={id("last")} name="lastName" autoComplete="family-name" maxLength={80} value={values.lastName} onChange={(e) => onChange("lastName", e.target.value)} aria-invalid={!!errors.lastName} aria-describedby={describedBy(id("last"), errors.lastName)} aria-required />
         </Field>
       </div>
 
@@ -63,7 +63,7 @@ export function ContactFields({
         <legend className="text-sm font-medium">Preferred contact method</legend>
         <div className="flex flex-wrap gap-x-5 gap-y-2">
           {CONTACT_CHOICES.map(([v, label]) => (
-            <label key={v} className="flex min-h-9 items-center gap-2 text-sm">
+            <label key={v} className="flex min-h-11 items-center gap-2 text-sm">
               <input
                 type="radio"
                 name={`${prefix}-preferredContact`}
@@ -80,14 +80,14 @@ export function ContactFields({
 
       <div className="grid gap-4 sm:grid-cols-2">
         <Field id={id("email")} label={values.preferredContact === "email" ? "Email (required)" : "Email"} error={errors.email}>
-          <Input id={id("email")} name="email" type="email" autoComplete="email" maxLength={254} value={values.email} onChange={(e) => onChange("email", e.target.value)} aria-invalid={!!errors.email} aria-describedby={describedBy(id("email"), errors.email)} />
+          <Input className="h-11" id={id("email")} name="email" type="email" autoComplete="email" maxLength={254} value={values.email} onChange={(e) => onChange("email", e.target.value)} aria-invalid={!!errors.email} aria-describedby={describedBy(id("email"), errors.email)} />
         </Field>
         <Field id={id("phone")} label={values.preferredContact !== "email" ? "Phone (required)" : "Phone"} error={errors.phone} hint="Include your area code.">
-          <Input id={id("phone")} name="phone" type="tel" autoComplete="tel" maxLength={20} value={values.phone} onChange={(e) => onChange("phone", e.target.value)} aria-invalid={!!errors.phone} aria-describedby={describedBy(id("phone"), errors.phone, "hint")} />
+          <Input className="h-11" id={id("phone")} name="phone" type="tel" autoComplete="tel" maxLength={20} value={values.phone} onChange={(e) => onChange("phone", e.target.value)} aria-invalid={!!errors.phone} aria-describedby={describedBy(id("phone"), errors.phone, "hint")} />
         </Field>
       </div>
       <Field id={id("ig")} label="Instagram username (optional)" error={errors.instagram}>
-        <Input id={id("ig")} name="instagram" maxLength={60} value={values.instagram} onChange={(e) => onChange("instagram", e.target.value)} aria-invalid={!!errors.instagram} aria-describedby={describedBy(id("ig"), errors.instagram)} />
+        <Input className="h-11" id={id("ig")} name="instagram" maxLength={60} value={values.instagram} onChange={(e) => onChange("instagram", e.target.value)} aria-invalid={!!errors.instagram} aria-describedby={describedBy(id("ig"), errors.instagram)} />
       </Field>
     </>
   );
