@@ -17,7 +17,7 @@ Resume log. Update at the end of every working session: state, evidence, next st
    - ✅ Done 2026-10-23: admin contact links use only the submitted snapshot.
    - ✅ Done 2026-10-23: reveal a customer's live tracking link only on demand, with an audit entry.
    - ✅ Done 2026-10-23: clear the review photo cache on takedown (D-D24: 5-minute cache lifetime).
-   - Fuller PII erasure (see D-D22).
+   - ✅ Done 2026-10-23: fuller PII erasure (see D-D22).
    - Add a key-version byte to the token ciphertext.
    - Add an order-level test for the 0008 trigger.
    - ✅ Done 2026-10-23: the token panel's `hasEmail` uses `order.contactEmail`.
@@ -89,6 +89,10 @@ Admin order and custom-request detail pages build mailto/SMS/WhatsApp links only
 ### 2026-10-23 (cont.) — D-D22: review photo cache on takedown
 
 `publicCacheControl(key)` (`src/lib/storage/public-path.ts`): review photos get `public, max-age=300`, other public images stay immutable; used by the R2 adapter's `put` and the local public file route. Takedown already deletes the public copies and revalidates the `reviews`/`catalogue` tags, so cached copies now expire within 5 minutes. Ruling D-D24 (OWNER-DELEGATED; active CDN purge needs an owner-held Cloudflare token). Evidence: lint/typecheck clean; unit 39 files / 534 passed; build ok.
+
+### 2026-10-23 (cont.) — D-D22: fuller PII erasure
+
+`deleteCustomerPii` now also sets `email_log.to_email_hash = 'erased'` for the customer's orders and custom requests, deletes their `custom_request_images` rows (private files removed after commit, best effort), and replaces the exact "Customer link/notes/Quality preference" lines that conversion copied into `product_internal.notes` (admin-added text stays). Integration test extended (converted request with photo + admin note). Evidence: lint/typecheck clean; unit 534 passed; integration 12 files / 181 passed. Note: `custom-requests.test.ts` "rate limited per IP (30 per hour)" failed once when the run crossed the hour (03:00) and passed on re-run — the fixed hourly window resets mid-test; harmless flake, fix if it recurs.
 
 ### Resume point (2026-10-22, usage limit)
 - Committed: M3 backend data layer, M3 storefront, M4 storefront flows (frontend only), contracts for M3/M4.

@@ -6,6 +6,7 @@ import { DomainError } from "@/contracts/results";
 import { db, schema } from "@/db/client";
 import { normalizeEmail, normalizePhoneE164 } from "@/lib/normalize";
 import { assertActiveAdmin, InputError, isUniqueViolation, parseInput, writeAudit } from "./common";
+import { deleteImageFiles } from "./uploads";
 import { ADMIN_LIST_PAGE_SIZE, CustomerListQuery } from "./crm-inputs";
 
 // Admin customers (handoff §15, D-26, D-P5). Audit entries record which fields changed, never the PII values,
@@ -246,10 +247,12 @@ export async function mergeCustomers(admin: AdminSession, raw: unknown): Promise
  * D-P5: erases personal data, keeps the financial rows. Names become "Deleted"; email, phone, Instagram and
  * notes are cleared; the customer's reviews lose their display name. Customers previously merged into this
  * record are erased with it. Order and request free text is left in place (financial/operational history).
+ * D-D22: also clears the email log's recipient hashes, deletes custom-request photos, and strips the customer's
+ * link/notes/quality wording copied into converted products' internal notes.
  */
 export async function deleteCustomerPii(admin: AdminSession, raw: unknown): Promise<{ customers: number }> {
   const input = parseInput(DeleteCustomerPiiInput, raw);
-  return db.transaction(async (tx) => {
+  const { result, imageKeys } = await db.transaction(async (tx) => {
     await assertActiveAdmin(tx, admin);
     const [root] = await tx.select().from(customers).where(eq(customers.id, input.id)).for("update");
     if (!root) throw new DomainError("NOT_FOUND", "Customer not found.");
@@ -275,7 +278,36 @@ export async function deleteCustomerPii(admin: AdminSession, raw: unknown): Prom
           tx.select({ id: schema.orderItems.id }).from(schema.orderItems).innerJoin(orders, eq(orders.id, schema.orderItems.orderId)).where(inArray(orders.customerId, ids)),
         ),
       );
-    await writeAudit(tx, admin, { action: "customer.pii_deleted", entityType: "customer", entityId: root.id, after: { customers: ids.length } });
-    return { customers: ids.length };
+
+    const requests = await tx
+      .select({ id: schema.customRequests.id, link: schema.customRequests.link, notes: schema.customRequests.notes, quality: schema.customRequests.qualityPreference, productId: schema.customRequests.convertedProductId })
+      .from(schema.customRequests)
+      .where(inArray(schema.customRequests.customerId, ids));
+    const requestIds = requests.map((r) => r.id);
+    const orderIds = tx.select({ id: orders.id }).from(orders).where(inArray(orders.customerId, ids));
+    await tx
+      .update(schema.emailLog)
+      .set({ toEmailHash: "erased" })
+      .where(requestIds.length ? or(inArray(schema.emailLog.orderId, orderIds), inArray(schema.emailLog.customRequestId, requestIds)) : inArray(schema.emailLog.orderId, orderIds));
+    let imageKeys: string[] = [];
+    if (requestIds.length) {
+      const deleted = await tx.delete(schema.customRequestImages).where(inArray(schema.customRequestImages.customRequestId, requestIds)).returning({ key: schema.customRequestImages.storageKey });
+      imageKeys = deleted.map((d) => d.key);
+    }
+    // Conversion copied these exact lines into the product's internal notes; remove them, keep anything the admin added.
+    for (const r of requests) {
+      if (!r.productId) continue;
+      const [pi] = await tx.select({ notes: schema.productInternal.notes }).from(schema.productInternal).where(eq(schema.productInternal.productId, r.productId)).for("update");
+      if (!pi?.notes) continue;
+      const copied = [r.link ? `Customer link: ${r.link}` : null, r.notes ? `Customer notes: ${r.notes}` : null, r.quality ? `Quality preference: ${r.quality}` : null];
+      const notes = copied.reduce<string>((acc, line) => (line ? acc.split(line).join("[Removed: customer data deleted]") : acc), pi.notes);
+      if (notes !== pi.notes) await tx.update(schema.productInternal).set({ notes }).where(eq(schema.productInternal.productId, r.productId));
+    }
+
+    await writeAudit(tx, admin, { action: "customer.pii_deleted", entityType: "customer", entityId: root.id, after: { customers: ids.length, requestImages: imageKeys.length } });
+    return { result: { customers: ids.length }, imageKeys };
   });
+  // Private custom-request photos; best effort after commit (the rows are already gone).
+  await Promise.allSettled(imageKeys.map((k) => deleteImageFiles("private", k)));
+  return result;
 }
