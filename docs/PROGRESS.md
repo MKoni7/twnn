@@ -6,8 +6,8 @@ Resume log. Update at the end of every working session: state, evidence, next st
 
 - **Milestones:** M0 ✅ `m0`, M1 ✅ `m1`, M2 ✅ `m2`, M3 ✅ `m3`, M6 ✅ `m6`. M4 built and security-gated (PASS with Lows). M5 built, including the import pipeline (merged 2026-10-23, commit aaa67b0). M7: review flow built; analytics page and dashboard checks not done. M8: storefront design pass done (efae6e7); everything else in M8 is still to do.
 - **Branch:** `m1/foundation` (head: D-D22 custom-request email commit, 2026-10-23), working tree clean. `main` still holds M0. The merge to `main` happens in M8.
-- **Last verified (2026-10-23):** lint and typecheck clean; unit 533 passed; integration 181 passed (after the D-D22 email, contact-link and link-reveal changes). At aaa67b0: build ok; full `pnpm test:e2e` 140 passed, 0 failed (desktop + mobile).
-- **Owner directive (2026-10-22):** build the full site without stopping. All approvals are pre-granted. Delegated rulings are recorded as D-D* in DECISIONS.md (latest: D-D23) and listed for the owner at the end. **Session-size note (owner, 2026-10-23):** keep sessions short. Start a fresh session per work item and resume from this file.
+- **Last verified (2026-10-23):** lint and typecheck clean; unit 534 passed; integration 181 passed (after the D-D22 follow-ups). At aaa67b0: build ok; full `pnpm test:e2e` 140 passed, 0 failed (desktop + mobile).
+- **Owner directive (2026-10-22):** build the full site without stopping. All approvals are pre-granted. Delegated rulings are recorded as D-D* in DECISIONS.md (latest: D-D24) and listed for the owner at the end. **Session-size note (owner, 2026-10-23):** keep sessions short. Start a fresh session per work item and resume from this file.
 - **Local stack:** `pnpm db:start` (Docker) → `pnpm env:local` → `pnpm db:reset` → `pnpm dev`. Seed admin credentials are generated into `.env.local` (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`). After pulling migration changes, run `pnpm db:reset` (0010 was amended and 0011 added on 2026-10-23). Tests share the local DB through the `.db-test.lock` protocol.
 
 ## Next step: remaining work, in order
@@ -16,7 +16,7 @@ Resume log. Update at the end of every working session: state, evidence, next st
    - ✅ Done 2026-10-23: omit the item name from the custom-request email.
    - ✅ Done 2026-10-23: admin contact links use only the submitted snapshot.
    - ✅ Done 2026-10-23: reveal a customer's live tracking link only on demand, with an audit entry.
-   - Clear the review photo cache on takedown.
+   - ✅ Done 2026-10-23: clear the review photo cache on takedown (D-D24: 5-minute cache lifetime).
    - Fuller PII erasure (see D-D22).
    - Add a key-version byte to the token ciphertext.
    - Add an order-level test for the 0008 trigger.
@@ -36,7 +36,7 @@ Resume log. Update at the end of every working session: state, evidence, next st
    - Lighthouse.
    - Merge `m1/foundation` → `main` and tag `m8`.
    - No deploys: production deploys stay with the owner.
-5. **Final owner report:** list every approval made on the owner's behalf (all OWNER-DELEGATED / D-D* entries in DECISIONS.md, D-D1…D-D23). Also list the owner-only actions: external accounts, real credentials, paid services, production deploy. The owner can then flag anything they dislike.
+5. **Final owner report:** list every approval made on the owner's behalf (all OWNER-DELEGATED / D-D* entries in DECISIONS.md, D-D1…D-D24). Also list the owner-only actions: external accounts, real credentials, paid services, production deploy. The owner can then flag anything they dislike.
 6. **Housekeeping:** remove the merged worktree `.claude/worktrees/import-builder` (branch `m5/import` is merged).
 
 ## Session log
@@ -85,6 +85,10 @@ Admin order and custom-request detail pages build mailto/SMS/WhatsApp links only
 ### 2026-10-23 (cont.) — D-D22: tracking link revealed on demand
 
 `getAdminOrder` no longer decrypts the live link; tokens carry only a `recoverable` flag. New `tokenAction` action `reveal` (contract `TokenActionInput`) decrypts the current link and writes an `order.token_revealed` audit entry; the panel shows "Show current link" for recoverable active links. The panel's `hasEmail` now uses `order.contactEmail` (D-D18 snapshot). Integration: order detail JSON never contains the token; reveal returns the path and audits once; after revoke, reveal returns null. Evidence: lint/typecheck clean; unit 533 passed; integration 12 files / 181 passed; build ok; e2e order-flow + fulfillment 2 passed (desktop; mobile skipped by design). No new rulings.
+
+### 2026-10-23 (cont.) — D-D22: review photo cache on takedown
+
+`publicCacheControl(key)` (`src/lib/storage/public-path.ts`): review photos get `public, max-age=300`, other public images stay immutable; used by the R2 adapter's `put` and the local public file route. Takedown already deletes the public copies and revalidates the `reviews`/`catalogue` tags, so cached copies now expire within 5 minutes. Ruling D-D24 (OWNER-DELEGATED; active CDN purge needs an owner-held Cloudflare token). Evidence: lint/typecheck clean; unit 39 files / 534 passed; build ok.
 
 ### Resume point (2026-10-22, usage limit)
 - Committed: M3 backend data layer, M3 storefront, M4 storefront flows (frontend only), contracts for M3/M4.
