@@ -209,3 +209,25 @@ export function orderReady(d: OrderReady): EmailContent {
     text: ["Your order is ready", `Order #${d.orderNumber} has arrived and is ready for pickup or delivery.`, d.pickupDeliveryNote, "", linkLine(d), d.trackingUrl].join("\n"),
   };
 }
+
+export type CustomRequestReceived = {
+  firstName: string;
+  reference: string;
+  itemName: string;
+  /** Human wording for the customer's preferred channel, e.g. "email" or "WhatsApp". */
+  contactChannel: string;
+};
+
+/** No tracking link: a custom request has no order yet. Customer-supplied text is escaped in HTML. */
+export function customRequestReceived(d: CustomRequestReceived): EmailContent {
+  const intro = `Thanks, ${d.firstName}. We received your item request and will look for a lawful, reliable source.`;
+  const next = `We will contact you via ${d.contactChannel} once we have an update or need more detail.`;
+  return {
+    subject: `We received your item request ${d.reference}`,
+    html: layout(
+      "We received your item request",
+      p(escapeHtml(intro)) + p(`Reference <strong>${escapeHtml(d.reference)}</strong>: ${escapeHtml(d.itemName)}`) + p(escapeHtml(next)),
+    ),
+    text: ["We received your item request", intro, "", `Reference ${d.reference}: ${d.itemName}`, "", next].join("\n"),
+  };
+}

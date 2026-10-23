@@ -21,6 +21,7 @@ const PROD_ONLY = [
   "R2_PRIVATE_BUCKET",
   "NEXT_PUBLIC_ASSET_BASE_URL",
   "TOKEN_HASH_PEPPER",
+  "TOKEN_ENCRYPTION_KEY",
 ] as const;
 
 const FULL: Record<string, string> = {
@@ -38,6 +39,7 @@ const FULL: Record<string, string> = {
   R2_PRIVATE_BUCKET: "priv",
   NEXT_PUBLIC_ASSET_BASE_URL: "https://assets.example.test",
   TOKEN_HASH_PEPPER: "pepper-value-xyz",
+  TOKEN_ENCRYPTION_KEY: "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
 };
 
 function messageOf(fn: () => unknown): string {
@@ -128,6 +130,14 @@ describe("parseServerEnv (M1 AC5)", () => {
     const src: Record<string, string | undefined> = { ...FULL };
     delete src.TOKEN_HASH_PEPPER;
     expect(messageOf(() => parseServerEnv(src))).toContain("TOKEN_HASH_PEPPER");
+    expect(() => parseServerEnv({ ...MIN })).not.toThrow();
+  });
+
+  it("requires a 32-byte base64 TOKEN_ENCRYPTION_KEY in staging and production", () => {
+    const src: Record<string, string | undefined> = { ...FULL };
+    delete src.TOKEN_ENCRYPTION_KEY;
+    expect(messageOf(() => parseServerEnv(src))).toContain("TOKEN_ENCRYPTION_KEY");
+    expect(messageOf(() => parseServerEnv({ ...FULL, TOKEN_ENCRYPTION_KEY: "c2hvcnQ=" }))).toContain("TOKEN_ENCRYPTION_KEY");
     expect(() => parseServerEnv({ ...MIN })).not.toThrow();
   });
 

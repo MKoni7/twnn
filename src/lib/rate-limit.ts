@@ -23,6 +23,20 @@ export const RATE_LIMITS = {
   orderRequest: { bucket: "order_request", limit: 5, windowSeconds: 60 * 60 },
   /** Requests with no trustworthy client IP share one stricter-per-person, looser-overall bucket. */
   orderRequestUnknownIp: { bucket: "order_request_unknown_ip", limit: 20, windowSeconds: 60 * 60 },
+  /** Public custom item requests (SECURITY §7: 5/hour/IP). */
+  customRequest: { bucket: "custom_request", limit: 5, windowSeconds: 60 * 60 },
+  customRequestUnknownIp: { bucket: "custom_request_unknown_ip", limit: 20, windowSeconds: 60 * 60 },
+  /** Customer image uploads, request and review photos (SECURITY §7: 30/hour/IP). */
+  publicUpload: { bucket: "public_upload", limit: 30, windowSeconds: 60 * 60 },
+  publicUploadUnknownIp: { bucket: "public_upload_unknown_ip", limit: 60, windowSeconds: 60 * 60 },
+  /** Review submissions (PROPOSED). */
+  reviewSubmit: { bucket: "review_submit", limit: 20, windowSeconds: 60 * 60 },
+  reviewSubmitUnknownIp: { bucket: "review_submit_unknown_ip", limit: 40, windowSeconds: 60 * 60 },
+  /** Cart quotes (D-D18: 120/hour/IP); requests with no usable IP share a looser overall bucket. */
+  quoteCart: { bucket: "quote_cart", limit: 120, windowSeconds: 60 * 60 },
+  quoteCartUnknownIp: { bucket: "quote_cart_unknown_ip", limit: 600, windowSeconds: 60 * 60 },
+  /** Tracking-link emails per order, whoever asks (D-D18: 3 per 24 hours). */
+  trackResendPerOrder: { bucket: "track_resend_order", limit: 3, windowSeconds: 24 * 60 * 60 },
   /** Track Order lookups (SECURITY §7: 10/hour/IP). */
   trackLookup: { bucket: "track_lookup", limit: 10, windowSeconds: 60 * 60 },
   trackLookupUnknownIp: { bucket: "track_lookup_unknown_ip", limit: 30, windowSeconds: 60 * 60 },

@@ -322,22 +322,63 @@ describe("submitOrderRequest", () => {
     expect(mail.sent).toHaveLength(0);
   });
 
-  it("matches customers by normalized email, then E.164 phone (D-26)", async () => {
+  it("matches customers by normalized email, then E.164 phone, and never mutates the matched record (D-26, D-D18)", async () => {
     const email = `${PREFIX}-${uniq()}@example.test`;
-    const a = await submit({ contact: contact({ email: email.toUpperCase().replace("@EXAMPLE.TEST", "@Example.test"), phone: "(416) 555-0101", preferredContact: "sms" }) });
-    const b = await submit({ contact: contact({ email, firstName: "Different" }) });
+    const a = await submit({ contact: contact({ email: email.toUpperCase().replace("@EXAMPLE.TEST", "@Example.test"), phone: "(416) 555-0101", preferredContact: "sms", instagram: "ana_ig" }) });
+    const b = await submit({ contact: contact({ email, firstName: "Different", instagram: "other_ig", phone: undefined, preferredContact: "email" }) });
     const c = await submit({ contact: contact({ email: undefined, phone: "+1 416.555.0101", preferredContact: "sms" }) });
-    const custs = [a, b, c].map(async (x) => (await orderRow(x.number)).customerId);
-    const ids = await Promise.all(custs);
+    const ids = await Promise.all([a, b, c].map(async (x) => (await orderRow(x.number)).customerId));
     expect(new Set(ids).size).toBe(1);
     const [cust] = await db.select().from(schema.customers).where(eq(schema.customers.id, ids[0]!));
     expect(cust!.emailNormalized).toBe(email.toLowerCase());
     expect(cust!.phoneE164).toBe("+14165550101");
-    expect(cust!.firstName).toBe("Ana");
+    // Nothing from the later submissions leaked into the customer record.
+    expect(cust).toMatchObject({ firstName: "Ana", preferredContact: "sms", instagram: "ana_ig" });
+    // Each order keeps the details exactly as submitted; differences are flagged for the admin.
+    const ob = await orderRow(b.number);
+    expect(ob).toMatchObject({ contactFirstName: "Different", contactEmailNormalized: email.toLowerCase(), contactPhone: null, contactPreferred: "email", contactInstagram: "other_ig" });
+    const events = await db.select().from(schema.orderEvents).where(eq(schema.orderEvents.orderId, ob.id));
+    const flag = events.find((e) => e.type === "note" && !e.customerVisible);
+    expect(flag?.message).toContain("Contact details differ");
+    expect((await getAdminOrder(b.number))!.contactDifferences).toEqual(expect.arrayContaining(["name", "phone", "preferred contact", "instagram"]));
+    expect((await getAdminOrder(a.number))!.contactDifferences).toEqual([]);
     // A phone that cannot be normalized is a field error.
     const bad = await submitOrderRequest({ lines, contact: contact({ phone: "555-0199" }), turnstileToken: "t", urgent: false }, { ip: ip() });
     expect(!bad.ok && bad.error.code).toBe("VALIDATION");
     expect(!bad.ok && bad.error.fieldErrors).toHaveProperty(["contact.phone"]);
+  });
+
+  it("D-D18 regression: a victim's phone plus an attacker's email never attaches that email to the customer or reaches the victim's links", async () => {
+    const phone = "416-555-0188";
+    const victim = await submit({ contact: contact({ email: undefined, phone, preferredContact: "sms" }) });
+    const victimOrder = await orderRow(victim.number);
+    mail.sent.length = 0;
+
+    const attackerEmail = `${PREFIX}-attacker-${uniq()}@example.test`;
+    const attack = await submit({ contact: contact({ email: attackerEmail, phone, preferredContact: "email", firstName: "Mallory" }) });
+    const attackOrder = await orderRow(attack.number);
+    expect(attackOrder.customerId).toBe(victimOrder.customerId);
+
+    // The customer record is untouched: still no email, still the original preference.
+    const [cust] = await db.select().from(schema.customers).where(eq(schema.customers.id, victimOrder.customerId));
+    expect(cust).toMatchObject({ email: null, emailNormalized: null, firstName: "Ana", preferredContact: "sms" });
+
+    // The attacker's own order emails go to the attacker's address, with the attacker's own link only.
+    expect(mail.sent).toHaveLength(1);
+    expect(mail.sent[0]!.to).toBe(attackerEmail);
+    expect(mail.sent[0]!.text).toContain(attack.token);
+    expect(mail.sent[0]!.text).not.toContain(victim.token);
+
+    // Track Order with the attacker's email and the VICTIM's order number sends nothing.
+    mail.sent.length = 0;
+    const res = await requestTrackingLink({ orderNumber: victim.number, email: attackerEmail, turnstileToken: "t" }, { ip: ip() });
+    expect(res).toEqual({ ok: true, data: { sent: true } });
+    expect(mail.sent).toHaveLength(0);
+    expect(await getOrderPage(victim.number, victim.token)).not.toBeNull();
+
+    // Later admin emails for the victim's order never go to the attacker.
+    await admin.confirmQuote(session, { orderId: victimOrder.id, expectedRevision: 0, sendEmail: true });
+    expect(mail.sent.every((m) => m.to !== attackerEmail)).toBe(true);
   });
 
   it("rate limits per hashed IP (5/hour) before doing any work", async () => {
@@ -708,7 +749,7 @@ describe("email failures and idempotency", () => {
   });
 
   it("duplicate sends are skipped by idempotency key; explicit resend sends again under a new key", async () => {
-    const { number } = await submit();
+    const { number, token } = await submit();
     const o = await orderRow(number);
     expect(mail.sent).toHaveLength(1);
     expect(await sendOrderEmail({ orderId: o.id, template: "order_request_received", keyPart: "submitted" })).toEqual({ status: "duplicate" });
@@ -718,8 +759,19 @@ describe("email failures and idempotency", () => {
     const rows = await db.select().from(schema.emailLog).where(eq(schema.emailLog.orderId, o.id));
     expect(rows).toHaveLength(2);
     expect(new Set(rows.map((r) => r.idempotencyKey)).size).toBe(2);
-    // A resent (token-less) email points at the Track Order page, never a private link.
-    expect(mail.sent[1]!.text).not.toMatch(/\?t=/);
+    // D-D17: a resent email carries the same working private link, decrypted at send time.
+    expect(mail.sent[1]!.text).toContain(`/order/${number}?t=${token}`);
+    expect(mail.sent[1]!.html).toContain(`/order/${number}?t=${token}`);
+    expect(mail.sent[1]!.subject).not.toContain(token);
+    // Ciphertext is stored (not the raw token) and is cleared when the link is revoked.
+    const [tokRow] = await db.select().from(schema.orderAccessTokens).where(eq(schema.orderAccessTokens.orderId, o.id));
+    expect(tokRow!.tokenCiphertext).not.toBeNull();
+    expect(tokRow!.tokenCiphertext!.includes(Buffer.from(token))).toBe(false);
+    // Legacy rows (no ciphertext) fall back to the generic Track Order wording.
+    await db.update(schema.orderAccessTokens).set({ tokenCiphertext: null }).where(eq(schema.orderAccessTokens.id, tokRow!.id));
+    await admin.resendOrderEmail(session, { orderId: o.id, template: "order_request_received" });
+    expect(mail.sent[2]!.text).not.toMatch(/\?t=/);
+    expect(mail.sent[2]!.text).toContain("/track");
     expect(await code(admin.resendOrderEmail(session, { orderId: o.id, template: "payment_received" }))).toBe("ILLEGAL_TRANSITION");
   });
 
@@ -735,7 +787,7 @@ describe("email failures and idempotency", () => {
 // ── Track Order lookup ──────────────────────────────────────────────────────
 
 describe("requestTrackingLink", () => {
-  it("emails a fresh link on a match (revoking the old one) and answers identically on a miss", async () => {
+  it("re-sends the CURRENT link on a match (no rotation), answers identically on a miss, and uses the order's own email", async () => {
     const email = `${PREFIX}-${uniq()}@example.test`;
     const { number, token } = await submit({ contact: contact({ email }) });
     mail.sent.length = 0;
@@ -745,18 +797,40 @@ describe("requestTrackingLink", () => {
     expect(miss).toEqual({ ok: true, data: { sent: true } });
     expect(missNumber).toEqual(miss);
     expect(mail.sent).toHaveLength(0);
-    expect(await getOrderPage(number, token)).not.toBeNull();
 
     const hit = await requestTrackingLink({ orderNumber: number, email: email.toUpperCase().replace("ZZ-ORDERS-TEST", "zz-orders-test"), turnstileToken: "t" }, { ip: ip() });
     expect(hit).toEqual(miss);
     expect(mail.sent).toHaveLength(1);
     expect(mail.sent[0]!.subject).toContain(String(number));
     expect(mail.sent[0]!.subject).not.toMatch(/t=/);
-    const fresh = /\/order\/\d+\?t=([A-Za-z0-9_-]{43})/.exec(mail.sent[0]!.text)?.[1];
+    expect(mail.sent[0]!.to).toBe(email);
+    // The same working link, not a new token: the original link keeps working.
+    expect(/\/order\/\d+\?t=([A-Za-z0-9_-]{43})/.exec(mail.sent[0]!.text)?.[1]).toBe(token);
+    expect(await getOrderPage(number, token)).not.toBeNull();
+    const o = await orderRow(number);
+    expect((await sql`select count(*)::int as n from order_access_tokens where order_id = ${o.id}`)[0]!.n).toBe(1);
+  });
+
+  it("caps tracking-link emails at 3 per order per 24 hours, and rotates only when the link cannot be recovered", async () => {
+    const email = `${PREFIX}-${uniq()}@example.test`;
+    const { number } = await submit({ contact: contact({ email }) });
+    mail.sent.length = 0;
+    for (let i = 0; i < 5; i++) await requestTrackingLink({ orderNumber: number, email, turnstileToken: "t" }, { ip: ip() });
+    expect(mail.sent).toHaveLength(3);
+
+    // Legacy token without ciphertext: a fresh link is issued (and emailed) instead.
+    const legacy = await submit({ contact: contact({ email: `${PREFIX}-${uniq()}@example.test` }) });
+    const lo = await orderRow(legacy.number);
+    await sql`update order_access_tokens set token_ciphertext = null where order_id = ${lo.id}`;
+    mail.sent.length = 0;
+    const [leg] = await sql`select contact_email from orders where id = ${lo.id}`;
+    await requestTrackingLink({ orderNumber: legacy.number, email: leg!.contact_email as string, turnstileToken: "t" }, { ip: ip() });
+    expect(mail.sent).toHaveLength(1);
+    const fresh = /\?t=([A-Za-z0-9_-]{43})/.exec(mail.sent[0]!.text)?.[1];
     expect(fresh).toBeDefined();
-    expect(fresh).not.toBe(token);
-    expect(await getOrderPage(number, token)).toBeNull();
-    expect(await getOrderPage(number, fresh!)).not.toBeNull();
+    expect(fresh).not.toBe(legacy.token);
+    expect(await getOrderPage(legacy.number, legacy.token)).toBeNull();
+    expect(await getOrderPage(legacy.number, fresh!)).not.toBeNull();
   });
 
   it("validates input and rate limits per IP (10/hour)", async () => {

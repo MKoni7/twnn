@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
-import { AcceptQuoteInput, LIMITS, OrderNumber, OrderRequestInput, OrderToken, QuoteCartInput, TrackLookupInput, type ContactInput } from "@/contracts/inputs";
+import { AcceptQuoteInput, LIMITS, OrderNumber, OrderRequestInput, OrderToken, QuoteCartInput, TrackLookupInput } from "@/contracts/inputs";
 import { CartQuote, PublicOrderView } from "@/contracts/public";
 import type { OrderPageData, PublicOrderActions, PublicRequestContext, SubmitOrderResult } from "@/contracts/public-actions";
 import { DomainError, fail, ok, type ActionResult } from "@/contracts/results";
@@ -9,17 +9,20 @@ import type { ItemFulfillmentStatus, OrderStatus } from "@/contracts/enums";
 import { db, schema } from "@/db/client";
 import { assertOrderTransition, customerStatusView, ITEM_STATUS_LABEL, ORDER_STATUS_LABEL } from "@/domain/orders/status-machine";
 import { hashIp, hashToken } from "@/lib/crypto";
+import { headers } from "next/headers";
 import { logger } from "@/lib/logger";
+import { getClientIp } from "@/lib/request";
 import { normalizeEmail, normalizePhoneE164 } from "@/lib/normalize";
-import { RATE_LIMITS, rateLimitByIp } from "@/lib/rate-limit";
+import { RATE_LIMITS, rateLimit, rateLimitByIp } from "@/lib/rate-limit";
 import { verifyTurnstile } from "@/lib/turnstile";
 import { afterResponse } from "../after-response";
 import { InputError, parseInput } from "./common";
+import { phoneError, resolveCustomer } from "./customer-match";
 import { priceCartLines, type LineInput } from "./cart-pricing";
 import { expireQuoteTx } from "./order-lifecycle";
 import { sendOrderEmail } from "./order-email";
-import { issueOrderToken, recordOrderEvent, statusChangeEvent, trackingPath, writeSystemAudit } from "./order-log";
-import { loadSettingsVersion, type Executor } from "./pricing";
+import { activeTokenInfo, issueOrderToken, recordOrderEvent, statusChangeEvent, trackingPath, writeSystemAudit } from "./order-log";
+import { loadSettingsVersion } from "./pricing";
 
 // Public (customer) order flows: docs/API.md §3, docs/ORDER_LIFECYCLE.md, docs/SECURITY.md §4–7.
 // Callers are Server Actions in src/app/(store) and src/app/order that only add the client IP.
@@ -42,9 +45,20 @@ async function guard<T>(name: string, work: () => Promise<ActionResult<T>>): Pro
 
 // ── quoteCart ───────────────────────────────────────────────────────────────
 
+/** The action contract gives quoteCart no request context, so read the client IP from the current request (none in scripts/tests). */
+async function ambientIp(): Promise<string | null> {
+  try {
+    return getClientIp(await headers());
+  } catch {
+    return null;
+  }
+}
+
 export async function quoteCart(input: unknown): Promise<ActionResult<CartQuote>> {
   return guard("quoteCart", async () => {
     const { lines } = parseInput(QuoteCartInput, input);
+    const limit = await rateLimitByIp(RATE_LIMITS.quoteCart, RATE_LIMITS.quoteCartUnknownIp, await ambientIp());
+    if (!limit.allowed) return fail("RATE_LIMITED", "Too many requests. Please try again later.");
     const settings = await loadSettingsVersion(db);
     const priced = await priceCartLines(db, lines, settings);
     return ok(
@@ -73,63 +87,6 @@ export async function quoteCart(input: unknown): Promise<ActionResult<CartQuote>
 
 // ── submitOrderRequest ──────────────────────────────────────────────────────
 
-const phoneError = () =>
-  new InputError("Please correct the highlighted fields.", { "contact.phone": ["Enter a full phone number with area code, or start with + and the country code."] });
-
-/** Finds or creates the customer record (D-26): normalized email, then E.164 phone, else create. */
-export async function upsertCustomer(ex: Executor, contact: ContactInput): Promise<string> {
-  const emailNormalized = contact.email ? normalizeEmail(contact.email) : null;
-  const phoneE164 = contact.phone ? normalizePhoneE164(contact.phone) : null;
-  if (contact.phone && !phoneE164) throw phoneError();
-  const c = schema.customers;
-
-  const find = async () => {
-    let row = emailNormalized ? (await ex.select().from(c).where(eq(c.emailNormalized, emailNormalized)).limit(1))[0] : undefined;
-    if (!row && phoneE164) row = (await ex.select().from(c).where(eq(c.phoneE164, phoneE164)).limit(1))[0];
-    // Follow admin merges to the surviving record.
-    for (let hops = 0; row?.mergedIntoId && hops < 5; hops++) {
-      row = (await ex.select().from(c).where(eq(c.id, row.mergedIntoId)).limit(1))[0];
-    }
-    return row;
-  };
-
-  const existing = await find();
-  if (existing) {
-    const patch: Partial<typeof c.$inferInsert> = { preferredContact: contact.preferredContact, updatedAt: new Date() };
-    if (!existing.email && contact.email && emailNormalized) {
-      const [owner] = await ex.select({ id: c.id }).from(c).where(eq(c.emailNormalized, emailNormalized)).limit(1);
-      if (!owner) Object.assign(patch, { email: contact.email.trim(), emailNormalized });
-    }
-    if (!existing.phone && contact.phone && phoneE164) {
-      const [owner] = await ex.select({ id: c.id }).from(c).where(eq(c.phoneE164, phoneE164)).limit(1);
-      if (!owner) Object.assign(patch, { phone: contact.phone.trim(), phoneE164 });
-    }
-    if (!existing.instagram && contact.instagram) patch.instagram = contact.instagram;
-    await ex.update(c).set(patch).where(eq(c.id, existing.id));
-    return existing.id;
-  }
-
-  const [created] = await ex
-    .insert(c)
-    .values({
-      firstName: contact.firstName,
-      lastName: contact.lastName,
-      email: contact.email?.trim() ?? null,
-      emailNormalized,
-      phone: contact.phone?.trim() ?? null,
-      phoneE164,
-      preferredContact: contact.preferredContact,
-      instagram: contact.instagram ?? null,
-    })
-    .onConflictDoNothing()
-    .returning({ id: c.id });
-  if (created) return created.id;
-  // A concurrent request created the same customer between our lookup and insert.
-  const raced = await find();
-  if (!raced) throw new Error("Customer upsert failed.");
-  return raced.id;
-}
-
 /** Merges repeated (product, tier, variant) lines so one choice is one order line. */
 function mergeLines(lines: readonly LineInput[]): LineInput[] {
   const merged = new Map<string, LineInput>();
@@ -146,9 +103,10 @@ export async function submitOrderRequest(input: unknown, ctx: PublicRequestConte
     const parsed = parseInput(OrderRequestInput, input);
     if (parsed.contact.phone && !normalizePhoneE164(parsed.contact.phone)) throw phoneError();
 
-    if (!(await verifyTurnstile(parsed.turnstileToken, ctx.ip ?? undefined))) return fail("TURNSTILE_FAILED", "We couldn't verify you're human. Please try again.");
+    // Rate limit first so failed attempts are throttled without calling the Turnstile verify API.
     const limit = await rateLimitByIp(RATE_LIMITS.orderRequest, RATE_LIMITS.orderRequestUnknownIp, ctx.ip);
     if (!limit.allowed) return fail("RATE_LIMITED", "Too many requests. Please try again later.");
+    if (!(await verifyTurnstile(parsed.turnstileToken, ctx.ip ?? undefined))) return fail("TURNSTILE_FAILED", "We couldn't verify you're human. Please try again.");
 
     const lines = mergeLines(parsed.lines);
     const tooMany = lines.findIndex((l) => l.quantity > LIMITS.quantityMax);
@@ -164,13 +122,14 @@ export async function submitOrderRequest(input: unknown, ctx: PublicRequestConte
         throw new DomainError("UNAVAILABLE", "Some items in your request are no longer available. Please remove them and try again.");
       }
 
-      const customerId = await upsertCustomer(tx, parsed.contact);
+      const { id: customerId, snapshot, differences } = await resolveCustomer(tx, parsed.contact);
       const note = parsed.urgent ? `[Urgent]${parsed.customerNote ? ` ${parsed.customerNote}` : ""}` : (parsed.customerNote ?? null);
 
       const [order] = await tx
         .insert(schema.orders)
         .values({
           customerId,
+          ...snapshot,
           status: "request_submitted",
           shippingClass: "standard",
           estSubtotalCents: priced.subtotalCents,
@@ -218,6 +177,16 @@ export async function submitOrderRequest(input: unknown, ctx: PublicRequestConte
 
       const { token } = await issueOrderToken(tx, order!.id, "system");
       await recordOrderEvent(tx, statusChangeEvent(order!.id, null, "request_submitted", "Order request received.", "customer", null));
+      if (differences.length) {
+        await recordOrderEvent(tx, {
+          orderId: order!.id,
+          type: "note",
+          message: `Contact details differ from the customer record (${differences.join(", ")}). Review and merge or update the customer manually.`,
+          customerVisible: false,
+          actor: "system",
+          data: { differences },
+        });
+      }
       await writeSystemAudit(tx, {
         action: "order.submitted",
         entityType: "order",
@@ -466,25 +435,34 @@ export async function acceptQuote(input: unknown, ctx: PublicRequestContext): Pr
 export async function requestTrackingLink(input: unknown, ctx: PublicRequestContext): Promise<ActionResult<{ sent: true }>> {
   return guard("requestTrackingLink", async () => {
     const parsed = parseInput(TrackLookupInput, input);
-    if (!(await verifyTurnstile(parsed.turnstileToken, ctx.ip ?? undefined))) return fail("TURNSTILE_FAILED", "We couldn't verify you're human. Please try again.");
     const limit = await rateLimitByIp(RATE_LIMITS.trackLookup, RATE_LIMITS.trackLookupUnknownIp, ctx.ip);
     if (!limit.allowed) return fail("RATE_LIMITED", "Too many requests. Please try again later.");
+    if (!(await verifyTurnstile(parsed.turnstileToken, ctx.ip ?? undefined))) return fail("TURNSTILE_FAILED", "We couldn't verify you're human. Please try again.");
 
+    // D-D18: the order's own submitted email, never the (possibly different) customer record.
     const [match] = await db
       .select({ orderId: schema.orders.id })
       .from(schema.orders)
-      .innerJoin(schema.customers, eq(schema.customers.id, schema.orders.customerId))
-      .where(and(eq(schema.orders.number, parsed.orderNumber), eq(schema.customers.emailNormalized, normalizeEmail(parsed.email))))
+      .where(and(eq(schema.orders.number, parsed.orderNumber), eq(schema.orders.contactEmailNormalized, normalizeEmail(parsed.email))))
       .limit(1);
 
     if (match) {
       const ipHash = ctx.ip ? hashIp(ctx.ip) : null;
-      // The token issue + email run after the response so a match and a miss take the same time for the caller.
+      // The send runs after the response so a match and a miss take the same time for the caller.
       await afterResponse("requestTrackingLink", async () => {
-        // Only hashes are stored, so the current link cannot be re-sent: issue a fresh one (D-17: one active token).
+        // At most 3 sends per order per 24 hours, whoever asks.
+        const sends = await rateLimit({ ...RATE_LIMITS.trackResendPerOrder, key: match.orderId });
+        if (!sends.allowed) return;
+        // Re-send the current link (decrypted, D-D17). Rotate only when it cannot be recovered (legacy token).
+        const active = await activeTokenInfo(db, match.orderId);
+        if (active?.path) {
+          await writeSystemAudit(db, { action: "order.tracking_link_resent", entityType: "order", entityId: match.orderId, after: { via: "track_lookup" }, ipHash });
+          await sendOrderEmail({ orderId: match.orderId, template: "tracking_link", keyPart: active.tokenId, resend: true });
+          return;
+        }
         const issued = await db.transaction(async (tx) => {
           const r = await issueOrderToken(tx, match.orderId, "system");
-          await recordOrderEvent(tx, { orderId: match.orderId, type: "token_regenerated", message: "Tracking link re-issued after a lookup.", customerVisible: false, actor: "customer" });
+          await recordOrderEvent(tx, { orderId: match.orderId, type: "token_regenerated", message: "Tracking link re-issued after a lookup (the previous link could not be recovered).", customerVisible: false, actor: "customer" });
           await writeSystemAudit(tx, { action: "order.tracking_link_issued", entityType: "order", entityId: match.orderId, after: { via: "track_lookup" }, ipHash });
           return r;
         });

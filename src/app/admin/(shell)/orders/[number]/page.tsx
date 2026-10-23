@@ -69,6 +69,16 @@ async function OrderDetail({ params }: { params: Promise<{ number: string }> }) 
         <span className="text-sm text-muted-foreground">Placed {dateTime(order.createdAt)}</span>
       </div>
 
+      {data.contactDifferences.length > 0 ? (
+        <p role="note" className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
+          Contact details differ from the customer record ({data.contactDifferences.join(", ")}). Emails for this order go to the address submitted with it
+          ({order.contactEmail ?? "none"}). Review the{" "}
+          <Link href={`/admin/customers/${customer.id}`} className="underline underline-offset-4">
+            customer record
+          </Link>{" "}
+          and update or merge it manually.
+        </p>
+      ) : null}
       {status === "quote_confirmed" && order.quoteExpiresAt ? (
         <p className="rounded-lg border p-3 text-sm">
           Quote revision {order.quoteRevision} is waiting for the customer. It expires {dateTime(order.quoteExpiresAt)}.
@@ -482,7 +492,7 @@ async function OrderDetail({ params }: { params: Promise<{ number: string }> }) 
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Tracking link" internal>
-          <OrderTokenPanel orderId={order.id} number={order.number} hasActive={hasActiveToken} hasEmail={!!customer.email} action={tokenActionAction} />
+          <OrderTokenPanel orderId={order.id} number={order.number} hasActive={hasActiveToken} hasEmail={!!customer.email} currentPath={data.currentLinkPath} action={tokenActionAction} />
           <ul className="space-y-1 text-xs text-muted-foreground">
             {data.tokens.map((t) => (
               <li key={t.id}>

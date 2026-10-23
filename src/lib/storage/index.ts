@@ -22,6 +22,11 @@ export async function readLocalPublicFile(key: string): Promise<Buffer | null | 
   return readLocalFile(env.LOCAL_STORAGE_DIR ?? ".local-storage", "public", key);
 }
 
+/** True when files live in R2 (admins are redirected to a presigned URL); false for the local filesystem adapter. */
+export function usesRemoteStorage(): boolean {
+  return r2Configured(serverEnv());
+}
+
 let instance: ObjectStorage | undefined;
 
 /** R2 when all R2_* variables are set, otherwise the local filesystem adapter. */

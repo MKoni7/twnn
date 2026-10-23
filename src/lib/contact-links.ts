@@ -48,3 +48,31 @@ export function buildContactLinks(c: { email: string | null; phoneE164: string |
     whatsapp: phone ? `https://wa.me/${phone.slice(1)}?text=${encodeURIComponent(body)}` : null,
   };
 }
+
+export type CustomRequestContactInput = { firstName: string; reference: string; itemName: string; status: string };
+
+/** Plain-text message for a custom item request; mentions the public reference only. */
+export function customRequestMessage(i: CustomRequestContactInput): string {
+  const hi = `Hi ${i.firstName}, it's ${BRAND_NAME} about your item request ${i.reference} (${i.itemName}).`;
+  switch (i.status) {
+    case "need_more_info":
+      return `${hi} Could you send a few more details, such as a photo, size or link, so we can find the right option?`;
+    case "found_option":
+      return `${hi} We found an option for you. Reply here and we'll share the details and price.`;
+    case "cannot_source":
+      return `${hi} Unfortunately we couldn't source this one. Thank you for asking, and let us know if there's anything else you'd like.`;
+    default:
+      return `${hi} Just checking in with an update.`;
+  }
+}
+
+export function buildCustomRequestContactLinks(c: { email: string | null; phoneE164: string | null }, i: CustomRequestContactInput): ContactLinks {
+  const body = customRequestMessage(i);
+  const subject = `Your item request ${i.reference}`;
+  const phone = c.phoneE164 && /^\+[1-9]\d{7,14}$/.test(c.phoneE164) ? c.phoneE164 : null;
+  return {
+    mailto: c.email ? `mailto:${encodeURIComponent(c.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}` : null,
+    sms: phone ? `sms:${phone}?body=${encodeURIComponent(body)}` : null,
+    whatsapp: phone ? `https://wa.me/${phone.slice(1)}?text=${encodeURIComponent(body)}` : null,
+  };
+}

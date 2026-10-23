@@ -78,6 +78,15 @@ export const orders = pgTable(
     actualGrossProfitCents: money("actual_gross_profit_cents"),
 
     customerNote: text("customer_note"),
+    /** Contact details exactly as submitted (D-D18): emails and Track Order use these, never customers.* */
+    contactFirstName: text("contact_first_name"),
+    contactLastName: text("contact_last_name"),
+    contactEmail: text("contact_email"),
+    contactEmailNormalized: text("contact_email_normalized"),
+    contactPhone: text("contact_phone"),
+    contactPhoneE164: text("contact_phone_e164"),
+    contactPreferred: text("contact_preferred"),
+    contactInstagram: text("contact_instagram"),
     adminNotes: text("admin_notes"),
     deliveryMethod: text("delivery_method").notNull().default("undecided"),
     createdAt: createdAt(),
@@ -112,6 +121,8 @@ export const orderAccessTokens = pgTable(
       .references(() => orders.id),
     /** SHA-256 of the 32-byte token. */
     tokenHash: bytea("token_hash").notNull().unique(),
+    /** AES-256-GCM(raw token) = iv(12) | ciphertext | tag(16); lets emails carry the working link (D-D17). Null for legacy rows. */
+    tokenCiphertext: bytea("token_ciphertext"),
     createdAt: createdAt(),
     createdBy: text("created_by").notNull().default("system"),
     revokedAt: tstz("revoked_at"),

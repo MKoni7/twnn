@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { escapeHtml, formatCad, orderReady, orderRequestReceived, paymentReceived, quoteConfirmed, statusUpdate, trackingLink } from "./templates";
+import { customRequestReceived, escapeHtml, formatCad, orderReady, orderRequestReceived, paymentReceived, quoteConfirmed, statusUpdate, trackingLink } from "./templates";
 
 const TOKEN = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-aBcDe";
 const base = { orderNumber: 1042, firstName: "Ana", trackingUrl: `https://shop.example.test/order/1042?t=${TOKEN}`, linkHasToken: true };
@@ -61,5 +61,16 @@ describe("email templates", () => {
     expect(formatCad(1250)).toBe("$12.50 CAD");
     expect(formatCad(-500)).toBe("-$5.00 CAD");
     expect(escapeHtml(`a"b'c<d>&`)).toBe("a&quot;b&#39;c&lt;d&gt;&amp;");
+  });
+});
+
+describe("custom request received", () => {
+  it("shows the reference, escapes the item name and carries no link or token", () => {
+    const t = customRequestReceived({ firstName: "Ana", reference: "R-7K2M9Q", itemName: "<b>Jacket</b>", contactChannel: "email" });
+    expect(t.subject).toContain("R-7K2M9Q");
+    expect(t.text).toContain("R-7K2M9Q");
+    expect(t.html).not.toContain("<b>Jacket</b>");
+    expect(t.html).toContain("&lt;b&gt;Jacket&lt;/b&gt;");
+    expect(t.html + t.text).not.toMatch(/\?t=|href=/);
   });
 });

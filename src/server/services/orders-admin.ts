@@ -28,7 +28,7 @@ import {
 } from "@/domain/orders/status-machine";
 import { assertActiveAdmin, cadTextToCents, InputError, parseInput } from "./common";
 import { sendOrderEmail, type SendOrderEmail } from "./order-email";
-import { centsLabel, issueOrderToken, recordOrderEvent, revokeOrderTokens, statusChangeEvent, trackingPath, writeAdminAudit } from "./order-log";
+import { centsLabel, currentTrackingPath, issueOrderToken, recordOrderEvent, revokeOrderTokens, statusChangeEvent, trackingPath, writeAdminAudit } from "./order-log";
 import { ResendOrderEmailInput, RetryFailedEmailInput } from "./order-inputs";
 import { loadSettingsVersion, type Executor, type SettingsVersion } from "./pricing";
 
@@ -801,7 +801,9 @@ export async function retryFailedEmail(admin: AdminSession, raw: unknown): Promi
   });
 
   const keyPart = row.idempotencyKey.slice(`${row.template}:${row.orderId}:`.length);
-  if (row.template === "tracking_link") throw new DomainError("ILLEGAL_TRANSITION", "The link was never delivered and cannot be rebuilt. Regenerate the tracking link and email it instead.");
+  if (row.template === "tracking_link" && !(await currentTrackingPath(db, row.orderId))) {
+    throw new DomainError("ILLEGAL_TRANSITION", "The link can no longer be rebuilt (revoked or issued before links were stored). Regenerate the tracking link and email it instead.");
+  }
   const send: SendOrderEmail = { orderId: row.orderId, template: row.template as SendOrderEmail["template"], keyPart };
   if (row.template === "payment_received") send.amountCents = await paidTotal(row.orderId);
   if (row.template === "status_update") {
