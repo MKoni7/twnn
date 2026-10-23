@@ -106,7 +106,7 @@ const receive = (id: string, weightG: number, qcStatus: "arrived" | "qc_issue" |
 
 const itemStatuses = async (orderId: string) => (await orderItemsOf(orderId)).map((i) => i.fulfillmentStatus);
 
-async function ship(haulId: string, to: "packing" | "shipped" | "in_transit" | "arrived" | "closed", sendEmail = false) {
+async function ship(haulId: string, to: "draft" | "packing" | "shipped" | "in_transit" | "arrived" | "closed", sendEmail = false) {
   return transitionHaul(session, { id: haulId, to, sendEmail });
 }
 
@@ -291,6 +291,10 @@ describe("M6 AC1 - handoff hauls 1-3 entered as fixtures", () => {
     expect(await code(updateHaul(session, haulEdit(h1, { initialFreight: "1.00" })))).toBe("ILLEGAL_TRANSITION");
     await expect(sql`update hauls set initial_freight_minor = 1 where id = ${h1}`).rejects.toMatchObject({ code: "23001" });
     await expect(sql`insert into haul_services (haul_id, name, amount_minor, currency) values (${h1}, 'x', 1, 'CNY')`).rejects.toMatchObject({ code: "23001" });
+    // Moving a unit out of a closed haul is refused too (the trigger checks the old haul as well as the new one).
+    const [{ id: draft }] = await sql`insert into hauls (code, route_id, route_name, route_class) select ${`${PREFIX}-move-${uniq()}`}, id, name, route_class from shipping_routes where id = ${routeId} returning id`;
+    haulIds.push(draft as string);
+    await expect(sql`update haul_items set haul_id = ${draft as string} where haul_id = ${h1}`).rejects.toMatchObject({ code: "23001" });
     expect(await code(updateHaulUnits(session, { haulId: h1, action: "remove", warehouseItemIds: [randomUUID()] }))).toBe("ILLEGAL_TRANSITION");
   });
 
@@ -563,7 +567,7 @@ describe("purchasing batches", () => {
     expect(prop.reduce((s, v) => s + v, 0)).toBe(1000);
     expect([...prop].sort((a, b) => a - b)).toEqual([111, 111, 333, 445]);
     // Unknown cost -> proportional allocation stays empty rather than guessing.
-    await save({ itemCosts: [{ batchItemId: so.lines[0]!.line.id, actualUnitCostCny: null }] });
+    await save({ allocationMethod: "proportional", itemCosts: [{ batchItemId: so.lines[0]!.line.id, actualUnitCostCny: null }] });
     expect((await getBatch(batch.id))!.supplierOrders[0]!.lines[0]!.line.allocatedDomesticFen).toBeNull();
 
     // Placing the order moves items to purchased and creates one unit per piece; ordered lines can no longer leave.
@@ -584,6 +588,7 @@ describe("purchasing batches", () => {
     await save({ status: "received" });
     await transitionBatch(session, { id: batch.id, to: "closed" });
     expect((await getBatch(batch.id))!.batch.status).toBe("closed");
+    expect(await code(save({ status: "received", actualDomesticFreightCny: "12.00" }))).toBe("ILLEGAL_TRANSITION"); // closed batch: costs are final
   });
 
   it("cancelling an order item takes its not-yet-ordered lines out of the batch and the profit lines", async () => {

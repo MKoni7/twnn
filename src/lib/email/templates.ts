@@ -30,6 +30,8 @@ export function escapeHtml(value: string): string {
 }
 
 const SAFE_URL = /^https?:\/\/[^\s"'<>]+$/;
+/** Carrier links come from admin input and are https only, like the tracking page (SECURITY §5). */
+const SAFE_CARRIER_URL = /^https:\/\/[^\s"'<>]+$/;
 
 function layout(title: string, bodyHtml: string): string {
   return `<!doctype html><html><body style="margin:0;padding:24px;background:#f6f4f1;font-family:Arial,Helvetica,sans-serif;color:#1a1a1a">
@@ -221,7 +223,7 @@ export type HaulShipped = Base & {
 
 export function haulShipped(d: HaulShipped): EmailContent {
   const tracking = d.trackingNumber ? `Tracking number: ${d.trackingNumber}` : "A tracking number will be added to your order page as soon as the carrier issues one.";
-  const carrier = d.carrierTrackingUrl && SAFE_URL.test(d.carrierTrackingUrl) ? `Carrier tracking: ${d.carrierTrackingUrl}` : "";
+  const carrier = d.carrierTrackingUrl && SAFE_CARRIER_URL.test(d.carrierTrackingUrl) ? `Carrier tracking: ${d.carrierTrackingUrl}` : "";
   return {
     subject: `Your items for order #${d.orderNumber} have shipped`,
     html: layout(

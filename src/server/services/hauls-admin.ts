@@ -342,8 +342,8 @@ export async function listHauls() {
       arrivedAt: hauls.arrivedAt,
       warehouseWeightG: hauls.warehouseWeightG,
       createdAt: hauls.createdAt,
-      unitCount: sql<number>`(select count(*)::int from haul_items hi where hi.haul_id = ${hauls.id})`,
-      orderCount: sql<number>`(select count(distinct oi.order_id)::int from haul_items hi join warehouse_items w on w.id = hi.warehouse_item_id join order_items oi on oi.id = w.order_item_id where hi.haul_id = ${hauls.id})`,
+      unitCount: sql<number>`(select count(*)::int from haul_items hi where hi.haul_id = "hauls"."id")`,
+      orderCount: sql<number>`(select count(distinct oi.order_id)::int from haul_items hi join warehouse_items w on w.id = hi.warehouse_item_id join order_items oi on oi.id = w.order_item_id where hi.haul_id = "hauls"."id")`,
       daysSinceShipped: sql<number | null>`case when ${hauls.shippedAt} is null then null else floor(extract(epoch from (now() - ${hauls.shippedAt})) / 86400)::int end`,
     })
     .from(hauls)

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { HeartIcon } from "lucide-react";
+import { Suspense } from "react";
 import { BRAND_NAME } from "@/lib/client/brand";
 import { CartLink } from "./cart-link";
 import { MobileMenu } from "./mobile-menu";
@@ -38,7 +39,10 @@ export function SiteHeader() {
             <span className="sr-only md:not-sr-only">Wishlist</span>
           </Link>
           <CartLink />
-          <MobileMenu items={NAV} />
+          {/* usePathname() is request data under cacheComponents: stream it in behind a same-size placeholder. */}
+          <Suspense fallback={<div aria-hidden className="size-11 md:hidden" />}>
+            <MobileMenu items={NAV} />
+          </Suspense>
         </div>
       </div>
     </header>

@@ -4,7 +4,7 @@ Resume log. Update at the end of every working session: state, evidence, next st
 
 ## Current state
 
-- **Milestones:** M0 ✅ `m0`, M1 ✅ `m1`, M2 ✅ `m2`, M3 ✅ `m3`. M4 built and security-gated (PASS with Lows). M5 built except the import merge (branch `m5/import`). M7 review flow built. **M6 in progress — WIP commit; see "Resume point — M6 stopped mid-task" below.**
+- **Milestones:** M0 ✅ `m0`, M1 ✅ `m1`, M2 ✅ `m2`, M3 ✅ `m3`. M4 built and security-gated (PASS with Lows). M5 built except the import merge (branch `m5/import`). M7 review flow built. M6 ✅ `m6` (2026-10-23, security gate PASS with Lows).
 - **Branch:** `m1/foundation` (all work so far; `main` holds M0). Merge to `main` after M3 or at the next clean gate.
 - **Owner directive (2026-10-22):** build the full site without stopping; all approvals pre-granted; delegated rulings recorded as D-D* in DECISIONS.md and listed for the owner at the end.
 - **Local stack:** `pnpm db:start` (Docker) → `pnpm env:local` → `pnpm db:reset` → `pnpm dev`. Seed admin credentials are generated into `.env.local` (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`).
@@ -26,36 +26,23 @@ Verification evidence (M2): 178 engine tests, every handoff example named; cover
 ### 2026-10-22 (cont.) — M3 accepted, M4 built
 Evidence: `pnpm test` 383 passed; `pnpm test:integration` 106 passed (at M4 commit); full `pnpm test:e2e` 138 passed / 0 failed (desktop + mobile; leak canaries over 29 routes incl. RSC payloads, actions and `.next/static`; storefront browse; axe a11y; admin auth + catalogue; order flow). Real 404 for every bad tracking link via proxy gate. Rulings D-D16, D-D17. Agents share the local DB using the `.db-test.lock` protocol.
 
-### Resume point — M6 stopped mid-task (2026-10-23, usage limit)
+### 2026-10-23 — M6 accepted (`m6`)
 
-M6 (purchasing batches, warehouse, hauls, profit) was being built by a backend-builder agent in the main checkout when the usage limit hit. Its work is committed as a **WIP commit** on `m1/foundation` (the commit after `efae6e7`, message starts "M6 WIP"). Base before M6: `efae6e7`.
+Done (on top of the M6 WIP commit a6a1e1f):
+- Test fixes: `fulfillment.test.ts` `ship()` helper accepts `"draft"`; the unknown-cost allocation case now saves with `allocationMethod: "proportional"` (the service was right: the override had silently reverted to "equal").
+- `tests/e2e/fulfillment.spec.ts` (TESTING §5.6): storefront request → admin quote/acceptance/payment → batch (create, add, start purchasing, rate, costs, ordered) → warehouse receive (weight, ready, box removed) → haul (costs, tracking, packing, shipped, in transit, arrived) → tracking page shows the tracking number + `haul_shipped` logged → mark ready → complete (actual figures stored) → customer review → pending not public → admin approve → product page shows it with Verified Purchase.
+- Bugs the E2E found: `listBatches`/`listHauls`/unbatched-qty correlated subqueries rendered an unqualified `"id"` (500 on /admin/batches) — now name the outer table; `order-token-panel.tsx` read `window` during SSR — now `useSyncExternalStore`; `MobileMenu` (`usePathname`) outside `<Suspense>` broke `pnpm build` since efae6e7 — wrapped in site-header; admin shell now has a `<main>` landmark.
+- Security gate (security-reviewer, M6 diff): PASS, 0 Critical/High/Medium. Lows fixed: closed-haul trigger checks old and new haul (0010 amended — unreleased; `pnpm db:reset` locally), warehouse upload treats a malformed/`null` Origin as cross-origin (403, not 500), carrier URL https-only in emails, closed batch is final, unit photos capped at 12, strict UUID guard on batch/haul detail pages. Rulings: D-D23. Info left as is: upload size pre-check relies on Content-Length (admin-only, rate-limited, platform body limit).
+- E2E test maintenance: mobile product page has two "Add to request" buttons by design (sticky bar) → `.first()`; admin-catalogue source-save message wait raised to 15 s (flaked under parallel load).
 
-**Done (code present, mostly tested):**
-- Services: `src/server/services/batches-admin.ts` (batches, supplier-order grouping by primary supplier, actual costs, domestic allocation via engine, batch rate, transitions), `warehouse-admin.ts` (receive units: weight/QC/photos/box removed, latest weight → product), `hauls-admin.ts` (create from ready units, add/remove units, costs/services/FX/dims/volumetric/tracking, transitions with item/order propagation, close/re-open lock, `haul_shipped` email), `fulfillment-sync.ts` (item status propagation), `fulfillment-queries.ts` (admin reads + dashboard counts), `order-profit.ts` (actual profit via engine, completion freeze, `order.reopen_profit` audit), `fulfillment-inputs.ts` (admin-only schemas).
-- Admin screens: `/admin/batches` (+ `[id]`), `/admin/warehouse`, `/admin/hauls` (+ `[id]`); nav links added; dashboard cards; order detail/actions extended (`orders/[number]/page.tsx`, `orders/actions.ts`, `orders-admin.ts`).
-- `POST /api/uploads/warehouse-photo` (admin, private bucket); private file route extended for warehouse keys; `uploads.ts` gained the `warehouse` kind.
-- Emails: `order-email.ts` handles `haul_shipped`, `order_ready`, `review_request`, `status_update` (templates.ts + test changed).
-- Migrations: `0009_m6_warehouse_upload_kind.sql`, `0010_m6_closed_haul_lock.sql` (+ snapshots, journal); `src/db/schema/catalogue.ts` changed.
-- Tests: `tests/integration/fulfillment.test.ts` (15 tests: hauls 1–3 fixtures, split order across two batches/hauls, independence, completion freeze + re-open, incomplete profit, warehouse QC, dashboard counts), unit tests `batches-admin.test.ts`, `fulfillment-sync.test.ts`.
+Verification evidence (2026-10-23): `pnpm verify` exit 0 — lint clean, typecheck clean, unit 35 files / 408 passed, integration 11 files / 172 passed, build ok (48/48 pages); after the security fixes re-ran lint/typecheck/unit (408)/integration (172) green; full `pnpm test:e2e` 140 passed / 0 failed / 68 skipped (project-specific skips), desktop + mobile.
 
-**Check results at the WIP commit (run 2026-10-23):**
-- `pnpm lint` — clean.
-- `pnpm test` (unit) — 35 files, **408 passed**.
-- `pnpm typecheck` — **1 error**: `tests/integration/fulfillment.test.ts(438,31)` — the test's `ship()` helper type doesn't include `"draft"`, so `ship(h, "draft")` (asserting that going back to draft is illegal) doesn't compile. Test-only; widen the helper's parameter type.
-- `pnpm test:integration` — 11 files, **171 passed, 1 failed**: `fulfillment.test.ts > purchasing batches > groups by primary supplier, enforces quantities and rules, allocates domestic freight exactly` — line 567 expects a batch line's allocated domestic freight to be `null` when the item's actual unit cost is unknown, but got `250`. Either the service should leave the allocation empty until costs are known (what the test and D-P13 intend), or the test's expectation is wrong — decide by reading `batches-admin.ts` allocation-on-save logic.
-- `pnpm build`, `pnpm test:e2e` — **not run** on this state.
+**Next step:** merge the import pipeline (`m5/import`, see below), then M7 analytics + remaining dashboard checks, then M8.
 
-**Half-finished / not started:**
-- The agent's last note before stopping: "Real newlines inside the strings; I'll fix with Edit." — i.e. it was fixing broken string literals (likely in `src/lib/email/templates.ts`). Lint/typecheck/unit pass now, so verify the email templates render correctly (subjects/bodies, `\n` joins) before trusting them.
-- `tests/e2e/fulfillment.spec.ts` (batch → receive → haul → arrived → ready → complete → review → approve → Verified Purchase on product page; TESTING §5.6) — **not written**.
-- M6 acceptance criteria not yet formally verified end to end; no security review of M6 code.
-
-**Next step:** resume the M6 backend-builder (or a fresh one with this note): fix the typecheck error and the failing allocation test, write `tests/e2e/fulfillment.spec.ts`, run `pnpm verify` + full `pnpm test:e2e` (using the `.db-test.lock` protocol), then squash/commit as "M6" and tag `m6` once AC1–AC5 pass.
-
-**Other open items (unchanged by M6):**
+**Other open items:**
 - Import pipeline is on branch `m5/import` (worktree `.claude/worktrees/import-builder`, commit 48d6349, based on 0ca3cbb): merge after M6; its migration `0005_import_images` must be renumbered after `0010` (regenerate with `pnpm db:generate`); add nav link `/admin/imports` under Products.
-- Security re-review Low follow-ups for backend (D-D22): omit item name from custom-request email, admin contact links use only the snapshot, reveal live link on demand with audit, review photo cache on takedown, fuller PII erasure, token key-version byte, order-level 0008 trigger test, token panel `hasEmail` uses `order.contactEmail`, check `window.location` use in `order-token-panel.tsx` during SSR, IPv6 /64 rate-limit keys.
-- Frontend follow-up (agent stopped before starting): collapsible mobile filters (`<details>`), 44px breadcrumb links, remove the inline font workaround in `store-shell.tsx`.
+- Security re-review Low follow-ups for backend (D-D22): omit item name from custom-request email, admin contact links use only the snapshot, reveal live link on demand with audit, review photo cache on takedown, fuller PII erasure, token key-version byte, order-level 0008 trigger test, token panel `hasEmail` uses `order.contactEmail`, IPv6 /64 rate-limit keys. (`window.location` in `order-token-panel.tsx` during SSR: fixed in M6.)
+- Frontend follow-up (agent stopped before starting): collapsible mobile filters (`<details>`), 44px breadcrumb links, remove the inline font workaround in `store-shell.tsx`. (`MobileMenu` Suspense build break: fixed in M6.)
 - Remaining milestones: M7 analytics page + remaining dashboard checks; M8 (CSP, full security review, full regression, Lighthouse, merge to `main`).
 
 ### Resume point (2026-10-22, usage limit)
