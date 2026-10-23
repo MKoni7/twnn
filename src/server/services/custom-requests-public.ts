@@ -34,7 +34,7 @@ export function generateRequestReference(): string {
 const CHANNEL_WORDS = { email: "email", sms: "text message", whatsapp: "WhatsApp" } as const;
 
 /** custom_request_received after commit (D-28): never throws; every attempt is logged in email_log. */
-async function sendReceivedEmail(requestId: string, reference: string, itemName: string): Promise<void> {
+async function sendReceivedEmail(requestId: string, reference: string): Promise<void> {
   try {
     // D-D18: the contact details submitted with this request, not the shared customer record.
     const [c] = await db.select().from(schema.customRequests).where(eq(schema.customRequests.id, requestId));
@@ -46,7 +46,7 @@ async function sendReceivedEmail(requestId: string, reference: string, itemName:
       .onConflictDoNothing()
       .returning({ id: schema.emailLog.id });
     if (!log || !to || !c) return;
-    const content = customRequestReceived({ firstName: c.contactFirstName ?? "there", reference, itemName, contactChannel: CHANNEL_WORDS[c.contactPreferred as keyof typeof CHANNEL_WORDS] ?? "email" });
+    const content = customRequestReceived({ firstName: c.contactFirstName ?? "there", reference, contactChannel: CHANNEL_WORDS[c.contactPreferred as keyof typeof CHANNEL_WORDS] ?? "email" });
     try {
       const result = await getEmailSender().send({ to, subject: content.subject, html: content.html, text: content.text, idempotencyKey: key, template: "custom_request_received" });
       await db.update(schema.emailLog).set({ status: result.status === "sent" ? "sent" : "skipped", resendId: result.providerId, error: null }).where(eq(schema.emailLog.id, log.id));
@@ -117,6 +117,6 @@ export const submitCustomRequest: PublicCustomRequestActions["submitCustomReques
       return request;
     });
 
-    await sendReceivedEmail(created.id, created.reference, parsed.itemName);
+    await sendReceivedEmail(created.id, created.reference);
     return ok({ reference: created.reference });
   });

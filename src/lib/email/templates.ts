@@ -253,12 +253,11 @@ export function reviewRequest(d: ReviewRequest): EmailContent {
 export type CustomRequestReceived = {
   firstName: string;
   reference: string;
-  itemName: string;
   /** Human wording for the customer's preferred channel, e.g. "email" or "WhatsApp". */
   contactChannel: string;
 };
 
-/** No tracking link: a custom request has no order yet. Customer-supplied text is escaped in HTML. */
+/** No tracking link: a custom request has no order yet. D-D22: the free-text item name is never echoed, only the reference. */
 export function customRequestReceived(d: CustomRequestReceived): EmailContent {
   const intro = `Thanks, ${d.firstName}. We received your item request and will look for a lawful, reliable source.`;
   const next = `We will contact you via ${d.contactChannel} once we have an update or need more detail.`;
@@ -266,8 +265,8 @@ export function customRequestReceived(d: CustomRequestReceived): EmailContent {
     subject: `We received your item request ${d.reference}`,
     html: layout(
       "We received your item request",
-      p(escapeHtml(intro)) + p(`Reference <strong>${escapeHtml(d.reference)}</strong>: ${escapeHtml(d.itemName)}`) + p(escapeHtml(next)),
+      p(escapeHtml(intro)) + p(`Reference <strong>${escapeHtml(d.reference)}</strong>`) + p(escapeHtml(next)),
     ),
-    text: ["We received your item request", intro, "", `Reference ${d.reference}: ${d.itemName}`, "", next].join("\n"),
+    text: ["We received your item request", intro, "", `Reference ${d.reference}`, "", next].join("\n"),
   };
 }

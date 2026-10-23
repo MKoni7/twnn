@@ -77,12 +77,12 @@ describe("email templates", () => {
 });
 
 describe("custom request received", () => {
-  it("shows the reference, escapes the item name and carries no link or token", () => {
-    const t = customRequestReceived({ firstName: "Ana", reference: "R-7K2M9Q", itemName: "<b>Jacket</b>", contactChannel: "email" });
+  it("shows the reference, escapes the first name and carries no link or token", () => {
+    const t = customRequestReceived({ firstName: "<b>Ana</b>", reference: "R-7K2M9Q", contactChannel: "email" });
     expect(t.subject).toContain("R-7K2M9Q");
     expect(t.text).toContain("R-7K2M9Q");
-    expect(t.html).not.toContain("<b>Jacket</b>");
-    expect(t.html).toContain("&lt;b&gt;Jacket&lt;/b&gt;");
+    expect(t.html).not.toContain("<b>Ana</b>");
+    expect(t.html).toContain("&lt;b&gt;Ana&lt;/b&gt;");
     expect(t.html + t.text).not.toMatch(/\?t=|href=/);
   });
 });
