@@ -639,7 +639,7 @@ async function OrderDetail({ params }: { params: Promise<{ number: string }> }) 
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Section title="Tracking link" internal>
-          <OrderTokenPanel orderId={order.id} number={order.number} hasActive={hasActiveToken} hasEmail={!!customer.email} currentPath={data.currentLinkPath} action={tokenActionAction} />
+          <OrderTokenPanel orderId={order.id} number={order.number} hasActive={hasActiveToken} hasEmail={!!order.contactEmail} recoverable={data.tokens.some((t) => !t.revokedAt && t.recoverable)} action={tokenActionAction} />
           <ul className="space-y-1 text-xs text-muted-foreground">
             {data.tokens.map((t) => (
               <li key={t.id}>

@@ -741,14 +741,22 @@ export async function transitionOrder(admin: AdminSession, raw: unknown): Promis
 
 // ── Tracking link tools ─────────────────────────────────────────────────────
 
-export type TokenActionResult = { action: "regenerate"; path: string; emailed: boolean } | { action: "revoke"; revoked: number };
+export type TokenActionResult = { action: "regenerate"; path: string; emailed: boolean } | { action: "revoke"; revoked: number } | { action: "reveal"; path: string | null };
 
-/** Regenerate returns the new link once (only hashes are stored); revoke makes every existing link 404. */
+/**
+ * Regenerate returns the new link once; revoke makes every existing link 404; reveal decrypts the current link on
+ * demand and writes an audit entry (D-D22) — the order page never carries it otherwise.
+ */
 export async function tokenAction(admin: AdminSession, raw: unknown): Promise<TokenActionResult> {
   const input = parseInput(TokenActionInput, raw);
   const result = await db.transaction(async (tx) => {
     await assertActiveAdmin(tx, admin);
     const order = await lockOrder(tx, input.orderId);
+    if (input.action === "reveal") {
+      const path = await currentTrackingPath(tx, order.id);
+      await writeAdminAudit(tx, admin, { action: "order.token_revealed", entityType: "order", entityId: order.id, after: { recoverable: path !== null } });
+      return { kind: "reveal" as const, path };
+    }
     if (input.action === "revoke") {
       const revoked = await revokeOrderTokens(tx, order.id);
       await recordOrderEvent(tx, { orderId: order.id, type: "token_regenerated", message: "Tracking link revoked.", customerVisible: false, actor: "admin", adminId: admin.adminId });
@@ -761,6 +769,7 @@ export async function tokenAction(admin: AdminSession, raw: unknown): Promise<To
     return { kind: "regenerate" as const, orderId: order.id, number: order.number, ...issued };
   });
 
+  if (result.kind === "reveal") return { action: "reveal", path: result.path };
   if (result.kind === "revoke") return { action: "revoke", revoked: result.revoked };
   let emailed = false;
   if (input.sendEmail) {

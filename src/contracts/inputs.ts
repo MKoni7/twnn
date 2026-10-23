@@ -376,7 +376,8 @@ export const CancelItemInput = z.strictObject({
 
 export const TokenActionInput = z.strictObject({
   orderId,
-  action: z.enum(["regenerate", "revoke"]),
+  /** reveal: show the current link to the admin on demand (audited, D-D22). */
+  action: z.enum(["regenerate", "revoke", "reveal"]),
   /** regenerate: email the new link to the customer. */
   sendEmail: z.boolean().default(false),
 });

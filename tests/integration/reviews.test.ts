@@ -431,8 +431,13 @@ describe("encrypted tracking token (D-D17)", () => {
     expect(tok!.tokenCiphertext!.includes(Buffer.from(o.token))).toBe(false);
     expect(await currentTrackingPath(db, order.id)).toBe(`/order/${o.number}?t=${o.token}`);
 
-    // Admin sees the current link (decrypted server side).
-    expect((await getAdminOrder(o.number))!.currentLinkPath).toBe(`/order/${o.number}?t=${o.token}`);
+    // D-D22: the order page carries no link; the admin reveals it on demand and the reveal is audited.
+    const detail = (await getAdminOrder(o.number))!;
+    expect(JSON.stringify(detail)).not.toContain(o.token);
+    expect(detail.tokens.find((t) => !t.revokedAt)?.recoverable).toBe(true);
+    expect(await admin.tokenAction(session, { orderId: order.id, action: "reveal" })).toEqual({ action: "reveal", path: `/order/${o.number}?t=${o.token}` });
+    const audits = await db.select().from(schema.auditLogs).where(eq(schema.auditLogs.entityId, order.id));
+    expect(audits.filter((a) => a.action === "order.token_revealed")).toHaveLength(1);
     expect(mail.sent[0]!.text).toContain(`/order/${o.number}?t=${o.token}`);
 
     mail.sent.length = 0;
@@ -482,7 +487,7 @@ describe("encrypted tracking token (D-D17)", () => {
 
     await admin.tokenAction(session, { orderId: order.id, action: "revoke", sendEmail: false });
     expect(await currentTrackingPath(db, order.id)).toBeNull();
-    expect((await getAdminOrder(o.number))!.currentLinkPath).toBeNull();
+    expect(await admin.tokenAction(session, { orderId: order.id, action: "reveal" })).toEqual({ action: "reveal", path: null });
     await admin.resendOrderEmail(session, { orderId: order.id, template: "quote_confirmed" });
     const last = mail.sent.at(-1)!;
     expect(linkOf(last.text)).toBeNull();

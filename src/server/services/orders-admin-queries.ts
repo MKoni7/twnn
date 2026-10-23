@@ -7,7 +7,6 @@ import { standardLogisticsEstimate } from "@/domain";
 import { buildContactLinks } from "@/lib/contact-links";
 import { listOrderEmails } from "./order-email";
 import { snapshotDifferences } from "./customer-match";
-import { currentTrackingPath } from "./order-log";
 import { ORDER_PAGE_SIZE, OrderListQuery } from "./order-inputs";
 import { loadSettingsVersion } from "./pricing";
 
@@ -90,7 +89,7 @@ export async function getAdminOrder(number: number) {
   if (!row) return null;
   const { order, customer } = row;
 
-  const [items, adjustments, payments, events, tokens, emails, settings, currentLinkPath] = await Promise.all([
+  const [items, adjustments, payments, events, tokens, emails, settings] = await Promise.all([
     db.select().from(orderItems).where(eq(orderItems.orderId, order.id)).orderBy(asc(orderItems.lineNo)),
     db.select().from(schema.orderAdjustments).where(eq(schema.orderAdjustments.orderId, order.id)).orderBy(asc(schema.orderAdjustments.createdAt)),
     db.select().from(schema.payments).where(eq(schema.payments.orderId, order.id)).orderBy(asc(schema.payments.receivedAt)),
@@ -102,13 +101,14 @@ export async function getAdminOrder(number: number) {
         createdBy: schema.orderAccessTokens.createdBy,
         revokedAt: schema.orderAccessTokens.revokedAt,
         lastUsedAt: schema.orderAccessTokens.lastUsedAt,
+        // Whether the link can be revealed (D-D17 ciphertext present); the link itself is fetched on demand (D-D22).
+        recoverable: sql<boolean>`${schema.orderAccessTokens.tokenCiphertext} is not null`,
       })
       .from(schema.orderAccessTokens)
       .where(eq(schema.orderAccessTokens.orderId, order.id))
       .orderBy(desc(schema.orderAccessTokens.createdAt)),
     listOrderEmails(order.id),
     loadSettingsVersion(db),
-    currentTrackingPath(db, order.id),
   ]);
 
   const active = items.filter((i) => i.fulfillmentStatus !== "cancelled" && i.fulfillmentStatus !== "refunded");
@@ -136,7 +136,6 @@ export async function getAdminOrder(number: number) {
     quoteHistory: events.filter((e) => e.type === "quote_confirmed").sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
     tokens,
     /** Decrypted working link path for admins only (D-D17); null for legacy/revoked tokens. */
-    currentLinkPath,
     emails,
     standardEstimateCents: standardEstimate?.estimateCents ?? null,
     freightRateCadPerKg: settings.data.shipping.estimatedFreightCostCadPerKg,
