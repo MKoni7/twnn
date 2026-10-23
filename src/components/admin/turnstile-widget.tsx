@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { publicEnv } from "@/lib/client/public-env";
 
 type TurnstileApi = {
@@ -33,16 +33,15 @@ function loadScript(): Promise<void> {
  */
 export function TurnstileWidget() {
   const container = useRef<HTMLDivElement>(null);
-  const input = useRef<HTMLInputElement>(null);
   const siteKey = publicEnv.turnstileSiteKey;
+  // Token lives in state (a controlled hidden input): an uncontrolled hidden input with
+  // defaultValue is reset to "" by React on every parent re-render, which dropped the token.
+  const [token, setToken] = useState(siteKey ? "" : LOCAL_PLACEHOLDER);
 
   useEffect(() => {
     if (!siteKey || !container.current) return;
     let widgetId: string | undefined;
     let cancelled = false;
-    const setToken = (t: string) => {
-      if (input.current) input.current.value = t;
-    };
     loadScript()
       .then(() => {
         if (cancelled || !window.turnstile || !container.current) return;
@@ -62,7 +61,7 @@ export function TurnstileWidget() {
 
   return (
     <>
-      <input ref={input} type="hidden" name="turnstileToken" defaultValue={siteKey ? "" : LOCAL_PLACEHOLDER} />
+      <input type="hidden" name="turnstileToken" value={token} readOnly />
       {siteKey ? <div ref={container} /> : null}
     </>
   );
