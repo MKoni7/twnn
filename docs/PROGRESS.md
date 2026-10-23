@@ -4,10 +4,40 @@ Resume log. Update at the end of every working session: state, evidence, next st
 
 ## Current state
 
-- **Milestones:** M0 ✅ `m0`, M1 ✅ `m1`, M2 ✅ `m2`, M3 ✅ `m3`. M4 built and security-gated (PASS with Lows). M5 built, import pipeline merged 2026-10-23. M7 review flow built. M6 ✅ `m6` (2026-10-23, security gate PASS with Lows).
-- **Branch:** `m1/foundation` (all work so far; `main` holds M0). Merge to `main` after M3 or at the next clean gate.
-- **Owner directive (2026-10-22):** build the full site without stopping; all approvals pre-granted; delegated rulings recorded as D-D* in DECISIONS.md and listed for the owner at the end.
-- **Local stack:** `pnpm db:start` (Docker) → `pnpm env:local` → `pnpm db:reset` → `pnpm dev`. Seed admin credentials are generated into `.env.local` (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`).
+- **Milestones:** M0 ✅ `m0`, M1 ✅ `m1`, M2 ✅ `m2`, M3 ✅ `m3`, M6 ✅ `m6`. M4 built and security-gated (PASS with Lows). M5 built, including the import pipeline (merged 2026-10-23, commit aaa67b0). M7: review flow built; analytics page and dashboard checks not done. M8: storefront design pass done (efae6e7); everything else in M8 is still to do.
+- **Branch:** `m1/foundation` at `aaa67b0`, working tree clean. `main` still holds M0. The merge to `main` happens in M8.
+- **Last verified (2026-10-23, at aaa67b0):** lint and typecheck clean; unit 533 passed; integration 181 passed; build ok; full `pnpm test:e2e` 140 passed, 0 failed (desktop + mobile).
+- **Owner directive (2026-10-22):** build the full site without stopping. All approvals are pre-granted. Delegated rulings are recorded as D-D* in DECISIONS.md (latest: D-D23) and listed for the owner at the end. **Session-size note (owner, 2026-10-23):** keep sessions short. Start a fresh session per work item and resume from this file.
+- **Local stack:** `pnpm db:start` (Docker) → `pnpm env:local` → `pnpm db:reset` → `pnpm dev`. Seed admin credentials are generated into `.env.local` (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`). After pulling migration changes, run `pnpm db:reset` (0010 was amended and 0011 added on 2026-10-23). Tests share the local DB through the `.db-test.lock` protocol.
+
+## Next step: remaining work, in order
+
+1. **Backend Low follow-ups (D-D22)**, owner: backend-builder.
+   - Omit the item name from the custom-request email.
+   - Admin contact links use only the submitted snapshot.
+   - Reveal a customer's live tracking link only on demand, with an audit entry.
+   - Clear the review photo cache on takedown.
+   - Fuller PII erasure (see D-D22).
+   - Add a key-version byte to the token ciphertext.
+   - Add an order-level test for the 0008 trigger.
+   - The token panel's `hasEmail` uses `order.contactEmail`.
+   - Rate-limit IPv6 clients by /64 key.
+   - Already fixed in M6: the order-token-panel `window`/SSR issue.
+2. **Frontend follow-ups**, owner: frontend-builder.
+   - Collapsible mobile filters (`<details>`).
+   - 44px breadcrumb links.
+   - Remove the inline font workaround in `store-shell.tsx`.
+   - Already fixed in M6: the MobileMenu Suspense build break.
+3. **M7 remainder:** the analytics page and the remaining dashboard checks. See IMPLEMENTATION_PLAN.md § M7 for the acceptance criteria, then tag `m7`.
+4. **M8:**
+   - Content Security Policy.
+   - Full security review (security-reviewer).
+   - Full regression (`pnpm verify` and full `pnpm test:e2e`).
+   - Lighthouse.
+   - Merge `m1/foundation` → `main` and tag `m8`.
+   - No deploys: production deploys stay with the owner.
+5. **Final owner report:** list every approval made on the owner's behalf (all OWNER-DELEGATED / D-D* entries in DECISIONS.md, D-D1…D-D23). Also list the owner-only actions: external accounts, real credentials, paid services, production deploy. The owner can then flag anything they dislike.
+6. **Housekeeping:** remove the merged worktree `.claude/worktrees/import-builder` (branch `m5/import` is merged).
 
 ## Session log
 
@@ -37,16 +67,12 @@ Done (on top of the M6 WIP commit a6a1e1f):
 
 Verification evidence (2026-10-23): `pnpm verify` exit 0 — lint clean, typecheck clean, unit 35 files / 408 passed, integration 11 files / 172 passed, build ok (48/48 pages); after the security fixes re-ran lint/typecheck/unit (408)/integration (172) green; full `pnpm test:e2e` 140 passed / 0 failed / 68 skipped (project-specific skips), desktop + mobile.
 
-**Next step:** M7 analytics + remaining dashboard checks, then M8.
 
 ### 2026-10-23 (cont.) — import pipeline merged
 
 `m5/import` (48d6349) merged into `m1/foundation`; its `0005_import_images` migration was dropped and regenerated as `0011_import_images` (identical SQL; default privileges from 0002 already revoke anon/authenticated on new tables); "Imports" added to the admin nav after Products. Evidence: lint/typecheck clean; unit 39 files / 533 passed; integration 12 files / 181 passed; build ok (53/53); full `pnpm test:e2e` 140 passed / 0 failed. The worktree `.claude/worktrees/import-builder` can be removed.
 
-**Other open items:**
-- Security re-review Low follow-ups for backend (D-D22): omit item name from custom-request email, admin contact links use only the snapshot, reveal live link on demand with audit, review photo cache on takedown, fuller PII erasure, token key-version byte, order-level 0008 trigger test, token panel `hasEmail` uses `order.contactEmail`, IPv6 /64 rate-limit keys. (`window.location` in `order-token-panel.tsx` during SSR: fixed in M6.)
-- Frontend follow-up (agent stopped before starting): collapsible mobile filters (`<details>`), 44px breadcrumb links, remove the inline font workaround in `store-shell.tsx`. (`MobileMenu` Suspense build break: fixed in M6.)
-- Remaining milestones: M7 analytics page + remaining dashboard checks; M8 (CSP, full security review, full regression, Lighthouse, merge to `main`).
+Open items: see "Next step" at the top.
 
 ### Resume point (2026-10-22, usage limit)
 - Committed: M3 backend data layer, M3 storefront, M4 storefront flows (frontend only), contracts for M3/M4.
