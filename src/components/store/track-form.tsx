@@ -68,7 +68,7 @@ export function TrackForm() {
       ) : null}
       <div className="space-y-1.5">
         <Label htmlFor="t-number">Order number</Label>
-        <Input id="t-number" name="orderNumber" inputMode="numeric" autoComplete="off" aria-invalid={!!fields.orderNumber} aria-describedby={fields.orderNumber ? "t-number-error" : undefined} />
+        <Input className="h-11" id="t-number" name="orderNumber" inputMode="numeric" autoComplete="off" aria-invalid={!!fields.orderNumber} aria-describedby={fields.orderNumber ? "t-number-error" : undefined} />
         {fields.orderNumber ? (
           <p id="t-number-error" className="text-sm text-destructive">
             {fields.orderNumber}
@@ -77,7 +77,7 @@ export function TrackForm() {
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="t-email">Email</Label>
-        <Input id="t-email" name="email" type="email" autoComplete="email" aria-invalid={!!fields.email} aria-describedby={fields.email ? "t-email-error" : undefined} />
+        <Input className="h-11" id="t-email" name="email" type="email" autoComplete="email" aria-invalid={!!fields.email} aria-describedby={fields.email ? "t-email-error" : undefined} />
         {fields.email ? (
           <p id="t-email-error" className="text-sm text-destructive">
             {fields.email}

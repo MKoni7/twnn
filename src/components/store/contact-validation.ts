@@ -20,6 +20,9 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const NAME_MAX = 80;
 // Letters, marks, spaces, apostrophes, dots and hyphens (mirrors ContactInput).
 const NAME_CHARS = /^[\p{L}\p{M}' .-]+$/u;
+// A dot must be followed by a space (blocks domain-like text such as "www.example.com"; allows "J. R.").
+const DOT_NEEDS_SPACE = /\.(?=\S)/u;
+const validName = (n: string) => NAME_CHARS.test(n) && !DOT_NEEDS_SPACE.test(n);
 
 export function validateContact(v: ContactValues): ContactErrors {
   const e: ContactErrors = {};
@@ -29,10 +32,10 @@ export function validateContact(v: ContactValues): ContactErrors {
   const phone = v.phone.trim();
   if (!first) e.firstName = "Enter your first name.";
   else if (first.length > NAME_MAX) e.firstName = `Use ${NAME_MAX} characters or fewer.`;
-  else if (!NAME_CHARS.test(first)) e.firstName = "Use letters only.";
+  else if (!validName(first)) e.firstName = "Use letters only.";
   if (!last) e.lastName = "Enter your last name.";
   else if (last.length > NAME_MAX) e.lastName = `Use ${NAME_MAX} characters or fewer.`;
-  else if (!NAME_CHARS.test(last)) e.lastName = "Use letters only.";
+  else if (!validName(last)) e.lastName = "Use letters only.";
   if (email && (email.length > 254 || !EMAIL.test(email))) e.email = "Enter a valid email address.";
   if (phone && !PHONE.test(phone)) e.phone = "Enter a valid phone number.";
   if (!email && !phone) e.email = "Provide an email or a phone number.";

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { BRAND_NAME } from "@/lib/client/brand";
 
-const linkClass = "rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60";
+const linkClass = "inline-block rounded-sm py-2.5 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60";
 
 export function SiteFooter() {
   return (
@@ -15,7 +15,7 @@ export function SiteFooter() {
         </div>
         <nav aria-label="Footer" className="space-y-2">
           <p className="font-medium">Explore</p>
-          <ul className="space-y-1.5 text-muted-foreground">
+          <ul className="text-muted-foreground">
             <li><Link className={linkClass} href="/shop">Shop</Link></li>
             <li><Link className={linkClass} href="/under-50">Under $50</Link></li>
             <li><Link className={linkClass} href="/request-item">Request an Item</Link></li>
@@ -25,7 +25,7 @@ export function SiteFooter() {
         </nav>
         <nav aria-label="Legal" className="space-y-2">
           <p className="font-medium">Policies</p>
-          <ul className="space-y-1.5 text-muted-foreground">
+          <ul className="text-muted-foreground">
             <li><Link className={linkClass} href="/privacy">Privacy</Link></li>
             <li><Link className={linkClass} href="/terms">Terms</Link></li>
             <li><Link className={linkClass} href="/refunds">Refunds and cancellations</Link></li>

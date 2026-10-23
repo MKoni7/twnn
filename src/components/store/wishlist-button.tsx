@@ -57,12 +57,11 @@ export function WishlistButton({
       aria-pressed={saved}
       aria-label={label}
       onClick={onClick}
-      className={cn(
-        "inline-flex size-9 items-center justify-center rounded-full bg-background/90 text-foreground shadow-sm outline-none transition-colors hover:bg-background focus-visible:ring-3 focus-visible:ring-ring/60",
-        className,
-      )}
+      className={cn("group/heart inline-flex size-11 items-center justify-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/60", className)}
     >
-      <HeartIcon aria-hidden className={cn("size-4", saved && "fill-brand text-brand")} />
+      <span className="inline-flex size-9 items-center justify-center rounded-full bg-background/90 shadow-sm transition-colors group-hover/heart:bg-background">
+        <HeartIcon aria-hidden className={cn("size-4", saved && "fill-brand text-brand")} />
+      </span>
     </button>
   );
 }
