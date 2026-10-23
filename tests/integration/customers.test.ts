@@ -6,6 +6,7 @@ import type { AdminSession } from "@/contracts/admin";
 import { DomainError } from "@/contracts/results";
 import { db, schema } from "@/db/client";
 import { InputError } from "@/server/services/common";
+import { convertCustomRequest } from "@/server/services/custom-requests-admin";
 import { submitCustomRequest } from "@/server/services/custom-requests-public";
 import { deleteCustomerPii, getCustomerMetrics, getCustomerProfile, listCustomers, mergeCustomers, updateCustomer } from "@/server/services/customers-admin";
 import * as admin from "@/server/services/orders-admin";
@@ -31,6 +32,7 @@ let lines: Line[];
 const PREFIX = "zz-crm-cust";
 const PHONE_PREFIX = "+1613555";
 const orderNumbers: number[] = [];
+const createdProducts: string[] = [];
 async function submitOrder(l: Line[], c: Record<string, unknown>) {
   const r = await submitOrderRaw(l, c);
   orderNumbers.push(r.number);
@@ -84,6 +86,7 @@ afterAll(async () => {
       await sql`delete from email_log where custom_request_id = any(${reqIds})`;
       await sql`delete from custom_requests where id = any(${reqIds})`;
     }
+    if (createdProducts.length) await sql`delete from products where id = any(${createdProducts})`;
     await sql`update customers set merged_into_id = null where id = any(${customerIds})`;
     await sql`delete from customers where id = any(${customerIds})`;
   }
@@ -277,6 +280,19 @@ describe("delete personal data (D-P5)", () => {
     const [review] = await db.select().from(schema.reviews).where(eq(schema.reviews.orderItemId, item!.id));
     expect(review!.displayName).toBe("Erase M.");
 
+    // D-D22: a converted custom request with a photo, from the same customer.
+    const [cat] = await sql`select id from categories limit 1`;
+    const link = `https://example.com/${uniq()}`;
+    const reqRes = await submitCustomRequest({ contact: contact({ email }), itemName: "Erase request", link, notes: "my size is 42", qualityPreference: "best stitching", categoryId: cat!.id as string, budgetBucket: "no_strict", imageUploadIds: [], turnstileToken: "t" }, { ip: testIp() });
+    expect(reqRes.ok).toBe(true);
+    const [reqRow] = await db.select().from(schema.customRequests).where(eq(schema.customRequests.customerId, customerId));
+    await db.insert(schema.customRequestImages).values({ customRequestId: reqRow!.id, storageKey: `custom-request/${randomUUID()}`, mime: "image/webp", bytes: 1 });
+    await convertCustomRequest(session, { id: reqRow!.id });
+    const productId = (await db.select().from(schema.customRequests).where(eq(schema.customRequests.id, reqRow!.id)))[0]!.convertedProductId!;
+    await sql`update product_internal set notes = notes || ${" Admin: supplier A looks good"} where product_id = ${productId}`;
+    createdProducts.push(productId);
+    expect((await db.select().from(schema.emailLog).where(eq(schema.emailLog.customRequestId, reqRow!.id))).length).toBeGreaterThan(0);
+
     const metricsBefore = await getCustomerMetrics(customerId);
     const orderBefore = await orderRow(o.number);
     const paymentsBefore = await db.select().from(schema.payments).where(eq(schema.payments.orderId, done.orderId));
@@ -299,6 +315,18 @@ describe("delete personal data (D-P5)", () => {
     // The review stays, anonymized.
     const [reviewAfter] = await db.select().from(schema.reviews).where(eq(schema.reviews.orderItemId, item!.id));
     expect(reviewAfter).toMatchObject({ stars: 5, displayName: "Verified buyer" });
+
+    // D-D22: email recipient hashes cleared, request photos gone, copied customer text stripped from the product.
+    const logs = [...(await db.select().from(schema.emailLog).where(eq(schema.emailLog.orderId, done.orderId))), ...(await db.select().from(schema.emailLog).where(eq(schema.emailLog.customRequestId, reqRow!.id)))];
+    expect(logs.length).toBeGreaterThan(1);
+    expect(logs.every((l) => l.toEmailHash === "erased")).toBe(true);
+    expect(await db.select().from(schema.customRequestImages).where(eq(schema.customRequestImages.customRequestId, reqRow!.id))).toEqual([]);
+    const [pi] = await db.select().from(schema.productInternal).where(eq(schema.productInternal.productId, productId));
+    expect(pi!.notes).not.toContain(link);
+    expect(pi!.notes).not.toContain("my size is 42");
+    expect(pi!.notes).not.toContain("best stitching");
+    expect(pi!.notes).toContain("Converted from custom request");
+    expect(pi!.notes).toContain("Admin: supplier A looks good");
 
     // The audit trail does not hold the erased values.
     const audits = JSON.stringify(await db.select().from(schema.auditLogs).where(eq(schema.auditLogs.entityId, customerId)));
