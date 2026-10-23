@@ -7,6 +7,12 @@ export const APP_ENVS = ["local", "test", "staging", "production"] as const;
 export type AppEnv = (typeof APP_ENVS)[number];
 
 const optionalStr = z.string().min(1).optional();
+/** 32 random bytes, base64 (generate with `openssl rand -base64 32`). */
+const base64Key32 = z
+  .string()
+  .min(1)
+  .refine((v) => /^[A-Za-z0-9+/_-]+={0,2}$/.test(v) && Buffer.from(v, "base64").length === 32, "must be 32 bytes, base64")
+  .optional();
 
 const ServerEnvSchema = z.object({
   APP_ENV: z.enum(APP_ENVS),
@@ -35,6 +41,8 @@ const ServerEnvSchema = z.object({
   NEXT_PUBLIC_POSTHOG_KEY: optionalStr,
   NEXT_PUBLIC_POSTHOG_HOST: optionalStr,
   TOKEN_HASH_PEPPER: optionalStr,
+  /** AES-256-GCM key for order_access_tokens.token_ciphertext (D-D17). */
+  TOKEN_ENCRYPTION_KEY: base64Key32,
   LOCAL_STORAGE_DIR: optionalStr,
   /** "1" to trust the left-most X-Forwarded-For entry (only behind a proxy that overwrites it). */
   TRUST_PROXY_XFF: optionalStr,
@@ -58,6 +66,7 @@ const REQUIRED_DEPLOYED = [
   "R2_PRIVATE_BUCKET",
   "NEXT_PUBLIC_ASSET_BASE_URL",
   "TOKEN_HASH_PEPPER",
+  "TOKEN_ENCRYPTION_KEY",
 ] as const;
 
 /**

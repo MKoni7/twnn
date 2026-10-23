@@ -25,8 +25,12 @@ export async function verifyTurnstile(token: string | null | undefined, ip?: str
     if (ip && ip !== "unknown") body.set("remoteip", ip);
     const res = await fetch(VERIFY_URL, { method: "POST", body, signal: AbortSignal.timeout(5000), cache: "no-store" });
     if (!res.ok) return false;
-    const json = (await res.json()) as { success?: boolean };
-    return json.success === true;
+    const json = (await res.json()) as { success?: boolean; hostname?: string };
+    if (json.success !== true) return false;
+    // Deployed environments only accept tokens issued for our own host (D-D18).
+    const env = appEnv();
+    if (env === "staging" || env === "production") return json.hostname === new URL(serverEnv().APP_BASE_URL).hostname;
+    return true;
   } catch {
     logger.warn("Turnstile verification request failed.");
     return false;

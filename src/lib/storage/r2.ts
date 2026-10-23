@@ -32,6 +32,16 @@ export function createR2Storage(config: R2Config): ObjectStorage {
         expiresIn: options?.expiresInSeconds ?? 300,
       });
     },
+    async get(bucket, key) {
+      assertSafeKey(key);
+      try {
+        const res = await client.send(new GetObjectCommand({ Bucket: config.buckets[bucket], Key: key }));
+        return res.Body ? Buffer.from(await res.Body.transformToByteArray()) : null;
+      } catch (e) {
+        if ((e as { name?: string }).name === "NoSuchKey") return null;
+        throw e;
+      }
+    },
     async delete(bucket, key) {
       assertSafeKey(key);
       await client.send(new DeleteObjectCommand({ Bucket: config.buckets[bucket], Key: key }));

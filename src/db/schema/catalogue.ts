@@ -269,6 +269,12 @@ export const pendingUploads = pgTable(
     id: pk(),
     /** Base key `product/{uuid}`; files are `{storage_key}/{width}.webp`. */
     storageKey: text("storage_key").notNull().unique(),
+    /** `product` (admin, public bucket) | `request` | `review` (customer, private bucket). */
+    kind: text("kind").notNull().default("product"),
+    /** Review uploads: the order number the upload was made for (checked at submission). */
+    scopeRef: text("scope_ref"),
+    /** Size of the largest stored variant (custom_request_images.bytes). */
+    bytes: integer("bytes"),
     width: integer("width").notNull(),
     height: integer("height").notNull(),
     createdBy: uuid("created_by").references(() => admins.id),
@@ -276,5 +282,5 @@ export const pendingUploads = pgTable(
     consumedAt: tstz("consumed_at"),
     createdAt: createdAt(),
   },
-  (t) => [index("pending_uploads_expires_idx").on(t.expiresAt)],
+  (t) => [index("pending_uploads_expires_idx").on(t.expiresAt), enumCheck("pending_uploads_kind_chk", t.kind, ["product", "request", "review"])],
 ).enableRLS();

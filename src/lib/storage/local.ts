@@ -38,6 +38,9 @@ export function createLocalStorage(dir: string, assetBaseUrl?: string): ObjectSt
       if (bucket === "public" && assetBaseUrl) return `${assetBaseUrl.replace(/\/$/, "")}/${key}`;
       return `local-storage://${bucket}/${key}`;
     },
+    async get(bucket, key) {
+      return readLocalFile(dir, bucket, key);
+    },
     async delete(bucket, key) {
       await rm(pathFor(bucket, key), { force: true });
     },

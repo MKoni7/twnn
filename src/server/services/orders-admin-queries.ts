@@ -6,6 +6,8 @@ import { db, schema } from "@/db/client";
 import { standardLogisticsEstimate } from "@/domain";
 import { buildContactLinks } from "@/lib/contact-links";
 import { listOrderEmails } from "./order-email";
+import { snapshotDifferences } from "./customer-match";
+import { currentTrackingPath } from "./order-log";
 import { ORDER_PAGE_SIZE, OrderListQuery } from "./order-inputs";
 import { loadSettingsVersion } from "./pricing";
 
@@ -88,7 +90,7 @@ export async function getAdminOrder(number: number) {
   if (!row) return null;
   const { order, customer } = row;
 
-  const [items, adjustments, payments, events, tokens, emails, settings] = await Promise.all([
+  const [items, adjustments, payments, events, tokens, emails, settings, currentLinkPath] = await Promise.all([
     db.select().from(orderItems).where(eq(orderItems.orderId, order.id)).orderBy(asc(orderItems.lineNo)),
     db.select().from(schema.orderAdjustments).where(eq(schema.orderAdjustments.orderId, order.id)).orderBy(asc(schema.orderAdjustments.createdAt)),
     db.select().from(schema.payments).where(eq(schema.payments.orderId, order.id)).orderBy(asc(schema.payments.receivedAt)),
@@ -106,6 +108,7 @@ export async function getAdminOrder(number: number) {
       .orderBy(desc(schema.orderAccessTokens.createdAt)),
     listOrderEmails(order.id),
     loadSettingsVersion(db),
+    currentTrackingPath(db, order.id),
   ]);
 
   const active = items.filter((i) => i.fulfillmentStatus !== "cancelled" && i.fulfillmentStatus !== "refunded");
@@ -132,6 +135,8 @@ export async function getAdminOrder(number: number) {
     events,
     quoteHistory: events.filter((e) => e.type === "quote_confirmed").sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime()),
     tokens,
+    /** Decrypted working link path for admins only (D-D17); null for legacy/revoked tokens. */
+    currentLinkPath,
     emails,
     standardEstimateCents: standardEstimate?.estimateCents ?? null,
     freightRateCadPerKg: settings.data.shipping.estimatedFreightCostCadPerKg,
@@ -141,9 +146,12 @@ export async function getAdminOrder(number: number) {
       default: settings.data.shipping.priorityMultiplierDefault,
     },
     expiryDays: settings.data.quotes.expiryDays,
+    /** Fields where the contact submitted with this order differs from the customer record (D-D18); empty when equal. */
+    contactDifferences: snapshotDifferences(order, customer),
+    // The details submitted with THIS order are what the customer expects to be contacted on.
     contactLinks: buildContactLinks(
-      { email: customer.email, phoneE164: customer.phoneE164 },
-      { firstName: customer.firstName, orderNumber: order.number, status, totalCents: displayTotal },
+      { email: order.contactEmail ?? customer.email, phoneE164: order.contactPhoneE164 ?? customer.phoneE164 },
+      { firstName: order.contactFirstName ?? customer.firstName, orderNumber: order.number, status, totalCents: displayTotal },
     ),
   };
 }

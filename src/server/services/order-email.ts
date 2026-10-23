@@ -9,6 +9,7 @@ import * as templates from "@/lib/email/templates";
 import type { EmailContent, EmailLine } from "@/lib/email/templates";
 import { serverEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
+import { currentTrackingPath } from "./order-log";
 import { loadSettingsVersion } from "./pricing";
 
 // Transactional email for orders (docs/EMAIL.md, D-28). Always called AFTER the business transaction
@@ -16,9 +17,9 @@ import { loadSettingsVersion } from "./pricing";
 // retried from admin. Idempotency key `{template}:{orderId}:{keyPart}` is unique in email_log, so a
 // duplicate send is skipped; a failed one is retried on the same key.
 //
-// The raw tracking token is not stored anywhere, so only emails sent at the moment a token is issued
-// (order_request_received, tracking_link) can carry a private link. Other emails point at the generic
-// Track Order page and tell the customer to use the link they already have (see report: Decision Request).
+// Every email carries the working private link (D-D17): the raw token is read back from the encrypted
+// token_ciphertext of the active token at send time. A token issued before encryption existed (no
+// ciphertext) falls back to the generic Track Order page wording.
 
 export type OrderEmailTemplate = Extract<EmailTemplate, "order_request_received" | "quote_confirmed" | "payment_received" | "tracking_link" | "status_update" | "order_ready">;
 
@@ -46,19 +47,22 @@ export const absoluteUrl = (path: string): string => new URL(path, serverEnv().A
 
 async function buildContent(opts: SendOrderEmail): Promise<{ to: string | null; content: EmailContent | null }> {
   const [row] = await db
-    .select({ order: schema.orders, firstName: schema.customers.firstName, email: schema.customers.email })
+    .select({ order: schema.orders })
     .from(schema.orders)
-    .innerJoin(schema.customers, eq(schema.customers.id, schema.orders.customerId))
     .where(eq(schema.orders.id, opts.orderId));
   if (!row) return { to: null, content: null };
   const { order } = row;
-  if (!row.email) return { to: null, content: null };
+  // D-D18: always the contact details submitted with THIS order, never the (shared) customer record.
+  const email = order.contactEmail;
+  const firstName = order.contactFirstName ?? "there";
+  if (!email) return { to: null, content: null };
 
+  const path = opts.token ? `/order/${order.number}?t=${opts.token}` : await currentTrackingPath(db, order.id);
   const base = {
     orderNumber: order.number,
-    firstName: row.firstName,
-    trackingUrl: opts.token ? absoluteUrl(`/order/${order.number}?t=${opts.token}`) : absoluteUrl("/track"),
-    linkHasToken: Boolean(opts.token),
+    firstName,
+    trackingUrl: path ? absoluteUrl(path) : absoluteUrl("/track"),
+    linkHasToken: Boolean(path),
   };
 
   const items = await db
@@ -78,7 +82,7 @@ async function buildContent(opts: SendOrderEmail): Promise<{ to: string | null; 
   switch (opts.template) {
     case "order_request_received":
       return {
-        to: row.email,
+        to: email,
         content: templates.orderRequestReceived({ ...base, lines, subtotalCents: order.estSubtotalCents, logisticsCents: order.estLogisticsCents, totalCents: order.estTotalCents }),
       };
     case "quote_confirmed": {
@@ -94,7 +98,7 @@ async function buildContent(opts: SendOrderEmail): Promise<{ to: string | null; 
         )
         .orderBy(asc(schema.orderAdjustments.createdAt));
       return {
-        to: row.email,
+        to: email,
         content: templates.quoteConfirmed({
           ...base,
           revision: order.quoteRevision,
@@ -108,14 +112,14 @@ async function buildContent(opts: SendOrderEmail): Promise<{ to: string | null; 
       };
     }
     case "payment_received":
-      return { to: row.email, content: templates.paymentReceived({ ...base, amountCents: opts.amountCents ?? 0 }) };
+      return { to: email, content: templates.paymentReceived({ ...base, amountCents: opts.amountCents ?? 0 }) };
     case "tracking_link":
-      return { to: row.email, content: templates.trackingLink(base) };
+      return { to: email, content: templates.trackingLink(base) };
     case "status_update":
-      return { to: row.email, content: templates.statusUpdate({ ...base, heading: opts.heading ?? "Order update", message: opts.message ?? "" }) };
+      return { to: email, content: templates.statusUpdate({ ...base, heading: opts.heading ?? "Order update", message: opts.message ?? "" }) };
     case "order_ready": {
       const settings = await loadSettingsVersion(db);
-      return { to: row.email, content: templates.orderReady({ ...base, pickupDeliveryNote: settings.data.customerCopy.pickupDeliveryNote }) };
+      return { to: email, content: templates.orderReady({ ...base, pickupDeliveryNote: settings.data.customerCopy.pickupDeliveryNote }) };
     }
   }
 }

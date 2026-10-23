@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { type AnyPgColumn, check, index, integer, pgTable, text, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { BUDGET_BUCKET, CUSTOM_REQUEST_STATUS, PREFERRED_CONTACT } from "../../contracts/enums";
 import { categories, products } from "./catalogue";
-import { createdAt, enumCheck, nonNegative, pk, updatedAt } from "./helpers";
+import { createdAt, enumCheck, nonNegative, pk, tstz, updatedAt } from "./helpers";
 
 /** 🔒 */
 export const customers = pgTable(
@@ -22,12 +22,14 @@ export const customers = pgTable(
     instagram: text("instagram"),
     notes: text("notes"),
     mergedIntoId: uuid("merged_into_id").references((): AnyPgColumn => customers.id),
+    /** Set when an admin erased the customer's PII (D-P5); the contact-present rule no longer applies. */
+    piiDeletedAt: tstz("pii_deleted_at"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
   (t) => [
     enumCheck("customers_preferred_contact_chk", t.preferredContact, PREFERRED_CONTACT.values),
-    check("customers_contact_present_chk", sql`${t.email} is not null or ${t.phone} is not null`),
+    check("customers_contact_present_chk", sql`${t.email} is not null or ${t.phone} is not null or ${t.piiDeletedAt} is not null`),
     uniqueIndex("customers_email_normalized_uq")
       .on(t.emailNormalized)
       .where(sql`${t.emailNormalized} is not null`),
@@ -55,6 +57,15 @@ export const customRequests = pgTable(
     qualityPreference: text("quality_preference"),
     budgetBucket: text("budget_bucket"),
     notes: text("notes"),
+    /** Contact details exactly as submitted (D-D18) */
+    contactFirstName: text("contact_first_name"),
+    contactLastName: text("contact_last_name"),
+    contactEmail: text("contact_email"),
+    contactEmailNormalized: text("contact_email_normalized"),
+    contactPhone: text("contact_phone"),
+    contactPhoneE164: text("contact_phone_e164"),
+    contactPreferred: text("contact_preferred"),
+    contactInstagram: text("contact_instagram"),
     status: text("status").notNull().default("new"),
     convertedProductId: uuid("converted_product_id").references(() => products.id),
     adminNotes: text("admin_notes"),

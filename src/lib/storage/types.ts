@@ -12,6 +12,8 @@ export interface ObjectStorage {
    * plain public URL. The local adapter returns a `local-storage://` URL (no HTTP route in M1).
    */
   getSignedUrl(bucket: Bucket, key: string, options?: SignedUrlOptions): Promise<string>;
+  /** Object bytes, or null when the key does not exist. Used for private -> public copies on review approval. */
+  get(bucket: Bucket, key: string): Promise<Buffer | null>;
   delete(bucket: Bucket, key: string): Promise<void>;
 }
 

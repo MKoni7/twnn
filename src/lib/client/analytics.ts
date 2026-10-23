@@ -48,6 +48,10 @@ export async function initAnalytics(): Promise<void> {
     autocapture: false,
     capture_pageview: true,
     disable_session_recording: true,
-    sanitize_properties: (properties, eventName) => sanitizeProperties(properties, eventName) as typeof properties,
+    // before_send sees the final event payload (including $set / $set_once), unlike sanitize_properties.
+    before_send: (event) => {
+      if (!event) return null;
+      return { ...event, properties: sanitizeProperties(event.properties ?? {}, event.event) as typeof event.properties, $set: undefined, $set_once: undefined };
+    },
   });
 }
