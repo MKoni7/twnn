@@ -7,7 +7,7 @@ import { createTestUser, deleteTestUser, type TestUser } from "../support/supaba
 // M4 acceptance 1-3 and 7 (IMPLEMENTATION_PLAN): browse -> add 3 lines -> submit -> tracking page "Request Submitted"
 // -> admin adjusts and confirms -> customer accepts on the tracking page -> admin records payment -> tracking "Paid".
 // Also: forged prices in localStorage and in the action body change nothing; wrong/missing/other-order tokens are
-// identical 404s; the tracking page sends no-referrer / no-store / noindex; the Track Order lookup re-issues the link.
+// identical 404s; the tracking page sends no-referrer / no-store / noindex; the Track Order lookup re-sends the current link (D-D18).
 
 const email = `e2e-order-${randomUUID().slice(0, 8)}@example.test`;
 const LINES = [
@@ -98,7 +98,7 @@ test("request -> quote -> accept -> pay -> track, with tampering and token check
     await expect(page.getByRole("heading", { name: "Send your request" })).toBeVisible();
 
     await page.getByLabel("First name").fill("Ana");
-    await page.getByLabel("Last name").fill("E2E");
+    await page.getByLabel("Last name").fill("Tester");
     await page.getByLabel("Email (required)").fill(email);
     await page.getByLabel("Notes (optional)").fill("E2E order flow");
 
@@ -228,8 +228,8 @@ test("request -> quote -> accept -> pay -> track, with tampering and token check
     await expect
       .poll(async () => (await sql`select count(*)::int as n from email_log where order_id = ${order!.id} and template = 'tracking_link'`)[0]!.n, { timeout: 30_000 })
       .toBe(1);
-    // The lookup re-issued the link, so the old one no longer works (one active token, D-17).
-    expect((await page.request.get(`/order/${orderNumber}?t=${token}`)).status()).toBe(404);
+    // D-D18(2): the lookup re-sends the CURRENT link, so the original link keeps working.
+    expect((await page.request.get(`/order/${orderNumber}?t=${token}`)).status()).toBe(200);
     expect((await sql`select count(*)::int as n from order_access_tokens where order_id = ${order!.id} and revoked_at is null`)[0]!.n).toBe(1);
     await adminContext.close();
   } finally {
