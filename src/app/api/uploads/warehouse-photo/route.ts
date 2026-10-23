@@ -23,6 +23,15 @@ const IMAGE_MESSAGES: Record<string, string> = {
   CORRUPT: "The image could not be read.",
 };
 
+/** Host of an Origin header; null for "null" or a malformed value, which is then treated as cross-origin. */
+function originHost(origin: string): string | null {
+  try {
+    return new URL(origin).host;
+  } catch {
+    return null;
+  }
+}
+
 export async function POST(request: Request) {
   let admin;
   try {
@@ -34,7 +43,7 @@ export async function POST(request: Request) {
 
   // Cookies are SameSite=Lax; also refuse cross-origin form posts outright.
   const origin = request.headers.get("origin");
-  if (origin && new URL(origin).host !== new URL(request.url).host) return json({ error: "Forbidden." }, 403);
+  if (origin && originHost(origin) !== new URL(request.url).host) return json({ error: "Forbidden." }, 403);
 
   const limit = await rateLimit({ ...RATE_LIMITS.adminUpload, key: hashIp(getClientIp(request.headers)) });
   if (!limit.allowed) return json({ error: "Too many uploads. Try again later." }, 429);

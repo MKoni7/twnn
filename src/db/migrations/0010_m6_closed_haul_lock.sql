@@ -21,11 +21,13 @@ create trigger hauls_lock_closed before update on public.hauls
 
 create or replace function public.haul_children_lock_closed() returns trigger
 language plpgsql set search_path = pg_catalog, public as $$
-declare target uuid; haul_status text;
 begin
-  target := case when tg_op = 'DELETE' then old.haul_id else new.haul_id end;
-  select status into haul_status from public.hauls where id = target;
-  if haul_status = 'closed' then
+  -- Check the old and the new haul: moving a row out of a closed haul is as much a change to it as adding one.
+  if exists (
+    select 1 from public.hauls h
+    where h.status = 'closed'
+      and h.id in (case when tg_op <> 'INSERT' then old.haul_id end, case when tg_op <> 'DELETE' then new.haul_id end)
+  ) then
     raise exception 'a closed haul is locked; re-open the haul to change its services or units' using errcode = 'restrict_violation';
   end if;
   if tg_op = 'DELETE' then return old; end if;

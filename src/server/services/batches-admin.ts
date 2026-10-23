@@ -62,7 +62,8 @@ export async function createBatch(admin: AdminSession, raw: unknown): Promise<{ 
 
 // ── Unbatched items ─────────────────────────────────────────────────────────
 
-const BATCHED_QTY = sql<number>`coalesce((select sum(b.quantity) from purchasing_batch_items b where b.order_item_id = ${orderItems.id} and b.status <> 'cancelled'), 0)::int`;
+// Correlated subqueries name the outer table explicitly: Drizzle renders a column of a single-table select unqualified ("id"), which is ambiguous inside the subquery.
+const BATCHED_QTY = sql<number>`coalesce((select sum(b.quantity) from purchasing_batch_items b where b.order_item_id = "order_items"."id" and b.status <> 'cancelled'), 0)::int`;
 
 /** Paid order items with quantity not yet in any batch, oldest payment first, with their primary supplier. */
 export async function listUnbatchedItems() {
@@ -291,6 +292,7 @@ export async function updateSupplierOrder(admin: AdminSession, raw: unknown): Pr
     const [found] = await tx.select({ batchId: supplierOrders.batchId }).from(supplierOrders).where(eq(supplierOrders.id, input.id));
     if (!found) throw new DomainError("NOT_FOUND", "Supplier order not found.");
     const batch = await lockBatch(tx, found.batchId);
+    if (batch.status === "closed") throw new DomainError("ILLEGAL_TRANSITION", `Batch ${batch.code} is closed: its supplier orders and costs are final.`);
     const [so] = await tx.select().from(supplierOrders).where(eq(supplierOrders.id, input.id)).for("update");
     if (!so) throw new DomainError("NOT_FOUND", "Supplier order not found.");
     const lines = await tx
@@ -445,9 +447,9 @@ export async function listBatches() {
       closedAt: purchasingBatches.closedAt,
       actualCnyToCadRate: purchasingBatches.actualCnyToCadRate,
       ageDays: AGE_DAYS,
-      itemCount: sql<number>`(select count(*)::int from purchasing_batch_items i where i.batch_id = ${purchasingBatches.id} and i.status <> 'cancelled')`,
-      supplierOrderCount: sql<number>`(select count(*)::int from supplier_orders s where s.batch_id = ${purchasingBatches.id})`,
-      expectedAcquisitionCents: sql<number>`coalesce((select sum(i.quantity * oi.est_unit_acquisition_cents) from purchasing_batch_items i join order_items oi on oi.id = i.order_item_id where i.batch_id = ${purchasingBatches.id} and i.status <> 'cancelled'), 0)::bigint`,
+      itemCount: sql<number>`(select count(*)::int from purchasing_batch_items i where i.batch_id = "purchasing_batches"."id" and i.status <> 'cancelled')`,
+      supplierOrderCount: sql<number>`(select count(*)::int from supplier_orders s where s.batch_id = "purchasing_batches"."id")`,
+      expectedAcquisitionCents: sql<number>`coalesce((select sum(i.quantity * oi.est_unit_acquisition_cents) from purchasing_batch_items i join order_items oi on oi.id = i.order_item_id where i.batch_id = "purchasing_batches"."id" and i.status <> 'cancelled'), 0)::bigint`,
     })
     .from(purchasingBatches)
     .orderBy(desc(purchasingBatches.openedAt));

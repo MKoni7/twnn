@@ -215,7 +215,8 @@ test.describe("product page", () => {
     await expect(page.getByRole("group", { name: /size/i })).toBeVisible();
     await expect(page.getByRole("group", { name: /colour/i })).toBeVisible();
     await expect(page.getByLabel("Quantity")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Add to request" })).toBeVisible();
+    // On mobile the sticky bar repeats the button; the form's own button comes first.
+    await expect(page.getByRole("button", { name: "Add to request" }).first()).toBeVisible();
     await expect(page.getByText(/Estimated logistics for one item: \$\d/)).toBeVisible();
     await expect(page.getByText("Pricing and availability are confirmed before payment.")).toBeVisible();
 

@@ -21,6 +21,8 @@ const { warehouseItems, purchasingBatchItems, orderItems, orders, productInterna
 
 const RECEIVABLE: readonly WarehouseItemStatus[] = ["awaiting_arrival", "arrived", "qc_issue", "ready"];
 const LANDED = new Set<string>(["arrived", "qc_issue", "ready", "in_haul", "shipped"]);
+/** Total photos kept per unit across repeated receipts (each receipt adds at most 6). */
+const MAX_UNIT_PHOTOS = 12;
 
 /** A batch line is `received` once all of its units have landed in the warehouse. */
 async function refreshBatchLineReceipt(tx: Executor, batchItemId: string | null): Promise<void> {
@@ -50,6 +52,7 @@ export async function receiveUnit(admin: AdminSession, raw: unknown): Promise<{ 
     const photos = await takePendingUploads(tx, input.photoUploadIds, "warehouse");
     const now = new Date();
     const photoKeys = [...unit.photoKeys, ...photos.map((p) => p.storageKey)];
+    if (photoKeys.length > MAX_UNIT_PHOTOS) throw new InputError(`A unit can hold at most ${MAX_UNIT_PHOTOS} photos.`);
     await tx
       .update(warehouseItems)
       .set({

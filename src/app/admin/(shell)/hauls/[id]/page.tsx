@@ -34,7 +34,7 @@ const CURRENCY_MINOR_LABEL = { CNY: "CNY", USD: "USD" } as const;
 async function HaulDetail({ params }: { params: Promise<{ id: string }> }) {
   await requireAdminPage();
   const { id } = await params;
-  if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound();
   const data = await getHaul(id);
   if (!data) notFound();
   const { haul, alloc } = data;

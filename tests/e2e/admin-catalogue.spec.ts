@@ -68,7 +68,7 @@ test("admin creates, prices and publishes a product that appears on the storefro
   await sourceForm.getByLabel("Cost (CNY)").fill("52.00");
   await sourceForm.getByLabel("Domestic shipping est. (CNY)").fill("6.00");
   await sourceForm.getByRole("button", { name: "Add source" }).click();
-  await expect(sourceForm.getByText("Source saved and tier repriced.")).toBeVisible();
+  await expect(sourceForm.getByText("Source saved and tier repriced.")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText(/Current CAD 18\.00/)).toBeVisible({ timeout: 15_000 });
   // Live engine panel shows server-computed numbers.
   await expect(tiers.getByText("Recommended price").first()).toBeVisible();

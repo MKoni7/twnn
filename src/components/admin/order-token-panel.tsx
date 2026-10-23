@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useActionState, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/contracts/results";
 import { ResultMessage } from "./action-form";
@@ -9,6 +9,10 @@ import { CheckField } from "./fields";
 type TokenResult = { action: "regenerate"; path: string; emailed: boolean } | { action: "revoke"; revoked: number };
 type Action = (prev: ActionResult<unknown> | null, formData: FormData) => Promise<ActionResult<TokenResult>>;
 
+// window is undefined while the panel is server-rendered: the origin is empty there and filled in on hydration.
+const noSubscribe = () => () => {};
+const useOrigin = () => useSyncExternalStore(noSubscribe, () => window.location.origin, () => "");
+
 /**
  * Tracking link tools. The current link is stored encrypted (D-D17) and shown here to admins only; links issued
  * before encryption cannot be recovered and can only be replaced. "Regenerate" revokes the active link.
@@ -16,9 +20,10 @@ type Action = (prev: ActionResult<unknown> | null, formData: FormData) => Promis
 export function OrderTokenPanel({ orderId, number, hasActive, hasEmail, currentPath, action }: { orderId: string; number: number; hasActive: boolean; hasEmail: boolean; currentPath: string | null; action: Action }) {
   const [result, formAction, pending] = useActionState(action, null);
   const [copied, setCopied] = useState(false);
+  const origin = useOrigin();
   const data = result?.ok ? result.data : null;
-  const link = data?.action === "regenerate" ? `${window.location.origin}${data.path}` : null;
-  const current = currentPath && data?.action !== "regenerate" && data?.action !== "revoke" ? `${window.location.origin}${currentPath}` : null;
+  const link = data?.action === "regenerate" ? `${origin}${data.path}` : null;
+  const current = currentPath && data?.action !== "regenerate" && data?.action !== "revoke" ? `${origin}${currentPath}` : null;
 
   return (
     <div className="space-y-3">

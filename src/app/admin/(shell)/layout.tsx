@@ -10,7 +10,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <AdminHeader email={admin.email} logout={logoutAction} />
-      <div className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</div>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8">{children}</main>
     </>
   );
 }
