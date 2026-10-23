@@ -17,6 +17,7 @@ import {
   updateQuote,
   type TokenActionResult,
 } from "@/server/services/orders-admin";
+import { reopenOrderProfit } from "@/server/services/order-profit";
 import { bool, nullStr, num, optStr, str } from "../../_lib/form";
 
 // Every action: requireAdmin() (inside runAdminAction) -> service (parses with the contract schema) -> revalidate.
@@ -121,4 +122,9 @@ export async function resendEmailAction(_prev: Prev, fd: FormData): Promise<Acti
 
 export async function retryEmailAction(_prev: Prev, fd: FormData): Promise<ActionResult<unknown>> {
   return runAdminAction((admin) => retryFailedEmail(admin, { emailLogId: str(fd, "emailLogId") }), { paths: paths(fd) });
+}
+
+/** Re-opens a completed order's frozen actual profit (audit-logged order.reopen_profit). */
+export async function reopenProfitAction(_prev: Prev, fd: FormData): Promise<ActionResult<unknown>> {
+  return runAdminAction((admin) => reopenOrderProfit(admin, { orderId: str(fd, "orderId"), reason: str(fd, "reason") }), { paths: paths(fd) });
 }

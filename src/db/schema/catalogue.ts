@@ -282,5 +282,5 @@ export const pendingUploads = pgTable(
     consumedAt: tstz("consumed_at"),
     createdAt: createdAt(),
   },
-  (t) => [index("pending_uploads_expires_idx").on(t.expiresAt), enumCheck("pending_uploads_kind_chk", t.kind, ["product", "request", "review"])],
+  (t) => [index("pending_uploads_expires_idx").on(t.expiresAt), enumCheck("pending_uploads_kind_chk", t.kind, ["product", "request", "review", "warehouse"])],
 ).enableRLS();

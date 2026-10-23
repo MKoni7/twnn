@@ -64,6 +64,20 @@
       "when": 1792715544487,
       "tag": "0008_freeze_paid_order_figures",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1792717576288,
+      "tag": "0009_m6_warehouse_upload_kind",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1792717606874,
+      "tag": "0010_m6_closed_haul_lock",
+      "breakpoints": true
     }
   ]
 }

@@ -21,7 +21,7 @@ import { loadSettingsVersion } from "./pricing";
 // token_ciphertext of the active token at send time. A token issued before encryption existed (no
 // ciphertext) falls back to the generic Track Order page wording.
 
-export type OrderEmailTemplate = Extract<EmailTemplate, "order_request_received" | "quote_confirmed" | "payment_received" | "tracking_link" | "status_update" | "order_ready">;
+export type OrderEmailTemplate = Extract<EmailTemplate, "order_request_received" | "quote_confirmed" | "payment_received" | "tracking_link" | "status_update" | "order_ready" | "haul_shipped" | "review_request">;
 
 export type SendOrderEmail = {
   orderId: string;
@@ -35,6 +35,11 @@ export type SendOrderEmail = {
   /** status_update */
   heading?: string;
   message?: string;
+  /** haul_shipped */
+  trackingNumber?: string | null;
+  carrierTrackingUrl?: string | null;
+  /** haul_shipped: customer-facing progress sentence. */
+  progress?: string;
   /** Admin-triggered resend: an already-sent email is sent again under a fresh key. */
   resend?: boolean;
 };
@@ -117,6 +122,13 @@ async function buildContent(opts: SendOrderEmail): Promise<{ to: string | null; 
       return { to: email, content: templates.trackingLink(base) };
     case "status_update":
       return { to: email, content: templates.statusUpdate({ ...base, heading: opts.heading ?? "Order update", message: opts.message ?? "" }) };
+    case "haul_shipped":
+      return {
+        to: email,
+        content: templates.haulShipped({ ...base, trackingNumber: opts.trackingNumber ?? null, carrierTrackingUrl: opts.carrierTrackingUrl ?? null, progress: opts.progress ?? "" }),
+      };
+    case "review_request":
+      return { to: email, content: templates.reviewRequest(base) };
     case "order_ready": {
       const settings = await loadSettingsVersion(db);
       return { to: email, content: templates.orderReady({ ...base, pickupDeliveryNote: settings.data.customerCopy.pickupDeliveryNote }) };

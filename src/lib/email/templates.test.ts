@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { customRequestReceived, escapeHtml, formatCad, orderReady, orderRequestReceived, paymentReceived, quoteConfirmed, statusUpdate, trackingLink } from "./templates";
+import { customRequestReceived, escapeHtml, formatCad, haulShipped, orderReady, orderRequestReceived, paymentReceived, quoteConfirmed, reviewRequest, statusUpdate, trackingLink } from "./templates";
 
 const TOKEN = "AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-aBcDe";
 const base = { orderNumber: 1042, firstName: "Ana", trackingUrl: `https://shop.example.test/order/1042?t=${TOKEN}`, linkHasToken: true };
@@ -13,6 +13,9 @@ const all = [
   trackingLink(base),
   statusUpdate({ ...base, heading: "Order cancelled", message: "Your order was cancelled." }),
   orderReady({ ...base, pickupDeliveryNote: "We will contact you to arrange pickup." }),
+  haulShipped({ ...base, trackingNumber: "EMS123456789CN", carrierTrackingUrl: "https://carrier.example.test/track/EMS123456789CN", progress: "2 of 3 items are in international transit." }),
+  haulShipped({ ...base, trackingNumber: null, carrierTrackingUrl: null, progress: "Your items are in international transit." }),
+  reviewRequest(base),
 ];
 
 describe("email templates", () => {
@@ -55,6 +58,15 @@ describe("email templates", () => {
 
   it("contains no supplier, margin or acquisition-cost vocabulary", () => {
     for (const t of all) expect(`${t.subject}\n${t.text}`).not.toMatch(/supplier|margin|profit|acquisition|cny|yuan|\bsource\b/i);
+  });
+
+  it("haul shipped shows the tracking number when known and a note when not", () => {
+    const withTracking = all[7]!;
+    const without = all[8]!;
+    expect(withTracking.text).toContain("Tracking number: EMS123456789CN");
+    expect(withTracking.text).toContain("https://carrier.example.test/track/EMS123456789CN");
+    expect(without.text).toContain("will be added");
+    expect(without.text).not.toContain("Tracking number:");
   });
 
   it("formats money in CAD with sign handling", () => {

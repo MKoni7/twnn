@@ -210,6 +210,44 @@ export function orderReady(d: OrderReady): EmailContent {
   };
 }
 
+export type HaulShipped = Base & {
+  /** Carrier tracking number once known (D-P3); null when the parcel shipped before one was issued. */
+  trackingNumber: string | null;
+  /** Optional https link to the carrier's tracking page. */
+  carrierTrackingUrl: string | null;
+  /** Customer-facing progress, e.g. "2 of 3 items are in international transit." */
+  progress: string;
+};
+
+export function haulShipped(d: HaulShipped): EmailContent {
+  const tracking = d.trackingNumber ? `Tracking number: ${d.trackingNumber}` : "A tracking number will be added to your order page as soon as the carrier issues one.";
+  const carrier = d.carrierTrackingUrl && SAFE_URL.test(d.carrierTrackingUrl) ? `Carrier tracking: ${d.carrierTrackingUrl}` : "";
+  return {
+    subject: `Your items for order #${d.orderNumber} have shipped`,
+    html: layout(
+      "Your items are on their way",
+      p(`Items from order <strong>#${d.orderNumber}</strong> have shipped internationally.`) +
+        p(escapeHtml(d.progress)) +
+        p(escapeHtml(tracking)) +
+        (carrier ? p(escapeHtml(carrier)) : "") +
+        p(escapeHtml(linkLine(d))) +
+        button(d.trackingUrl, linkLabel(d)),
+    ),
+    text: ["Your items are on their way", `Items from order #${d.orderNumber} have shipped internationally.`, d.progress, tracking, ...(carrier ? [carrier] : []), "", linkLine(d), d.trackingUrl].join("\n"),
+  };
+}
+
+export type ReviewRequest = Base;
+
+export function reviewRequest(d: ReviewRequest): EmailContent {
+  const ask = "Your order is complete. If you have a moment, please tell other shoppers how your items turned out. Open your order page and review each item; photos are welcome.";
+  return {
+    subject: `How did order #${d.orderNumber} turn out?`,
+    html: layout("Tell us how it went", p(`Order <strong>#${d.orderNumber}</strong> is complete. Thank you, ${escapeHtml(d.firstName)}.`) + p(escapeHtml(ask)) + p(escapeHtml(linkLine(d))) + button(d.trackingUrl, "Review your items")),
+    text: ["Tell us how it went", `Order #${d.orderNumber} is complete. Thank you, ${d.firstName}.`, ask, "", linkLine(d), d.trackingUrl].join("\n"),
+  };
+}
+
 export type CustomRequestReceived = {
   firstName: string;
   reference: string;

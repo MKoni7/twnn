@@ -26,7 +26,10 @@ import {
   assertOrderTransition,
   type OrderAction,
 } from "@/domain/orders/status-machine";
+import { cancelQueuedBatchLines } from "./batches-admin";
 import { assertActiveAdmin, cadTextToCents, InputError, parseInput } from "./common";
+import { haulShippedPayload, statusUpdatePayload } from "./fulfillment-sync";
+import { actualColumns, actualEventData, computeOrderActual } from "./order-profit";
 import { sendOrderEmail, type SendOrderEmail } from "./order-email";
 import { centsLabel, currentTrackingPath, issueOrderToken, recordOrderEvent, revokeOrderTokens, statusChangeEvent, trackingPath, writeAdminAudit } from "./order-log";
 import { ResendOrderEmailInput, RetryFailedEmailInput } from "./order-inputs";
@@ -576,6 +579,7 @@ export async function cancelOrder(admin: AdminSession, raw: unknown): Promise<{ 
         adminId: admin.adminId,
       });
     }
+    await cancelQueuedBatchLines(tx, items.map((i) => i.id));
     await recordOrderEvent(tx, statusChangeEvent(order.id, from, to, "Your order was cancelled.", "admin", admin.adminId, { data: { reason: input.reason } }));
     await writeAdminAudit(tx, admin, {
       action: "order.cancelled",
@@ -615,6 +619,7 @@ export async function cancelItem(admin: AdminSession, raw: unknown): Promise<{ r
     const now = new Date();
     const to: ItemFulfillmentStatus = refundCents > 0 ? "refunded" : "cancelled";
     await tx.update(schema.orderItems).set({ fulfillmentStatus: "cancelled", cancelledReason: input.reason, fulfillmentUpdatedAt: now, updatedAt: now }).where(eq(schema.orderItems.id, item.id));
+    await cancelQueuedBatchLines(tx, [item.id]);
     if (refundCents > 0) {
       assertItemTransition("cancelled", "refunded");
       await tx.update(schema.orderItems).set({ fulfillmentStatus: "refunded", fulfillmentUpdatedAt: now, updatedAt: now }).where(eq(schema.orderItems.id, item.id));
@@ -695,13 +700,25 @@ export async function transitionOrder(admin: AdminSession, raw: unknown): Promis
       return { orderId: order.id, status: to, revision: order.quoteRevision, email: "ready" as const };
     }
 
-    // complete: actual profit is computed from purchasing batches and hauls in M6; until then the
-    // actual_* columns stay null and the event records that the figures are incomplete.
-    await tx.update(schema.orders).set({ status: to, completedAt: now, updatedAt: now }).where(eq(schema.orders.id, order.id));
+    // complete (ORDER_LIFECYCLE §8): actual profit is computed from the recorded purchasing lines and haul allocations
+    // (D-P13: none of either means incomplete), frozen into orders.actual_* and the status event. Missing inputs are
+    // listed and never estimated; the admin must confirm to complete anyway.
+    const actual = await computeOrderActual(tx, order.id);
+    if (actual.incomplete && !input.allowIncomplete) {
+      throw new DomainError(
+        "CONFLICT",
+        `Actual profit is incomplete: ${actual.missing.map((m) => m.label).join("; ")}. Confirm "complete anyway" to store it as incomplete.`,
+      );
+    }
+    await tx
+      .update(schema.orders)
+      .set({ status: to, completedAt: now, updatedAt: now, ...actualColumns(actual) })
+      .where(eq(schema.orders.id, order.id));
+    const frozen = actualEventData(actual);
     await recordOrderEvent(
       tx,
       statusChangeEvent(order.id, from, to, "Your order is complete. Thank you.", "admin", admin.adminId, {
-        data: { actualProfit: null, incomplete: true, reason: "Actual profit is not computed yet (purchasing and haul costs are recorded from M6)." },
+        data: { ...frozen, frozenAt: now.toISOString() },
       }),
     );
     await writeAdminAudit(tx, admin, {
@@ -709,14 +726,15 @@ export async function transitionOrder(admin: AdminSession, raw: unknown): Promis
       entityType: "order",
       entityId: order.id,
       before: { status: from },
-      after: { status: to, actualProfitIncomplete: true },
+      after: { status: to, actualProfitIncomplete: actual.incomplete, ...frozen },
     });
-    return { orderId: order.id, status: to, revision: order.quoteRevision, email: null };
+    return { orderId: order.id, status: to, revision: order.quoteRevision, email: "review" as const };
   });
 
   if (input.sendEmail) {
     if (result.email === "quote") await sendOrderEmail({ orderId: result.orderId, template: "quote_confirmed", keyPart: String(result.revision) });
     if (result.email === "ready") await sendOrderEmail({ orderId: result.orderId, template: "order_ready", keyPart: "ready" });
+    if (result.email === "review") await sendOrderEmail({ orderId: result.orderId, template: "review_request", keyPart: "completed" });
   }
   return { status: result.status };
 }
@@ -806,10 +824,15 @@ export async function retryFailedEmail(admin: AdminSession, raw: unknown): Promi
   }
   const send: SendOrderEmail = { orderId: row.orderId, template: row.template as SendOrderEmail["template"], keyPart };
   if (row.template === "payment_received") send.amountCents = await paidTotal(row.orderId);
+  if (row.template === "haul_shipped") Object.assign(send, await haulShippedPayload(row.orderId, keyPart));
   if (row.template === "status_update") {
     if (keyPart === "cancelled") {
       send.heading = "Order cancelled";
       send.message = "Your order has been cancelled. If you have questions about this, reply to any of our emails and we will help.";
+    } else if (keyPart === "purchased" || keyPart === "at_warehouse" || keyPart.startsWith("haul-arrived-")) {
+      const payload = await statusUpdatePayload(row.orderId, keyPart);
+      send.heading = payload?.heading;
+      send.message = payload?.message;
     } else if (keyPart.startsWith("note-")) {
       const [ev] = await db.select({ message: schema.orderEvents.message }).from(schema.orderEvents).where(eq(schema.orderEvents.id, keyPart.slice(5)));
       send.heading = "An update on your order";
