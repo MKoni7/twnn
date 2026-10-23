@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { db } from "@/db/client";
 import { rateLimitHits } from "@/db/schema";
 import { hashIp, sha256Hex } from "./crypto";
-import { UNKNOWN_IP } from "./request";
+import { rateLimitSubject, UNKNOWN_IP } from "./request";
 
 export type RateLimitInput = { bucket: string; key: string; limit: number; windowSeconds: number };
 export type RateLimitResult = { allowed: boolean; remaining: number; resetAt: Date };
@@ -71,8 +71,13 @@ export async function purgeRateLimitHits(olderThanSeconds = 24 * 3600): Promise<
 
 type Limit = { bucket: string; limit: number; windowSeconds: number };
 
+/** Rate-limit key for a client IP: hashed, IPv6 counted per /64 (D-D22). */
+export function ipRateKey(ip: string): string {
+  return hashIp(rateLimitSubject(ip));
+}
+
 /** Per-IP limit using the hashed IP; requests with no usable IP share the `unknown` bucket (L-2). */
 export async function rateLimitByIp(known: Limit, unknown: Limit, ip: string | null | undefined): Promise<RateLimitResult> {
   if (!ip || ip === UNKNOWN_IP) return rateLimit({ ...unknown, key: "unknown" });
-  return rateLimit({ ...known, key: hashIp(ip) });
+  return rateLimit({ ...known, key: ipRateKey(ip) });
 }

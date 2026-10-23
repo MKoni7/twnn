@@ -3,9 +3,8 @@ import { NextResponse } from "next/server";
 import type { AdminSession } from "@/contracts/admin";
 import { DomainError } from "@/contracts/results";
 import { requireAdmin } from "@/lib/auth/admin";
-import { hashIp } from "@/lib/crypto";
 import { logger } from "@/lib/logger";
-import { rateLimit } from "@/lib/rate-limit";
+import { ipRateKey, rateLimit } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/request";
 import { ImageError } from "@/lib/images/process";
 import { InputError } from "@/server/services/common";
@@ -34,7 +33,7 @@ export async function guard(request: Request, rate: (typeof IMPORT_RATE)[keyof t
     const origin = request.headers.get("origin");
     if (origin && new URL(origin).host !== new URL(request.url).host) return json({ error: "Forbidden." }, 403);
   }
-  const limit = await rateLimit({ ...rate, key: hashIp(getClientIp(request.headers)) });
+  const limit = await rateLimit({ ...rate, key: ipRateKey(getClientIp(request.headers)) });
   if (!limit.allowed) return json({ error: "Too many requests. Try again later." }, 429);
   return admin;
 }

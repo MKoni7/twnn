@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getClientIp } from "./request";
+import { getClientIp, rateLimitSubject } from "./request";
 
 const h = (o: Record<string, string>) => new Headers(o);
 
@@ -15,5 +15,25 @@ describe("getClientIp", () => {
   it("returns unknown without any usable header", () => {
     expect(getClientIp(h({}), true)).toBe("unknown");
     expect(getClientIp(h({ "x-real-ip": "  " }), false)).toBe("unknown");
+  });
+});
+
+describe("rateLimitSubject (D-D22)", () => {
+  it("counts IPv6 clients by /64 and IPv4-mapped addresses as IPv4", () => {
+    expect(rateLimitSubject("2001:db8:abcd:12:1:2:3:4")).toBe("2001:db8:abcd:12::/64");
+    expect(rateLimitSubject("2001:0DB8:ABCD:0012:ffff::9")).toBe("2001:db8:abcd:12::/64");
+    expect(rateLimitSubject("[2001:db8::1]")).toBe("2001:db8:0:0::/64");
+    expect(rateLimitSubject("fe80::1%eth0")).toBe("fe80:0:0:0::/64");
+    expect(rateLimitSubject("::1")).toBe("0:0:0:0::/64");
+    expect(rateLimitSubject("::ffff:203.0.113.7")).toBe("203.0.113.7");
+    expect(rateLimitSubject("64:ff9b::203.0.113.7")).toBe("64:ff9b:0:0::/64");
+  });
+  it("leaves IPv4 and anything unparseable unchanged", () => {
+    expect(rateLimitSubject("203.0.113.7")).toBe("203.0.113.7");
+    expect(rateLimitSubject("unknown")).toBe("unknown");
+    expect(rateLimitSubject("1:2:3")).toBe("1:2:3");
+    expect(rateLimitSubject("1::2::3")).toBe("1::2::3");
+    expect(rateLimitSubject("::ffff:999.0.0.1")).toBe("::ffff:999.0.0.1");
+    expect(rateLimitSubject("g::1")).toBe("g::1");
   });
 });

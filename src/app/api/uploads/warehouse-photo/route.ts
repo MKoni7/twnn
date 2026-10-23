@@ -2,10 +2,9 @@ import { NextResponse } from "next/server";
 import { LIMITS } from "@/contracts/inputs";
 import { DomainError } from "@/contracts/results";
 import { requireAdmin } from "@/lib/auth/admin";
-import { hashIp } from "@/lib/crypto";
 import { ImageError } from "@/lib/images/process";
 import { logger } from "@/lib/logger";
-import { RATE_LIMITS, rateLimit } from "@/lib/rate-limit";
+import { ipRateKey, RATE_LIMITS, rateLimit } from "@/lib/rate-limit";
 import { getClientIp } from "@/lib/request";
 import { purgeExpiredUploads, storeWarehousePhoto } from "@/server/services/uploads";
 
@@ -45,7 +44,7 @@ export async function POST(request: Request) {
   const origin = request.headers.get("origin");
   if (origin && originHost(origin) !== new URL(request.url).host) return json({ error: "Forbidden." }, 403);
 
-  const limit = await rateLimit({ ...RATE_LIMITS.adminUpload, key: hashIp(getClientIp(request.headers)) });
+  const limit = await rateLimit({ ...RATE_LIMITS.adminUpload, key: ipRateKey(getClientIp(request.headers)) });
   if (!limit.allowed) return json({ error: "Too many uploads. Try again later." }, 429);
 
   const declared = Number(request.headers.get("content-length") ?? "0");
