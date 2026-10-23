@@ -559,6 +559,11 @@ describe("order lifecycle", () => {
     expect(await code(saveDraft(number))).toBe("ILLEGAL_TRANSITION");
     await expect(sql`update order_items set unit_price_cents = 1 where id = ${its[0]!.id}`).rejects.toThrow(/immutable|frozen/);
     await expect(sql`delete from order_items where id = ${its[0]!.id}`).rejects.toThrow(/frozen/);
+    // 0008: every estimate/quote figure on the paid order itself is frozen; other columns still update.
+    for (const col of ["est_subtotal_cents", "est_logistics_cents", "est_total_cents", "est_weight_g", "quoted_subtotal_cents", "quoted_logistics_cents", "adjustments_total_cents", "quoted_total_cents"]) {
+      await expect(sql`update orders set ${sql(col)} = coalesce(${sql(col)}, 0) + 1 where id = ${o.id}`, col).rejects.toThrow(/paid order are immutable/);
+    }
+    await sql`update orders set updated_at = now() where id = ${o.id}`;
 
     // Every status change wrote an event and an audit entry in its own transaction.
     const events = await db.select().from(schema.orderEvents).where(eq(schema.orderEvents.orderId, o.id)).orderBy(schema.orderEvents.createdAt);

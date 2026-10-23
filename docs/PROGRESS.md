@@ -19,7 +19,7 @@ Resume log. Update at the end of every working session: state, evidence, next st
    - ✅ Done 2026-10-23: clear the review photo cache on takedown (D-D24: 5-minute cache lifetime).
    - ✅ Done 2026-10-23: fuller PII erasure (see D-D22).
    - ✅ Done 2026-10-23: add a key-version byte to the token ciphertext (D-D25).
-   - Add an order-level test for the 0008 trigger.
+   - ✅ Done 2026-10-23: add an order-level test for the 0008 trigger.
    - ✅ Done 2026-10-23: the token panel's `hasEmail` uses `order.contactEmail`.
    - Rate-limit IPv6 clients by /64 key.
    - Already fixed in M6: the order-token-panel `window`/SSR issue.
@@ -97,6 +97,10 @@ Admin order and custom-request detail pages build mailto/SMS/WhatsApp links only
 ### 2026-10-23 (cont.) — D-D22: key-version byte in token ciphertext
 
 `src/lib/crypto.ts`: ciphertext is now `version | iv | ct | tag` with the version byte in the AAD; `decryptToken` takes a key or a version lookup; `sealOrderToken`/`openOrderToken` use `TOKEN_ENCRYPTION_KEY_VERSION` (default 1) and the decrypt-only `TOKEN_ENCRYPTION_KEY_PREVIOUS` (env schema, `.env.example`, DEPLOYMENT.md). Ruling D-D25 (rotation procedure). Evidence: lint/typecheck clean; unit 39 files / 535 passed (new rotation/relabel test); integration 12 files / 181 passed; build ok; e2e order-flow 1 passed (desktop; mobile skipped by design).
+
+### 2026-10-23 (cont.) — D-D22: 0008 trigger test
+
+`orders.test.ts` order flow: on the paid order, a direct SQL update of each of the 8 frozen estimate/quote columns is rejected by `orders_freeze_paid_figures` ("paid order are immutable"); an unrelated column (`updated_at`) still updates. Evidence: lint/typecheck clean; integration 12 files / 181 passed.
 
 ### Resume point (2026-10-22, usage limit)
 - Committed: M3 backend data layer, M3 storefront, M4 storefront flows (frontend only), contracts for M3/M4.
