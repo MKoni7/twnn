@@ -5,15 +5,15 @@ Resume log. Update at the end of every working session: state, evidence, next st
 ## Current state
 
 - **Milestones:** M0 ✅ `m0`, M1 ✅ `m1`, M2 ✅ `m2`, M3 ✅ `m3`, M6 ✅ `m6`. M4 built and security-gated (PASS with Lows). M5 built, including the import pipeline (merged 2026-10-23, commit aaa67b0). M7: review flow built; analytics page and dashboard checks not done. M8: storefront design pass done (efae6e7); everything else in M8 is still to do.
-- **Branch:** `m1/foundation` at `aaa67b0`, working tree clean. `main` still holds M0. The merge to `main` happens in M8.
-- **Last verified (2026-10-23, at aaa67b0):** lint and typecheck clean; unit 533 passed; integration 181 passed; build ok; full `pnpm test:e2e` 140 passed, 0 failed (desktop + mobile).
+- **Branch:** `m1/foundation` (head: D-D22 custom-request email commit, 2026-10-23), working tree clean. `main` still holds M0. The merge to `main` happens in M8.
+- **Last verified (2026-10-23):** lint and typecheck clean; unit 533 passed; integration 181 passed (after the D-D22 email change). At aaa67b0: build ok; full `pnpm test:e2e` 140 passed, 0 failed (desktop + mobile).
 - **Owner directive (2026-10-22):** build the full site without stopping. All approvals are pre-granted. Delegated rulings are recorded as D-D* in DECISIONS.md (latest: D-D23) and listed for the owner at the end. **Session-size note (owner, 2026-10-23):** keep sessions short. Start a fresh session per work item and resume from this file.
 - **Local stack:** `pnpm db:start` (Docker) → `pnpm env:local` → `pnpm db:reset` → `pnpm dev`. Seed admin credentials are generated into `.env.local` (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`). After pulling migration changes, run `pnpm db:reset` (0010 was amended and 0011 added on 2026-10-23). Tests share the local DB through the `.db-test.lock` protocol.
 
 ## Next step: remaining work, in order
 
 1. **Backend Low follow-ups (D-D22)**, owner: backend-builder.
-   - Omit the item name from the custom-request email.
+   - ✅ Done 2026-10-23: omit the item name from the custom-request email.
    - Admin contact links use only the submitted snapshot.
    - Reveal a customer's live tracking link only on demand, with an audit entry.
    - Clear the review photo cache on takedown.
@@ -73,6 +73,10 @@ Verification evidence (2026-10-23): `pnpm verify` exit 0 — lint clean, typeche
 `m5/import` (48d6349) merged into `m1/foundation`; its `0005_import_images` migration was dropped and regenerated as `0011_import_images` (identical SQL; default privileges from 0002 already revoke anon/authenticated on new tables); "Imports" added to the admin nav after Products. Evidence: lint/typecheck clean; unit 39 files / 533 passed; integration 12 files / 181 passed; build ok (53/53); full `pnpm test:e2e` 140 passed / 0 failed. The worktree `.claude/worktrees/import-builder` can be removed.
 
 Open items: see "Next step" at the top.
+
+### 2026-10-23 (cont.) — D-D22: custom-request email without item name
+
+`customRequestReceived` no longer takes or echoes the free-text item name; the email shows only the reference (D-D22). Unit test now checks first-name escaping; the integration test asserts the item name is absent from html and text. Evidence: lint/typecheck clean; unit 39 files / 533 passed; integration 12 files / 181 passed. No new rulings.
 
 ### Resume point (2026-10-22, usage limit)
 - Committed: M3 backend data layer, M3 storefront, M4 storefront flows (frontend only), contracts for M3/M4.

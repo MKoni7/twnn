@@ -303,7 +303,7 @@ describe("submitCustomRequest", () => {
     expect(mail.sent).toHaveLength(1);
     expect(mail.sent[0]!.to).toBe(email);
     expect(mail.sent[0]!.subject).toContain(reference);
-    expect(mail.sent[0]!.text).toContain("Wool overcoat");
+    expect(mail.sent[0]!.html + mail.sent[0]!.text).not.toContain("Wool overcoat"); // D-D22
     expect(mail.sent[0]!.text).not.toMatch(/\?t=/);
     const [log] = await db.select().from(schema.emailLog).where(eq(schema.emailLog.customRequestId, row.id));
     expect(log).toMatchObject({ template: "custom_request_received", status: "sent" });
