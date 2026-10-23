@@ -9,7 +9,7 @@ import { auditLogs } from "@/db/schema";
 import { authorizeAdminUser } from "@/lib/auth/admin";
 import { hashIp, sha256Hex } from "@/lib/crypto";
 import { logger } from "@/lib/logger";
-import { RATE_LIMITS, rateLimit } from "@/lib/rate-limit";
+import { ipRateKey, RATE_LIMITS, rateLimit } from "@/lib/rate-limit";
 import { getClientIp, UNKNOWN_IP } from "@/lib/request";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 
@@ -40,7 +40,7 @@ export async function loginAction(_prev: ActionResult<null> | null, formData: Fo
   const ipBucket = ip === UNKNOWN_IP ? RATE_LIMITS.adminLoginUnknownIp : RATE_LIMITS.adminLogin;
   const accountKey = sha256Hex(input.email.trim().toLowerCase());
   const limits = [
-    await rateLimit({ ...ipBucket, key: ipHash }),
+    await rateLimit({ ...ipBucket, key: ipRateKey(ip) }),
     await rateLimit({ ...RATE_LIMITS.adminLoginAccount, key: accountKey }),
     await rateLimit({ ...RATE_LIMITS.adminLoginGlobal, key: "global" }),
   ];

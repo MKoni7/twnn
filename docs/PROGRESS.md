@@ -6,13 +6,13 @@ Resume log. Update at the end of every working session: state, evidence, next st
 
 - **Milestones:** M0 ✅ `m0`, M1 ✅ `m1`, M2 ✅ `m2`, M3 ✅ `m3`, M6 ✅ `m6`. M4 built and security-gated (PASS with Lows). M5 built, including the import pipeline (merged 2026-10-23, commit aaa67b0). M7: review flow built; analytics page and dashboard checks not done. M8: storefront design pass done (efae6e7); everything else in M8 is still to do.
 - **Branch:** `m1/foundation` (head: D-D22 custom-request email commit, 2026-10-23), working tree clean. `main` still holds M0. The merge to `main` happens in M8.
-- **Last verified (2026-10-23):** lint and typecheck clean; unit 535 passed; integration 181 passed (after the D-D22 follow-ups). At aaa67b0: build ok; full `pnpm test:e2e` 140 passed, 0 failed (desktop + mobile).
+- **Last verified (2026-10-23):** lint and typecheck clean; unit 537 passed; integration 181 passed (after the D-D22 follow-ups). At aaa67b0: build ok; full `pnpm test:e2e` 140 passed, 0 failed (desktop + mobile).
 - **Owner directive (2026-10-22):** build the full site without stopping. All approvals are pre-granted. Delegated rulings are recorded as D-D* in DECISIONS.md (latest: D-D25) and listed for the owner at the end. **Session-size note (owner, 2026-10-23):** keep sessions short. Start a fresh session per work item and resume from this file.
 - **Local stack:** `pnpm db:start` (Docker) → `pnpm env:local` → `pnpm db:reset` → `pnpm dev`. Tracking links stored before 2026-10-23 (D-D25 format change) show as unrecoverable until regenerated; `pnpm db:reset` clears them. Seed admin credentials are generated into `.env.local` (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`). After pulling migration changes, run `pnpm db:reset` (0010 was amended and 0011 added on 2026-10-23). Tests share the local DB through the `.db-test.lock` protocol.
 
 ## Next step: remaining work, in order
 
-1. **Backend Low follow-ups (D-D22)**, owner: backend-builder.
+1. ✅ **Backend Low follow-ups (D-D22)** — all done 2026-10-23.
    - ✅ Done 2026-10-23: omit the item name from the custom-request email.
    - ✅ Done 2026-10-23: admin contact links use only the submitted snapshot.
    - ✅ Done 2026-10-23: reveal a customer's live tracking link only on demand, with an audit entry.
@@ -21,7 +21,7 @@ Resume log. Update at the end of every working session: state, evidence, next st
    - ✅ Done 2026-10-23: add a key-version byte to the token ciphertext (D-D25).
    - ✅ Done 2026-10-23: add an order-level test for the 0008 trigger.
    - ✅ Done 2026-10-23: the token panel's `hasEmail` uses `order.contactEmail`.
-   - Rate-limit IPv6 clients by /64 key.
+   - ✅ Done 2026-10-23: rate-limit IPv6 clients by /64 key.
    - Already fixed in M6: the order-token-panel `window`/SSR issue.
 2. **Frontend follow-ups**, owner: frontend-builder.
    - Collapsible mobile filters (`<details>`).
@@ -101,6 +101,10 @@ Admin order and custom-request detail pages build mailto/SMS/WhatsApp links only
 ### 2026-10-23 (cont.) — D-D22: 0008 trigger test
 
 `orders.test.ts` order flow: on the paid order, a direct SQL update of each of the 8 frozen estimate/quote columns is rejected by `orders_freeze_paid_figures` ("paid order are immutable"); an unrelated column (`updated_at`) still updates. Evidence: lint/typecheck clean; integration 12 files / 181 passed.
+
+### 2026-10-23 (cont.) — D-D22: IPv6 rate limiting by /64
+
+`rateLimitSubject(ip)` (`src/lib/request.ts`) maps IPv6 (incl. compressed, bracketed, zone-id, embedded-IPv4 forms) to its /64 prefix and IPv4-mapped addresses (`::ffff:a.b.c.d`) to plain IPv4; unparseable values pass through. `ipRateKey()` (`src/lib/rate-limit.ts`) hashes it and is used by `rateLimitByIp`, admin login, import guard and both admin upload routes; audit `ipHash` still uses the full address. Evidence: lint/typecheck clean; unit 39 files / 537 passed; integration 12 files / 181 passed; build ok; e2e admin-auth + custom-request + admin-catalogue 20 passed / 2 skipped. Backend D-D22 follow-ups are now complete.
 
 ### Resume point (2026-10-22, usage limit)
 - Committed: M3 backend data layer, M3 storefront, M4 storefront flows (frontend only), contracts for M3/M4.
