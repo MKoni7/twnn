@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import sharp from "sharp";
 import { testSql } from "../support/db";
+import { stubTurnstile } from "../support/turnstile-stub";
 import { createTestAdmin, deleteTestAdmin, type TestUser } from "../support/supabase";
 
 // M5 AC3 through the UI: submit /request-item with two small photos, then the admin finds the request, opens
@@ -45,6 +46,7 @@ async function adminLogin(page: Page, user: TestUser) {
 test("customer sends an item request with two photos; admin sees it and its private photos", async ({ page, browser }, info) => {
   test.skip(info.project.name !== "desktop", "one browser is enough for this flow");
   test.setTimeout(180_000);
+  await stubTurnstile(page);
 
   const photos = await Promise.all(
     ["#c44", "#48c"].map(async (bg, i) => ({
@@ -71,6 +73,11 @@ test("customer sends an item request with two photos; admin sees it and its priv
     .not.toBe("");
   // Wait for both uploads to finish (the submit button reads "Uploading images…" meanwhile).
   await expect(page.getByRole("button", { name: "Send request" })).toBeEnabled({ timeout: 60_000 });
+  // Re-check the Turnstile token right before submitting: under a full parallel run the widget
+  // can be reset (error/expired callback) while uploads are in flight.
+  await expect
+    .poll(async () => page.locator('input[name="turnstileToken"]').inputValue().catch(() => ""), { timeout: 90_000 })
+    .not.toBe("");
   await page.getByRole("button", { name: "Send request" }).click();
 
   const reference = page.getByText(/R-[A-Z0-9]{6}/).first();
