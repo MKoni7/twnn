@@ -11,6 +11,7 @@ import type { OrderStatus } from "@/contracts/enums";
 import { ITEM_STATUS_LABEL, ORDER_STATUS_LABEL, SNAPSHOT_EDITABLE_STATUSES } from "@/domain/orders/status-machine";
 import type { ItemFulfillmentStatus } from "@/contracts/enums";
 import { requireAdminPage } from "@/lib/auth/admin-page";
+import { getOrderFulfillment } from "@/server/services/fulfillment-queries";
 import { getAdminOrder } from "@/server/services/orders-admin-queries";
 import {
   addNoteAction,
@@ -23,6 +24,7 @@ import {
   resendEmailAction,
   retryEmailAction,
   saveQuoteAction,
+  reopenProfitAction,
   tokenActionAction,
   transitionAction,
 } from "../actions";
@@ -55,6 +57,7 @@ async function OrderDetail({ params }: { params: Promise<{ number: string }> }) 
   const logisticsDefault = order.quotedLogisticsCents ?? order.estLogisticsCents;
   const adjustmentRows = [...data.currentAdjustments.map((a) => ({ kind: a.kind, amount: amountText(a.amountCents), reason: a.reason })), { kind: "fee", amount: "", reason: "" }, { kind: "fee", amount: "", reason: "" }];
   const paidDue = (order.quotedTotalCents ?? 0) - data.paidCents;
+  const ful = order.paidAt ? await getOrderFulfillment({ id: order.id, status }, items.map((i) => i.id)) : null;
 
   return (
     <div className="space-y-6">
@@ -378,7 +381,7 @@ async function OrderDetail({ params }: { params: Promise<{ number: string }> }) 
             <ActionForm action={transitionAction} submitLabel="Mark ready" success="Marked ready." variant="outline">
               {hidden(order.id, order.number)}
               <input type="hidden" name="action" value="mark_ready" />
-              <p className="text-sm">Requires every active item to have arrived at the end of the haul (available once warehouse tracking ships).</p>
+              <p className="text-sm">Requires every active item to have arrived (its haul marked arrived). The customer gets the pickup/delivery note from settings.</p>
               <CheckField label="Email the customer" name="sendEmail" defaultChecked />
             </ActionForm>
           ) : null}
@@ -387,8 +390,19 @@ async function OrderDetail({ params }: { params: Promise<{ number: string }> }) 
             <ActionForm action={transitionAction} submitLabel="Complete order" success="Order completed." variant="outline">
               {hidden(order.id, order.number)}
               <input type="hidden" name="action" value="complete" />
-              <p className="text-sm">Completion freezes the order. Actual profit is recorded once purchasing and haul costs exist; until then it is stored as incomplete.</p>
-              <input type="hidden" name="allowIncomplete" value="true" />
+              <p className="text-sm">Completion freezes the actual profit figures and asks the customer for a review.</p>
+              {ful?.profit.incomplete ? (
+                <div role="note" className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
+                  <p className="font-medium">Actual profit is incomplete. Missing:</p>
+                  <ul className="list-disc pl-5">
+                    {ful.profit.missing.map((m) => (
+                      <li key={m}>{m}</li>
+                    ))}
+                  </ul>
+                  <CheckField label="Complete anyway (figures stored as incomplete)" name="allowIncomplete" />
+                </div>
+              ) : null}
+              <CheckField label="Email the review request" name="sendEmail" defaultChecked />
             </ActionForm>
           ) : null}
 
@@ -441,6 +455,139 @@ async function OrderDetail({ params }: { params: Promise<{ number: string }> }) 
               <TextField label="Refund (CAD, optional)" name="refundAmount" inputMode="decimal" hint="Creates a negative refund adjustment" />
             </ActionForm>
           ))}
+        </Section>
+      ) : null}
+
+      {ful ? (
+        <Section title="Fulfillment" internal description="Per item: purchasing batch lines and warehouse units with their haul. A batch never decides an item's haul.">
+          <div className="overflow-x-auto rounded-lg border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Item</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Purchasing</TableHead>
+                  <TableHead>Warehouse units</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((i) => {
+                  const lines = ful.batchLines.filter((b) => b.orderItemId === i.id);
+                  const units = ful.units.filter((u) => u.orderItemId === i.id);
+                  return (
+                    <TableRow key={i.id}>
+                      <TableCell>
+                        <div className="font-medium">{i.productName}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {[i.tierDisplayName, i.size, i.colour].filter(Boolean).join(" · ")} · qty {i.quantity}
+                        </div>
+                      </TableCell>
+                      <TableCell>{ITEM_STATUS_LABEL[i.fulfillmentStatus as ItemFulfillmentStatus]}</TableCell>
+                      <TableCell className="text-xs">
+                        {lines.length === 0 ? <span className="text-muted-foreground">Not in a batch</span> : null}
+                        {lines.map((b, n) => (
+                          <div key={n}>
+                            <Link href={`/admin/batches/${b.batchId}`} className="underline underline-offset-4">
+                              {b.batchCode}
+                            </Link>{" "}
+                            · {b.supplierName ?? "-"} · x {b.quantity} · {b.status.replace(/_/g, " ")}
+                          </div>
+                        ))}
+                      </TableCell>
+                      <TableCell className="text-xs">
+                        {units.length === 0 ? <span className="text-muted-foreground">None yet</span> : null}
+                        {units.map((u) => (
+                          <div key={u.unitIndex}>
+                            Unit {u.unitIndex}: {u.unitStatus.replace(/_/g, " ")}
+                            {u.weightG ? ` · ${u.weightG} g` : ""}
+                            {u.haulId ? (
+                              <>
+                                {" · "}
+                                <Link href={`/admin/hauls/${u.haulId}`} className="underline underline-offset-4">
+                                  {u.haulCode}
+                                </Link>{" "}
+                                ({u.haulStatus})
+                              </>
+                            ) : null}
+                          </div>
+                        ))}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        </Section>
+      ) : null}
+
+      {ful ? (
+        <Section
+          title="Profit: expected vs actual"
+          internal
+          description={
+            ful.profit.frozen
+              ? "Actual figures were frozen when the order was completed. Later batch or haul edits do not change them."
+              : "Actual figures are computed live from recorded costs and frozen when the order is completed. Missing inputs are listed, never estimated."
+          }
+        >
+          <div className="overflow-x-auto rounded-lg border">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Line</TableHead>
+                  <TableHead>Expected</TableHead>
+                  <TableHead>Actual{ful.profit.frozen ? " (frozen)" : ""}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                <TableRow>
+                  <TableCell>Customer revenue</TableCell>
+                  <TableCell>{cad(order.quotedTotalCents)}</TableCell>
+                  <TableCell>{cad(ful.profit.figures?.revenueCents)}</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>Acquisition cost</TableCell>
+                  <TableCell>{cad(active.reduce((s, i) => s + (i.estUnitAcquisitionCents ?? 0) * i.quantity, 0))}</TableCell>
+                  <TableCell>{cad(ful.profit.figures?.acquisitionCents)}</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>International freight</TableCell>
+                  <TableCell>{cad(order.estFreightCostCents)}</TableCell>
+                  <TableCell>{cad(ful.profit.figures?.freightCents)}</TableCell>
+                </TableRow>
+                <TableRow>
+                  <TableCell>Value-added services and other costs</TableCell>
+                  <TableCell>-</TableCell>
+                  <TableCell>{ful.profit.figures ? cad(ful.profit.figures.servicesCents + ful.profit.figures.otherCostsCents) : "-"}</TableCell>
+                </TableRow>
+                <TableRow className="font-medium">
+                  <TableCell>Gross profit</TableCell>
+                  <TableCell>{cad(order.expectedGrossProfitCents)}</TableCell>
+                  <TableCell>{cad(ful.profit.figures?.grossProfitCents)}</TableCell>
+                </TableRow>
+              </TableBody>
+            </Table>
+          </div>
+          {ful.profit.incomplete ? (
+            <div role="note" className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
+              <p className="font-medium">Incomplete. Not recorded yet:</p>
+              <ul className="list-disc pl-5">
+                {ful.profit.missing.length === 0 ? <li>Details were not stored for this older completion.</li> : null}
+                {ful.profit.missing.map((m) => (
+                  <li key={m}>{m}</li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="text-sm text-emerald-700 dark:text-emerald-400">All actual inputs are recorded.</p>
+          )}
+          {status === "completed" ? (
+            <ActionForm action={reopenProfitAction} submitLabel="Re-open and recompute profit" variant="outline" success="Profit recomputed." className="flex flex-wrap items-end gap-2">
+              {hidden(order.id, order.number)}
+              <TextField label="Reason (audit log)" name="reason" required maxLength={500} />
+            </ActionForm>
+          ) : null}
         </Section>
       ) : null}
 

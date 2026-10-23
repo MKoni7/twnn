@@ -8,7 +8,7 @@ import { getStorage, usesRemoteStorage } from "@/lib/storage";
 // then the key shape is validated (no traversal, only known customer-upload kinds). With R2 the admin is
 // redirected to a short-lived presigned URL; with the local adapter the bytes are streamed to the admin.
 
-const KEY = /^(request|review)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(400|800|1600)\.webp$/;
+const KEY = /^(request|review|warehouse)\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(400|800|1600)\.webp$/;
 const SIGNED_URL_SECONDS = 120;
 
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };

@@ -1,0 +1,2 @@
+ALTER TABLE "pending_uploads" DROP CONSTRAINT "pending_uploads_kind_chk";--> statement-breakpoint
+ALTER TABLE "pending_uploads" ADD CONSTRAINT "pending_uploads_kind_chk" CHECK ("pending_uploads"."kind" in ('product', 'request', 'review', 'warehouse'));

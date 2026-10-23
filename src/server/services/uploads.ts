@@ -46,7 +46,7 @@ export async function storePendingImage(admin: AdminSession, input: Uint8Array):
   }
 }
 
-export type UploadKind = "product" | "request" | "review";
+export type UploadKind = "product" | "request" | "review" | "warehouse";
 
 /** Admin product uploads live in the public bucket; customer uploads (request/review photos) are PRIVATE until approved. */
 const bucketFor = (kind: string): "public" | "private" => (kind === "product" ? "public" : "private");
@@ -80,6 +80,41 @@ export async function storeCustomerUpload(kind: "request" | "review", input: Uin
       })
       .returning({ id: pendingUploads.id });
     return { uploadId: row!.id };
+  } catch (e) {
+    await Promise.allSettled(written.map((k) => storage.delete("private", k)));
+    throw e;
+  }
+}
+
+/**
+ * Admin warehouse receiving photo (SECURITY §6): re-encode (metadata stripped), store the three WebP widths in the
+ * PRIVATE bucket under `warehouse/<uuid>` and record a pending upload (1 h) that `receiveUnit` consumes.
+ */
+export async function storeWarehousePhoto(admin: AdminSession, input: Uint8Array): Promise<{ uploadId: string; key: string }> {
+  await assertActiveAdmin(db, admin);
+  const processed = await processImage(input);
+  const key = `warehouse/${randomUUID()}`;
+  const storage = getStorage();
+  const written: string[] = [];
+  try {
+    for (const v of processed.variants) {
+      await storage.put("private", `${key}/${v.width}.webp`, v.buffer, { contentType: "image/webp" });
+      written.push(`${key}/${v.width}.webp`);
+    }
+    const largest = processed.variants[processed.variants.length - 1]!;
+    const [row] = await db
+      .insert(pendingUploads)
+      .values({
+        storageKey: key,
+        kind: "warehouse",
+        createdBy: admin.adminId,
+        bytes: largest.buffer.length,
+        width: processed.width,
+        height: processed.height,
+        expiresAt: new Date(Date.now() + PENDING_UPLOAD_TTL_MS),
+      })
+      .returning({ id: pendingUploads.id });
+    return { uploadId: row!.id, key };
   } catch (e) {
     await Promise.allSettled(written.map((k) => storage.delete("private", k)));
     throw e;
