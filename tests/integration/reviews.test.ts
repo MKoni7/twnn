@@ -427,7 +427,7 @@ describe("encrypted tracking token (D-D17)", () => {
     const order = await orderRow(o.number);
     const [tok] = await db.select().from(schema.orderAccessTokens).where(eq(schema.orderAccessTokens.orderId, order.id));
     expect(tok!.tokenCiphertext).not.toBeNull();
-    expect(tok!.tokenCiphertext!.length).toBe(12 + o.token.length + 16);
+    expect(tok!.tokenCiphertext!.length).toBe(1 + 12 + o.token.length + 16);
     expect(tok!.tokenCiphertext!.includes(Buffer.from(o.token))).toBe(false);
     expect(await currentTrackingPath(db, order.id)).toBe(`/order/${o.number}?t=${o.token}`);
 

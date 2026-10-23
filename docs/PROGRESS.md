@@ -6,9 +6,9 @@ Resume log. Update at the end of every working session: state, evidence, next st
 
 - **Milestones:** M0 ✅ `m0`, M1 ✅ `m1`, M2 ✅ `m2`, M3 ✅ `m3`, M6 ✅ `m6`. M4 built and security-gated (PASS with Lows). M5 built, including the import pipeline (merged 2026-10-23, commit aaa67b0). M7: review flow built; analytics page and dashboard checks not done. M8: storefront design pass done (efae6e7); everything else in M8 is still to do.
 - **Branch:** `m1/foundation` (head: D-D22 custom-request email commit, 2026-10-23), working tree clean. `main` still holds M0. The merge to `main` happens in M8.
-- **Last verified (2026-10-23):** lint and typecheck clean; unit 534 passed; integration 181 passed (after the D-D22 follow-ups). At aaa67b0: build ok; full `pnpm test:e2e` 140 passed, 0 failed (desktop + mobile).
-- **Owner directive (2026-10-22):** build the full site without stopping. All approvals are pre-granted. Delegated rulings are recorded as D-D* in DECISIONS.md (latest: D-D24) and listed for the owner at the end. **Session-size note (owner, 2026-10-23):** keep sessions short. Start a fresh session per work item and resume from this file.
-- **Local stack:** `pnpm db:start` (Docker) → `pnpm env:local` → `pnpm db:reset` → `pnpm dev`. Seed admin credentials are generated into `.env.local` (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`). After pulling migration changes, run `pnpm db:reset` (0010 was amended and 0011 added on 2026-10-23). Tests share the local DB through the `.db-test.lock` protocol.
+- **Last verified (2026-10-23):** lint and typecheck clean; unit 535 passed; integration 181 passed (after the D-D22 follow-ups). At aaa67b0: build ok; full `pnpm test:e2e` 140 passed, 0 failed (desktop + mobile).
+- **Owner directive (2026-10-22):** build the full site without stopping. All approvals are pre-granted. Delegated rulings are recorded as D-D* in DECISIONS.md (latest: D-D25) and listed for the owner at the end. **Session-size note (owner, 2026-10-23):** keep sessions short. Start a fresh session per work item and resume from this file.
+- **Local stack:** `pnpm db:start` (Docker) → `pnpm env:local` → `pnpm db:reset` → `pnpm dev`. Tracking links stored before 2026-10-23 (D-D25 format change) show as unrecoverable until regenerated; `pnpm db:reset` clears them. Seed admin credentials are generated into `.env.local` (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`). After pulling migration changes, run `pnpm db:reset` (0010 was amended and 0011 added on 2026-10-23). Tests share the local DB through the `.db-test.lock` protocol.
 
 ## Next step: remaining work, in order
 
@@ -18,7 +18,7 @@ Resume log. Update at the end of every working session: state, evidence, next st
    - ✅ Done 2026-10-23: reveal a customer's live tracking link only on demand, with an audit entry.
    - ✅ Done 2026-10-23: clear the review photo cache on takedown (D-D24: 5-minute cache lifetime).
    - ✅ Done 2026-10-23: fuller PII erasure (see D-D22).
-   - Add a key-version byte to the token ciphertext.
+   - ✅ Done 2026-10-23: add a key-version byte to the token ciphertext (D-D25).
    - Add an order-level test for the 0008 trigger.
    - ✅ Done 2026-10-23: the token panel's `hasEmail` uses `order.contactEmail`.
    - Rate-limit IPv6 clients by /64 key.
@@ -36,7 +36,7 @@ Resume log. Update at the end of every working session: state, evidence, next st
    - Lighthouse.
    - Merge `m1/foundation` → `main` and tag `m8`.
    - No deploys: production deploys stay with the owner.
-5. **Final owner report:** list every approval made on the owner's behalf (all OWNER-DELEGATED / D-D* entries in DECISIONS.md, D-D1…D-D24). Also list the owner-only actions: external accounts, real credentials, paid services, production deploy. The owner can then flag anything they dislike.
+5. **Final owner report:** list every approval made on the owner's behalf (all OWNER-DELEGATED / D-D* entries in DECISIONS.md, D-D1…D-D25). Also list the owner-only actions: external accounts, real credentials, paid services, production deploy. The owner can then flag anything they dislike.
 6. **Housekeeping:** remove the merged worktree `.claude/worktrees/import-builder` (branch `m5/import` is merged).
 
 ## Session log
@@ -93,6 +93,10 @@ Admin order and custom-request detail pages build mailto/SMS/WhatsApp links only
 ### 2026-10-23 (cont.) — D-D22: fuller PII erasure
 
 `deleteCustomerPii` now also sets `email_log.to_email_hash = 'erased'` for the customer's orders and custom requests, deletes their `custom_request_images` rows (private files removed after commit, best effort), and replaces the exact "Customer link/notes/Quality preference" lines that conversion copied into `product_internal.notes` (admin-added text stays). Integration test extended (converted request with photo + admin note). Evidence: lint/typecheck clean; unit 534 passed; integration 12 files / 181 passed. Note: `custom-requests.test.ts` "rate limited per IP (30 per hour)" failed once when the run crossed the hour (03:00) and passed on re-run — the fixed hourly window resets mid-test; harmless flake, fix if it recurs.
+
+### 2026-10-23 (cont.) — D-D22: key-version byte in token ciphertext
+
+`src/lib/crypto.ts`: ciphertext is now `version | iv | ct | tag` with the version byte in the AAD; `decryptToken` takes a key or a version lookup; `sealOrderToken`/`openOrderToken` use `TOKEN_ENCRYPTION_KEY_VERSION` (default 1) and the decrypt-only `TOKEN_ENCRYPTION_KEY_PREVIOUS` (env schema, `.env.example`, DEPLOYMENT.md). Ruling D-D25 (rotation procedure). Evidence: lint/typecheck clean; unit 39 files / 535 passed (new rotation/relabel test); integration 12 files / 181 passed; build ok; e2e order-flow 1 passed (desktop; mobile skipped by design).
 
 ### Resume point (2026-10-22, usage limit)
 - Committed: M3 backend data layer, M3 storefront, M4 storefront flows (frontend only), contracts for M3/M4.
