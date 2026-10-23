@@ -43,6 +43,10 @@ const ServerEnvSchema = z.object({
   TOKEN_HASH_PEPPER: optionalStr,
   /** AES-256-GCM key for order_access_tokens.token_ciphertext (D-D17). */
   TOKEN_ENCRYPTION_KEY: base64Key32,
+  /** Version byte written with TOKEN_ENCRYPTION_KEY (1-255, default 1); bump it when rotating the key (D-D22). */
+  TOKEN_ENCRYPTION_KEY_VERSION: z.coerce.number().int().min(1).max(255).optional(),
+  /** The key before the last rotation (version - 1): still decrypts existing links, never encrypts. */
+  TOKEN_ENCRYPTION_KEY_PREVIOUS: base64Key32,
   LOCAL_STORAGE_DIR: optionalStr,
   /** "1" to trust the left-most X-Forwarded-For entry (only behind a proxy that overwrites it). */
   TRUST_PROXY_XFF: optionalStr,

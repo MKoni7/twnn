@@ -36,6 +36,26 @@ describe("token encryption (D-D17)", () => {
     expect(() => decryptToken(blob.subarray(0, 20), key, hashToken(t))).toThrow();
   });
 
+  it("prefixes the key version, picks the key by it, and authenticates the version byte (D-D22)", () => {
+    const t = generateOrderToken();
+    const old = randomBytes(32);
+    const blob = encryptToken(t, old, hashToken(t), 1);
+    expect(blob[0]).toBe(1);
+    expect(blob.length).toBe(1 + 12 + t.length + 16);
+    const v2 = encryptToken(t, key, hashToken(t), 2);
+    expect(v2[0]).toBe(2);
+    const ring = (v: number) => (v === 2 ? key : v === 1 ? old : undefined);
+    expect(decryptToken(blob, ring, hashToken(t))).toBe(t);
+    expect(decryptToken(v2, ring, hashToken(t))).toBe(t);
+    expect(() => decryptToken(encryptToken(t, key, hashToken(t), 3), ring, hashToken(t))).toThrow(/version/);
+    // Relabelling a version-2 blob as version 1 fails even when the reader holds that key for both labels.
+    const relabelled = Buffer.from(v2);
+    relabelled[0] = 1;
+    expect(() => decryptToken(relabelled, () => key, hashToken(t))).toThrow();
+    expect(() => encryptToken(t, key, hashToken(t), 0)).toThrow();
+    expect(() => encryptToken(t, key, hashToken(t), 256)).toThrow();
+  });
+
   it("fails with a different key or when bound to a different row", () => {
     const t = generateOrderToken();
     const blob = encryptToken(t, key, hashToken(t));
