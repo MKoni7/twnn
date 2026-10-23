@@ -94,9 +94,10 @@ export async function getCustomRequest(id: string) {
     categoryName: row.categoryName,
     images,
     allowedNext: REQUEST_TRANSITIONS[request.status as CustomRequestStatus] ?? [],
+    // D-D22: only the details submitted with this request, never the shared customer record.
     contactLinks: buildCustomRequestContactLinks(
-      { email: request.contactEmail ?? customer.email, phoneE164: request.contactPhoneE164 ?? customer.phoneE164 },
-      { firstName: request.contactFirstName ?? customer.firstName, reference: request.reference, itemName: request.itemName, status: request.status },
+      { email: request.contactEmail, phoneE164: request.contactPhoneE164 },
+      { firstName: request.contactFirstName ?? "there", reference: request.reference, itemName: request.itemName, status: request.status },
     ),
   };
 }

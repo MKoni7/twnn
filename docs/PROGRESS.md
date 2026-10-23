@@ -6,7 +6,7 @@ Resume log. Update at the end of every working session: state, evidence, next st
 
 - **Milestones:** M0 ✅ `m0`, M1 ✅ `m1`, M2 ✅ `m2`, M3 ✅ `m3`, M6 ✅ `m6`. M4 built and security-gated (PASS with Lows). M5 built, including the import pipeline (merged 2026-10-23, commit aaa67b0). M7: review flow built; analytics page and dashboard checks not done. M8: storefront design pass done (efae6e7); everything else in M8 is still to do.
 - **Branch:** `m1/foundation` (head: D-D22 custom-request email commit, 2026-10-23), working tree clean. `main` still holds M0. The merge to `main` happens in M8.
-- **Last verified (2026-10-23):** lint and typecheck clean; unit 533 passed; integration 181 passed (after the D-D22 email change). At aaa67b0: build ok; full `pnpm test:e2e` 140 passed, 0 failed (desktop + mobile).
+- **Last verified (2026-10-23):** lint and typecheck clean; unit 533 passed; integration 181 passed (after the D-D22 email and contact-link changes). At aaa67b0: build ok; full `pnpm test:e2e` 140 passed, 0 failed (desktop + mobile).
 - **Owner directive (2026-10-22):** build the full site without stopping. All approvals are pre-granted. Delegated rulings are recorded as D-D* in DECISIONS.md (latest: D-D23) and listed for the owner at the end. **Session-size note (owner, 2026-10-23):** keep sessions short. Start a fresh session per work item and resume from this file.
 - **Local stack:** `pnpm db:start` (Docker) → `pnpm env:local` → `pnpm db:reset` → `pnpm dev`. Seed admin credentials are generated into `.env.local` (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`). After pulling migration changes, run `pnpm db:reset` (0010 was amended and 0011 added on 2026-10-23). Tests share the local DB through the `.db-test.lock` protocol.
 
@@ -14,7 +14,7 @@ Resume log. Update at the end of every working session: state, evidence, next st
 
 1. **Backend Low follow-ups (D-D22)**, owner: backend-builder.
    - ✅ Done 2026-10-23: omit the item name from the custom-request email.
-   - Admin contact links use only the submitted snapshot.
+   - ✅ Done 2026-10-23: admin contact links use only the submitted snapshot.
    - Reveal a customer's live tracking link only on demand, with an audit entry.
    - Clear the review photo cache on takedown.
    - Fuller PII erasure (see D-D22).
@@ -77,6 +77,10 @@ Open items: see "Next step" at the top.
 ### 2026-10-23 (cont.) — D-D22: custom-request email without item name
 
 `customRequestReceived` no longer takes or echoes the free-text item name; the email shows only the reference (D-D22). Unit test now checks first-name escaping; the integration test asserts the item name is absent from html and text. Evidence: lint/typecheck clean; unit 39 files / 533 passed; integration 12 files / 181 passed. No new rulings.
+
+### 2026-10-23 (cont.) — D-D22: contact links from the submitted snapshot only
+
+Admin order and custom-request detail pages build mailto/SMS/WhatsApp links only from the contact details submitted with that order/request; the customer-record fallback is gone (a missing snapshot field means no link; greeting falls back to "there"). Integration test changes the customer record and nulls the request's phone: links keep the snapshot email and drop SMS/WhatsApp. Evidence: lint/typecheck clean; unit 533 passed; integration 12 files / 181 passed. No new rulings.
 
 ### Resume point (2026-10-22, usage limit)
 - Committed: M3 backend data layer, M3 storefront, M4 storefront flows (frontend only), contracts for M3/M4.
