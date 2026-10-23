@@ -1,0 +1,259 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { Fragment, useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import type { ActionResult } from "@/contracts/results";
+import { ResultMessage } from "../action-form";
+import { cad } from "../format";
+import { InternalBadge } from "../fields";
+import { cn } from "@/lib/utils";
+
+type Issue = { field: string; severity: "warning" | "error"; message: string };
+export type ReviewRow = {
+  id: string;
+  rowNumber: number;
+  status: string;
+  selected: boolean;
+  issues: Issue[];
+  normalized: Record<string, string | undefined>;
+  productId: string | null;
+  preview: {
+    acquisitionCents: number;
+    recommendedCents: number;
+    effectiveCents: number;
+    marginCents: number;
+    overridden: boolean;
+    standaloneLogisticsCents: number | null;
+  } | null;
+};
+
+type Act<T> = (input: unknown) => Promise<ActionResult<T>>;
+
+const EDIT_FIELDS: { key: string; label: string; wide?: boolean }[] = [
+  { key: "product_name", label: "Product name", wide: true },
+  { key: "category", label: "Category" },
+  { key: "subcategory", label: "Subcategory" },
+  { key: "quality_tier", label: "Quality tier" },
+  { key: "product_key", label: "Product key" },
+  { key: "cny_cost", label: "CNY cost" },
+  { key: "china_domestic_shipping", label: "CN domestic shipping" },
+  { key: "public_selling_price", label: "Selling price (CAD)" },
+  { key: "comparable_retail", label: "Comparable retail" },
+  { key: "value_tier", label: "Value tier" },
+  { key: "weight_g", label: "Weight (g)" },
+  { key: "bulk_class", label: "Bulk class" },
+  { key: "audience", label: "Audience" },
+  { key: "brand", label: "Brand" },
+  { key: "verified", label: "Verified" },
+  { key: "availability", label: "Availability" },
+  { key: "size_options", label: "Sizes (|)" },
+  { key: "colour_options", label: "Colours (|)" },
+  { key: "supplier", label: "Supplier" },
+  { key: "platform", label: "Platform" },
+  { key: "private_source_url", label: "Source URL", wide: true },
+  { key: "image_refs", label: "Image refs (|)", wide: true },
+  { key: "description", label: "Description", wide: true },
+];
+
+const CHIP: Record<string, string> = {
+  valid: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
+  warning: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
+  error: "bg-red-500/10 text-red-700 dark:text-red-400",
+  published: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
+  skipped: "bg-muted text-muted-foreground",
+};
+
+const input = "w-full rounded-lg border border-input bg-background px-2 py-1 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+
+export function ReviewTable({
+  batchId,
+  rows,
+  open,
+  editRow,
+  selectRows,
+}: {
+  batchId: string;
+  rows: ReviewRow[];
+  /** False once the batch is completed: nothing is editable. */
+  open: boolean;
+  editRow: Act<{ status: string }>;
+  selectRows: Act<{ changed: number }>;
+}) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [editing, setEditing] = useState<string | null>(null);
+  const [result, setResult] = useState<ActionResult<unknown> | null>(null);
+
+  function toggle(row: ReviewRow, selected: boolean) {
+    start(async () => {
+      setResult(await selectRows({ batchId, rowIds: [row.id], selected }));
+      router.refresh();
+    });
+  }
+
+  function save(row: ReviewRow, form: HTMLFormElement) {
+    const data = new FormData(form);
+    const changed: Record<string, string> = {};
+    for (const f of EDIT_FIELDS) {
+      const v = String(data.get(f.key) ?? "").trim();
+      if (v !== (row.normalized[f.key] ?? "")) changed[f.key] = v;
+    }
+    const create = data.get("create_supplier") === "on" ? "yes" : "";
+    if (create !== (row.normalized.create_supplier === "yes" ? "yes" : "")) changed.create_supplier = create;
+    if (Object.keys(changed).length === 0) return setEditing(null);
+    start(async () => {
+      const res = await editRow({ rowId: row.id, normalized: changed });
+      setResult(res);
+      if (res.ok) setEditing(null);
+      router.refresh();
+    });
+  }
+
+  return (
+    <div className="space-y-2">
+      <ResultMessage result={result} />
+      <div className="overflow-x-auto rounded-xl border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-8">Sel</TableHead>
+              <TableHead>#</TableHead>
+              <TableHead>Status</TableHead>
+              <TableHead>Product</TableHead>
+              <TableHead>Category</TableHead>
+              <TableHead>
+                CNY cost <InternalBadge />
+              </TableHead>
+              <TableHead>
+                Acquisition <InternalBadge />
+              </TableHead>
+              <TableHead>Recommended</TableHead>
+              <TableHead>Effective</TableHead>
+              <TableHead>
+                Margin <InternalBadge />
+              </TableHead>
+              <TableHead>Logistics est.</TableHead>
+              <TableHead>Issues</TableHead>
+              <TableHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {rows.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={13} className="py-8 text-center text-muted-foreground">
+                  No rows match.
+                </TableCell>
+              </TableRow>
+            ) : null}
+            {rows.map((r) => {
+              const selectable = open && (r.status === "valid" || r.status === "warning");
+              const p = r.preview;
+              return (
+                <Fragment key={r.id}>
+                  <TableRow className={cn(r.status === "error" && "bg-red-500/5")}>
+                    <TableCell>
+                      <input
+                        type="checkbox"
+                        checked={r.selected}
+                        disabled={!selectable || pending}
+                        onChange={(e) => toggle(r, e.target.checked)}
+                        aria-label={`Select row ${r.rowNumber}`}
+                      />
+                    </TableCell>
+                    <TableCell>{r.rowNumber}</TableCell>
+                    <TableCell>
+                      <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", CHIP[r.status] ?? "bg-muted")}>{r.status}</span>
+                    </TableCell>
+                    <TableCell className="min-w-48">
+                      <div className="font-medium">{r.normalized.product_name || "(no name)"}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {r.normalized.quality_tier ? `${r.normalized.quality_tier} · ` : ""}
+                        {r.normalized.supplier ?? "no supplier"}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      {r.normalized.category}
+                      {r.normalized.subcategory ? ` / ${r.normalized.subcategory}` : ""}
+                    </TableCell>
+                    <TableCell>{r.normalized.cny_cost ? `CNY ${r.normalized.cny_cost}` : "-"}</TableCell>
+                    <TableCell>{p ? cad(p.acquisitionCents) : "-"}</TableCell>
+                    <TableCell>{p ? cad(p.recommendedCents) : "-"}</TableCell>
+                    <TableCell>
+                      {p ? cad(p.effectiveCents) : "-"}
+                      {p?.overridden ? <span className="ml-1 text-xs text-amber-700 dark:text-amber-400">override</span> : null}
+                    </TableCell>
+                    <TableCell>{p ? cad(p.marginCents) : "-"}</TableCell>
+                    <TableCell>{p ? cad(p.standaloneLogisticsCents) : "-"}</TableCell>
+                    <TableCell className="min-w-56 text-xs">
+                      {r.issues.length === 0 ? (
+                        <span className="text-muted-foreground">None</span>
+                      ) : (
+                        <ul className="space-y-0.5">
+                          {r.issues.map((i, n) => (
+                            <li key={n} className={i.severity === "error" ? "text-destructive" : "text-amber-700 dark:text-amber-400"}>
+                              <span className="font-medium">{i.field}:</span> {i.message}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </TableCell>
+                    <TableCell>
+                      {r.productId ? (
+                        <a className="text-sm underline-offset-4 hover:underline" href={`/admin/products/${r.productId}`}>
+                          Open
+                        </a>
+                      ) : open && r.status !== "skipped" ? (
+                        <Button type="button" size="sm" variant="outline" onClick={() => setEditing(editing === r.id ? null : r.id)}>
+                          {editing === r.id ? "Close" : "Edit"}
+                        </Button>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                  {editing === r.id ? (
+                    <TableRow>
+                      <TableCell colSpan={13} className="bg-muted/30">
+                        <form
+                          className="space-y-3"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            save(r, e.currentTarget);
+                          }}
+                        >
+                          <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                            {EDIT_FIELDS.map((f) => (
+                              <label key={f.key} className={cn("flex flex-col gap-1", f.wide && "sm:col-span-2")}>
+                                <span className="text-xs font-medium">{f.label}</span>
+                                {f.key === "description" ? (
+                                  <textarea name={f.key} rows={3} defaultValue={r.normalized[f.key] ?? ""} className={input} />
+                                ) : (
+                                  <input name={f.key} defaultValue={r.normalized[f.key] ?? ""} className={input} />
+                                )}
+                              </label>
+                            ))}
+                            <label className="flex items-center gap-2 text-sm">
+                              <input type="checkbox" name="create_supplier" defaultChecked={r.normalized.create_supplier === "yes"} /> Create this supplier if missing
+                            </label>
+                          </div>
+                          <div className="flex gap-2">
+                            <Button type="submit" size="sm" disabled={pending}>
+                              {pending ? "Saving…" : "Save and re-check"}
+                            </Button>
+                            <Button type="button" size="sm" variant="outline" onClick={() => setEditing(null)}>
+                              Cancel
+                            </Button>
+                          </div>
+                        </form>
+                      </TableCell>
+                    </TableRow>
+                  ) : null}
+                </Fragment>
+              );
+            })}
+          </TableBody>
+        </Table>
+      </div>
+    </div>
+  );
+}

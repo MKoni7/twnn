@@ -36,6 +36,13 @@
       "when": 1792659171983,
       "tag": "0004_pending_uploads",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1792716485997,
+      "tag": "0005_import_images",
+      "breakpoints": true
     }
   ]
 }

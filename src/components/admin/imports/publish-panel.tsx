@@ -1,0 +1,137 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useRef, useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import type { ActionResult } from "@/contracts/results";
+import { ResultMessage } from "../action-form";
+import { CheckField, SelectField } from "../fields";
+
+type Summary = { created: number; updated: number; draftedInstead: number; skipped: number; failed: number; remaining: number; done: boolean };
+type Act<T> = (input: unknown) => Promise<ActionResult<T>>;
+
+/** Select all / clear, publish options and the chunked publish loop (<= 50 rows per call) with progress. */
+export function PublishPanel({
+  batchId,
+  selected,
+  selectable,
+  open,
+  selectAll,
+  publish,
+}: {
+  batchId: string;
+  selected: number;
+  selectable: number;
+  open: boolean;
+  selectAll: Act<{ changed: number }>;
+  publish: Act<Summary>;
+}) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [result, setResult] = useState<ActionResult<unknown> | null>(null);
+  const [running, setRunning] = useState(false);
+  const [total, setTotal] = useState(0);
+  const [totals, setTotals] = useState<Summary | null>(null);
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const stop = useRef(false);
+
+  function setAll(value: boolean) {
+    start(async () => {
+      setResult(await selectAll({ batchId, selected: value }));
+      router.refresh();
+    });
+  }
+
+  async function onPublish(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    const status = data.get("status") === "active" ? "active" : "draft";
+    const updateExisting = data.get("updateExisting") === "on";
+    stop.current = false;
+    setRunning(true);
+    setResult(null);
+    setTotal(selected);
+    const acc: Summary = { created: 0, updated: 0, draftedInstead: 0, skipped: 0, failed: 0, remaining: selected, done: false };
+    setTotals({ ...acc });
+    let guard = 0;
+    try {
+      while (!stop.current && guard++ < 400) {
+        const res = await publish({ batchId, limit: 50, status, updateExisting });
+        if (!res.ok) {
+          setResult(res);
+          break;
+        }
+        const s = res.data;
+        acc.created += s.created;
+        acc.updated += s.updated;
+        acc.draftedInstead += s.draftedInstead;
+        acc.skipped += s.skipped;
+        acc.failed += s.failed;
+        acc.remaining = s.remaining;
+        acc.done = s.done;
+        setTotals({ ...acc });
+        setRemaining(s.remaining);
+        if (s.done) break;
+      }
+    } finally {
+      setRunning(false);
+      router.refresh();
+    }
+  }
+
+  if (!open) return <p className="text-sm text-muted-foreground">This import is finished.</p>;
+
+  const processed = total > 0 && remaining !== null ? Math.max(0, total - remaining) : 0;
+  return (
+    <div className="space-y-3 rounded-xl border p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="text-base font-semibold">Publish</h2>
+        <span className="text-sm text-muted-foreground">
+          {selected} of {selectable} valid or warning rows selected
+        </span>
+        <Button type="button" size="sm" variant="outline" disabled={pending || running} onClick={() => setAll(true)}>
+          Select all valid
+        </Button>
+        <Button type="button" size="sm" variant="outline" disabled={pending || running} onClick={() => setAll(false)}>
+          Clear selection
+        </Button>
+      </div>
+      <form onSubmit={onPublish} className="flex flex-wrap items-end gap-4">
+        <SelectField
+          label="Publish as"
+          name="status"
+          defaultValue="draft"
+          options={[
+            { value: "draft", label: "Draft (review before going live)" },
+            { value: "active", label: "Active, if publish rules pass" },
+          ]}
+          hint="Products that fail a rule (image, weight, brand attestation) are saved as draft with the reason."
+        />
+        <CheckField label="Update existing products" name="updateExisting" hint="Rows whose URL slug matches a product update it; otherwise they are skipped." />
+        <Button type="submit" size="sm" disabled={running || selected === 0}>
+          {running ? "Publishing…" : `Publish ${selected} selected`}
+        </Button>
+        {running ? (
+          <Button type="button" size="sm" variant="outline" onClick={() => (stop.current = true)}>
+            Pause after this chunk
+          </Button>
+        ) : null}
+      </form>
+      {totals ? (
+        <div role="status" className="space-y-1 text-sm">
+          {running || !totals.done ? (
+            <progress className="h-2 w-full" max={total || 1} value={processed} aria-label="Publish progress" />
+          ) : null}
+          <p>
+            {totals.created} created, {totals.updated} updated
+            {totals.draftedInstead ? `, ${totals.draftedInstead} saved as draft instead of active` : ""}
+            {totals.skipped ? `, ${totals.skipped} skipped` : ""}
+            {totals.failed ? `, ${totals.failed} failed` : ""}. {totals.remaining} remaining.
+            {totals.done ? " Done." : ""}
+          </p>
+        </div>
+      ) : null}
+      <ResultMessage result={result} />
+    </div>
+  );
+}
