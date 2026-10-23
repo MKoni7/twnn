@@ -6,3 +6,4 @@ export * from "./customers";
 export * from "./orders";
 export * from "./purchasing";
 export * from "./reviews-imports-email";
+export * from "./import-images";

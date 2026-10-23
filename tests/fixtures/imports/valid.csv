@@ -1,0 +1,4 @@
+product_name,category,subcategory,audience,quality_tier,product_key,cny_cost,china_domestic_shipping,comparable_retail,value_tier,size_options,colour_options,supplier,platform,weight_g,image_refs
+Fixture Linen Tee,Tops,T-shirts,unisex,Standard,fixture-linen-tee,¥58.00,6,45,standard,S|M|L,Sand|Olive,Seed Supplier A (synthetic),taobao,260,
+Fixture Linen Tee,Tops,T-shirts,unisex,Premium,fixture-linen-tee,"1,052.50",8,69,strong_value,S|M|L,Sand|Olive,Seed Supplier A (synthetic),taobao,280,
+Fixture Canvas Tote,Bags,Tote bags,unisex,,,42,5,,basic,,Natural,Seed Supplier A (synthetic),1688,400,

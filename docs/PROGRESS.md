@@ -4,7 +4,7 @@ Resume log. Update at the end of every working session: state, evidence, next st
 
 ## Current state
 
-- **Milestones:** M0 ✅ `m0`, M1 ✅ `m1`, M2 ✅ `m2`, M3 ✅ `m3`. M4 built and security-gated (PASS with Lows). M5 built except the import merge (branch `m5/import`). M7 review flow built. M6 ✅ `m6` (2026-10-23, security gate PASS with Lows).
+- **Milestones:** M0 ✅ `m0`, M1 ✅ `m1`, M2 ✅ `m2`, M3 ✅ `m3`. M4 built and security-gated (PASS with Lows). M5 built, import pipeline merged 2026-10-23. M7 review flow built. M6 ✅ `m6` (2026-10-23, security gate PASS with Lows).
 - **Branch:** `m1/foundation` (all work so far; `main` holds M0). Merge to `main` after M3 or at the next clean gate.
 - **Owner directive (2026-10-22):** build the full site without stopping; all approvals pre-granted; delegated rulings recorded as D-D* in DECISIONS.md and listed for the owner at the end.
 - **Local stack:** `pnpm db:start` (Docker) → `pnpm env:local` → `pnpm db:reset` → `pnpm dev`. Seed admin credentials are generated into `.env.local` (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`).
@@ -37,10 +37,13 @@ Done (on top of the M6 WIP commit a6a1e1f):
 
 Verification evidence (2026-10-23): `pnpm verify` exit 0 — lint clean, typecheck clean, unit 35 files / 408 passed, integration 11 files / 172 passed, build ok (48/48 pages); after the security fixes re-ran lint/typecheck/unit (408)/integration (172) green; full `pnpm test:e2e` 140 passed / 0 failed / 68 skipped (project-specific skips), desktop + mobile.
 
-**Next step:** merge the import pipeline (`m5/import`, see below), then M7 analytics + remaining dashboard checks, then M8.
+**Next step:** M7 analytics + remaining dashboard checks, then M8.
+
+### 2026-10-23 (cont.) — import pipeline merged
+
+`m5/import` (48d6349) merged into `m1/foundation`; its `0005_import_images` migration was dropped and regenerated as `0011_import_images` (identical SQL; default privileges from 0002 already revoke anon/authenticated on new tables); "Imports" added to the admin nav after Products. Evidence: lint/typecheck clean; unit 39 files / 533 passed; integration 12 files / 181 passed; build ok (53/53); full `pnpm test:e2e` 140 passed / 0 failed. The worktree `.claude/worktrees/import-builder` can be removed.
 
 **Other open items:**
-- Import pipeline is on branch `m5/import` (worktree `.claude/worktrees/import-builder`, commit 48d6349, based on 0ca3cbb): merge after M6; its migration `0005_import_images` must be renumbered after `0010` (regenerate with `pnpm db:generate`); add nav link `/admin/imports` under Products.
 - Security re-review Low follow-ups for backend (D-D22): omit item name from custom-request email, admin contact links use only the snapshot, reveal live link on demand with audit, review photo cache on takedown, fuller PII erasure, token key-version byte, order-level 0008 trigger test, token panel `hasEmail` uses `order.contactEmail`, IPv6 /64 rate-limit keys. (`window.location` in `order-token-panel.tsx` during SSR: fixed in M6.)
 - Frontend follow-up (agent stopped before starting): collapsible mobile filters (`<details>`), 44px breadcrumb links, remove the inline font workaround in `store-shell.tsx`. (`MobileMenu` Suspense build break: fixed in M6.)
 - Remaining milestones: M7 analytics page + remaining dashboard checks; M8 (CSP, full security review, full regression, Lighthouse, merge to `main`).
