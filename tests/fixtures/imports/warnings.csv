@@ -1,0 +1,3 @@
+product_name,category,subcategory,audience,brand,cny_cost,public_selling_price,supplier,weight_g,image_refs
+Fixture Mystery Hoodie,Tops,Hoodies,kids,Plainbrand,88.555,9.00,,500,missing-photo.jpg
+Fixture Cap,Accessories,Hats,unisex,,18,,Seed Supplier A (synthetic),90,http://insecure.example.test/cap.jpg
