@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { readLocalPublicFile } from "@/lib/storage";
-import { parsePublicImagePath } from "@/lib/storage/public-path";
+import { parsePublicImagePath, publicCacheControl } from "@/lib/storage/public-path";
 
 // Dev/test file serving for the LOCAL storage adapter's public bucket (ARCHITECTURE §7).
 // With R2 configured the CDN serves images and this route answers 404. The private bucket is
@@ -25,7 +25,7 @@ export async function GET(_request: Request, ctx: { params: Promise<{ path: stri
       "Content-Type": "image/webp",
       "Content-Length": String(body.length),
       "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "public, max-age=31536000, immutable",
+      "Cache-Control": publicCacheControl(key),
     },
   });
 }

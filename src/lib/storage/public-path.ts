@@ -13,3 +13,12 @@ export function parsePublicImagePath(path: string[]): string | null {
   if (!dirs.every((s) => SEGMENT.test(s)) || !FILE.test(file)) return null;
   return [...dirs, file].join("/");
 }
+
+/**
+ * Cache-Control for a public-bucket object. Review photos can be taken down by an admin (D-D22), and a deleted
+ * object stays in CDN/browser caches until it expires, so they get a short lifetime; every other public image
+ * key is random and never reused, so it is immutable.
+ */
+export function publicCacheControl(key: string): string {
+  return key.startsWith("review/") ? "public, max-age=300" : "public, max-age=31536000, immutable";
+}

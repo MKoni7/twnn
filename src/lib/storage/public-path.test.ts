@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePublicImagePath } from "./public-path";
+import { parsePublicImagePath, publicCacheControl } from "./public-path";
 
 const id = "0b6f5f1e-9c3a-4d0e-8a57-1f2b3c4d5e6f";
 
@@ -25,5 +25,12 @@ describe("parsePublicImagePath", () => {
     [["C:", id, "400.webp"]],
   ])("rejects %j", (path) => {
     expect(parsePublicImagePath(path)).toBeNull();
+  });
+});
+
+describe("publicCacheControl", () => {
+  it("keeps review photos short-lived so a takedown expires cached copies (D-D22)", () => {
+    expect(publicCacheControl(`review/${id}/400.webp`)).toBe("public, max-age=300");
+    expect(publicCacheControl(`product/${id}/400.webp`)).toBe("public, max-age=31536000, immutable");
   });
 });

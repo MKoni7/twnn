@@ -1,6 +1,7 @@
 import "server-only";
 import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { publicCacheControl } from "./public-path";
 import { assertSafeKey, type ObjectStorage } from "./types";
 
 type R2Config = {
@@ -22,7 +23,7 @@ export function createR2Storage(config: R2Config): ObjectStorage {
     async put(bucket, key, body, { contentType }) {
       assertSafeKey(key);
       await client.send(
-        new PutObjectCommand({ Bucket: config.buckets[bucket], Key: key, Body: body, ContentType: contentType, CacheControl: bucket === "public" ? "public, max-age=31536000, immutable" : "private, no-store" }),
+        new PutObjectCommand({ Bucket: config.buckets[bucket], Key: key, Body: body, ContentType: contentType, CacheControl: bucket === "public" ? publicCacheControl(key) : "private, no-store" }),
       );
     },
     async getSignedUrl(bucket, key, options) {
