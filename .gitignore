@@ -57,3 +57,6 @@ exports/
 
 # Local coordination lock for agents sharing the Supabase local DB
 .db-test.lock
+
+# Agent git worktrees
+.claude/worktrees/

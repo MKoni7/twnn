@@ -23,8 +23,14 @@ const ti = input.tool_input ?? {};
 const projectDir = process.env.CLAUDE_PROJECT_DIR || input.cwd || process.cwd();
 const isSubagent = Boolean(input.agent_type || input.agent_id);
 
+// Paths inside an agent worktree (.claude/worktrees/<name>/...) are judged relative to
+// that worktree's root, so `src/**` there is not mistaken for orchestrator-owned `.claude/**`.
 const rel = (p) =>
-  path.relative(projectDir, path.resolve(projectDir, p)).split(path.sep).join("/");
+  path
+    .relative(projectDir, path.resolve(projectDir, p))
+    .split(path.sep)
+    .join("/")
+    .replace(/^\.claude\/worktrees\/[^/]+\//, "");
 
 function block(reason) {
   process.stderr.write(`Blocked by .claude/hooks/protect-files.mjs: ${reason}\n`);
