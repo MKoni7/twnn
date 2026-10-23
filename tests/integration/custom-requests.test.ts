@@ -430,6 +430,16 @@ describe("custom request admin workflow", () => {
     expect(detail.contactLinks.mailto).toContain(encodeURIComponent(email));
     expect(detail.contactLinks.sms).toContain("sms:+16135550120");
     expect(detail.contactLinks.whatsapp).toContain("https://wa.me/16135550120");
+
+    // D-D22: links come only from the submitted snapshot, never from the (later-changed) customer record.
+    const other = `${PREFIX}-${uniq()}@example.test`;
+    await db.update(schema.customers).set({ email: other, emailNormalized: other, phoneE164: `+1613555${String(Date.now()).slice(-4)}` }).where(eq(schema.customers.id, detail.customer.id));
+    await db.update(schema.customRequests).set({ contactPhoneE164: null }).where(eq(schema.customRequests.id, row.id));
+    const after = (await getCustomRequest(row.id))!;
+    expect(after.contactLinks.mailto).toContain(encodeURIComponent(email));
+    expect(after.contactLinks.mailto).not.toContain(encodeURIComponent(other));
+    expect(after.contactLinks.sms).toBeNull();
+    expect(after.contactLinks.whatsapp).toBeNull();
     expect(await getCustomRequest("not-a-uuid")).toBeNull();
     expect(await getCustomRequest(randomUUID())).toBeNull();
   });

@@ -148,10 +148,10 @@ export async function getAdminOrder(number: number) {
     expiryDays: settings.data.quotes.expiryDays,
     /** Fields where the contact submitted with this order differs from the customer record (D-D18); empty when equal. */
     contactDifferences: snapshotDifferences(order, customer),
-    // The details submitted with THIS order are what the customer expects to be contacted on.
+    // D-D22: only the details submitted with THIS order, never the shared customer record.
     contactLinks: buildContactLinks(
-      { email: order.contactEmail ?? customer.email, phoneE164: order.contactPhoneE164 ?? customer.phoneE164 },
-      { firstName: order.contactFirstName ?? customer.firstName, orderNumber: order.number, status, totalCents: displayTotal },
+      { email: order.contactEmail, phoneE164: order.contactPhoneE164 },
+      { firstName: order.contactFirstName ?? "there", orderNumber: order.number, status, totalCents: displayTotal },
     ),
   };
 }
