@@ -52,7 +52,10 @@ export const QuoteCartInput = z.strictObject({
 });
 
 /** Letters, marks, spaces, apostrophes, dots and hyphens only — no URLs or emails (security review M4: names appear in emails). */
-const personName = requiredText(LIMITS.nameMax).regex(/^[\p{L}\p{M}' .-]+$/u, "Use letters only");
+const personName = requiredText(LIMITS.nameMax)
+  .regex(/^[\p{L}\p{M}' .-]+$/u, "Use letters only")
+  // No domain-like text (e.g. "www.evil-pay.com"): a dot must be followed by a space or the end (D-D22).
+  .refine((v) => !/\.(?=\S)/u.test(v), "Use letters only");
 
 export const ContactInput = z
   .strictObject({

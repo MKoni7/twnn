@@ -50,6 +50,12 @@ describe("public inputs reject client-supplied money", () => {
     expect(CartLineInput.safeParse({ ...line, quantity: 21 }).success).toBe(false);
     expect(ContactInput.safeParse({ ...contact, email: undefined }).success).toBe(false);
     expect(ContactInput.safeParse({ ...contact, preferredContact: "sms" }).success).toBe(false);
+    for (const ok of ["Mary-Jane", "O'Brien Jr.", "J. R.", "José", "Nguyễn"]) {
+      expect(ContactInput.safeParse({ ...contact, firstName: ok }).success, ok).toBe(true);
+    }
+    for (const bad of ["www.evil-pay.com", "evil.com", "Ada1", "a@b", "x/y"]) {
+      expect(ContactInput.safeParse({ ...contact, firstName: bad }).success, bad).toBe(false);
+    }
   });
 
   it("only accepts 43-char base64url tokens and internal admin redirects", () => {
