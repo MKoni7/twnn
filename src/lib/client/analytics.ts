@@ -18,11 +18,22 @@ export function stripTokenParam(value: string): string {
 }
 
 /**
- * PostHog `sanitize_properties`: for a known event keeps only keys in its schema; for anything else
- * (e.g. $pageview) keeps only URL properties with `t` stripped. Unknown properties are dropped.
+ * PostHog system properties that ingestion needs and that carry no PII, private data or tokens of ours
+ * (checked against posthog-js 1.438): `token` is the public project key (request `api_key` is derived from
+ * the first event's `properties.token`, and posthog-js drops the event if a before_send hook removes it);
+ * `distinct_id` is a random anonymous id (persistence is memory, so a fresh one per page load); the rest
+ * are library identification and the per-event dedup id / timestamp. Everything else is dropped.
+ */
+const SYSTEM_PROPS = new Set(["token", "distinct_id", "$lib", "$lib_version", "$insert_id", "$time"]);
+
+/**
+ * Builds the properties that may leave the browser. A known event keeps its schema keys; any other event
+ * (e.g. $pageview) keeps only URL properties with `t` stripped. Both also keep the SYSTEM_PROPS allow-list.
+ * Every other property is dropped.
  */
 export function sanitizeProperties(properties: Record<string, unknown>, eventName?: string): Record<string, unknown> {
   const out: Record<string, unknown> = {};
+  for (const key of SYSTEM_PROPS) if (key in properties) out[key] = properties[key];
   const schema = eventName && eventName in ANALYTICS_EVENTS ? ANALYTICS_EVENTS[eventName as AnalyticsEventName] : undefined;
   if (schema) {
     for (const key of Object.keys(schema.shape)) if (key in properties) out[key] = properties[key];
@@ -32,6 +43,15 @@ export function sanitizeProperties(properties: Record<string, unknown>, eventNam
     if (URL_PROPS.has(key) && typeof value === "string") out[key] = stripTokenParam(value);
   }
   return out;
+}
+
+/** PostHog `before_send` body: sanitises `properties` and removes the top-level `$set` / `$set_once`. */
+export function sanitizeEvent<E extends { event?: string; properties?: Record<string, unknown> }>(event: E | null): E | null {
+  if (!event) return null;
+  const { $set: _set, $set_once: _setOnce, ...rest } = event as E & { $set?: unknown; $set_once?: unknown };
+  void _set;
+  void _setOnce;
+  return { ...(rest as unknown as E), properties: sanitizeProperties(event.properties ?? {}, event.event) };
 }
 
 let started = false;
@@ -49,9 +69,6 @@ export async function initAnalytics(): Promise<void> {
     capture_pageview: true,
     disable_session_recording: true,
     // before_send sees the final event payload (including $set / $set_once), unlike sanitize_properties.
-    before_send: (event) => {
-      if (!event) return null;
-      return { ...event, properties: sanitizeProperties(event.properties ?? {}, event.event) as typeof event.properties, $set: undefined, $set_once: undefined };
-    },
+    before_send: (event) => sanitizeEvent(event),
   });
 }
