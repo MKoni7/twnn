@@ -46,6 +46,8 @@ Seed a supplier named `CANARY_SUPPLIER_7f3a`, source URL `https://canary.invalid
 7. Import 500-row fixture → review → publish → products visible on storefront.
 8. Accessibility smoke: `@axe-core/playwright` on key pages, no serious/critical violations.
 
+**Analytics in E2E.** PostHog is a no-op unless `NEXT_PUBLIC_POSTHOG_KEY` is set at build time, so E2E runs against `pnpm build:e2e` (fake key `phc_e2e_fake`, `NEXT_PUBLIC_POSTHOG_HOST=/ingest`), not `pnpm build`. `playwright.config.ts` starts `next start` with the key and `POSTHOG_PROXY_TARGET` blanked, so the `/ingest` proxy answers 404 and nothing reaches PostHog. Analytics specs intercept `/ingest` in the browser (`tests/support/posthog-capture.ts`, which also blocks `*.posthog.com` and undoes posthog-js's headless-browser detection). `analytics.spec.ts` fails with instructions if the running build lacks the fake key.
+
 ## 6. Milestone gates
 
 A milestone is accepted only when, with output recorded in [PROGRESS.md](PROGRESS.md):

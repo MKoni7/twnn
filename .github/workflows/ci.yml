@@ -37,7 +37,8 @@ jobs:
       - run: pnpm db:seed
       - run: pnpm test:integration
 
-      - run: pnpm build
+      # Same as pnpm build plus a fake PostHog key, so the analytics specs can check payloads (TESTING.md).
+      - run: pnpm build:e2e
       - name: Install Playwright browser
         run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
