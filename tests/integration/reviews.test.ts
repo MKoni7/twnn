@@ -337,7 +337,9 @@ describe("moderation: visible publicly only after approval, with Verified Purcha
     expect(entry).toMatchObject({ productName: item.productName, orderNumber: o.number, displayName: "Lena P." });
     expect(entry.images).toHaveLength(2);
     for (const i of imgs) expect(await getStorage().get("public", `${i.storageKey}/800.webp`)).toBeNull();
-    expect(await getReviewDashboardCount()).toBe((await sql`select count(*)::int as n from reviews where status = 'pending'`)[0]!.n);
+    const pendingDirect = (await sql`select count(*)::int as n from reviews where status = 'pending'`)[0]!.n as number;
+    expect(pendingDirect).toBeGreaterThanOrEqual(1);
+    expect(await getReviewDashboardCount()).toBe(pendingDirect);
 
     const approved = await moderateReview(session, { id: rev!.id, decision: "approve" });
     expect(approved).toEqual({ status: "approved", productId: item.productId });
