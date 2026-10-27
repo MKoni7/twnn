@@ -28,10 +28,14 @@ Resume log. Update at the end of every working session: state, evidence, next st
 4. ✅ **M8 local** — tagged `m8` 2026-10-27: CSP (D-D26), security review PASS + fixes (D-D28), Zod jitless, D-D29, full regression, Lighthouse, merge to `main`. No deploys.
 5. ✅ **Final owner report** — docs/OWNER_REPORT.md (D-D1…D-D29, open choices, owner-only actions).
 6. ✅ **Housekeeping** — merged worktrees removed.
-7. **Optional next (no owner input needed):** product-page metadata in `<head>` (Lighthouse SEO 91; `generateMetadata` is dynamic under cacheComponents); trim unused shared JS (re-measure on a Vercel preview first); Low: verify analytics events survive full-page GET navigations.
+7. ✅ Product-page metadata in `<head>` (D-D30, 2026-10-27; full e2e 185 passed / 0 failed). **Optional next (no owner input needed):** trim unused shared JS (re-measure on a Vercel preview first); Low: verify analytics events survive full-page GET navigations.
 8. **Waiting on the owner:** everything in OWNER_REPORT.md §3–4 (accounts, keys, domain, staging, legal text, visual approval, production deploy).
 
 ## Session log
+### 2026-10-27 — product metadata in head (D-D30)
+
+Branch `fix/product-metadata`: `generateStaticParams` prerenders the 48 newest products so title/description land in `<head>` (Lighthouse SEO 91 → fix); tests loosen the duplicate-noindex check and add raw-HTML head + admin-rename regressions. Evidence: lint/typecheck/unit 563 ok; build:e2e ok (18 product paths prerendered); full e2e 185 passed / 0 failed / 71 skipped. Fast-forwarded into `main`.
+
 ### 2026-10-27 — M7 and M8 (local) finished
 
 Analytics page merged (bded1fd); M7 tests (dashboard vs SQL, PostHog payloads, CSP, analytics smoke) c2b0c1b; tag `m7`. Security review PASS; Medium fixes (PostHog proxy as filtering Route Handler, flags off, `t` masking) and Lows merged c1401f9 (D-D28). CSP eval violation fixed with client-side Zod jitless; `q` dropped from analytics URLs (D-D29) 973198f. Final regression and Lighthouse as in Current state. Owner report written.

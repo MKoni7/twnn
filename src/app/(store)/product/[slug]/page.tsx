@@ -7,9 +7,20 @@ import { LIMITS } from "@/contracts/inputs";
 import { AUDIENCE_LABEL } from "@/components/store/format";
 import { ProductPurchase } from "@/components/store/product-purchase";
 import { ReviewList } from "@/components/store/review-list";
-import { getProductBySlug, getStorefrontSettings, listApprovedReviews } from "@/server/public";
+import { getProductBySlug, getStorefrontSettings, listApprovedReviews, listFeaturedProducts } from "@/server/public";
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+// D-LH1: params are request-time data under cacheComponents, so generateMetadata that awaits them is streamed into the
+// body (after </head>) and non-JS crawlers / Lighthouse miss title and description. Listing slugs here makes params
+// known at build time, so metadata resolves in the prerender and lands in <head>. The newest 48 active products are
+// prerendered; any other slug is rendered on first visit (metadata streams once) and then cached like the rest.
+// Edits stay live: every read below is a cached public query tagged "catalogue", which admin mutations revalidate.
+export async function generateStaticParams() {
+  const products = await listFeaturedProducts(48);
+  // Cache Components rejects an empty list; a slug that fails SLUG renders the 404 UI.
+  return products.length > 0 ? products.map((p) => ({ slug: p.slug })) : [{ slug: "__placeholder__" }];
+}
 
 export async function generateMetadata({ params }: PageProps<"/product/[slug]">): Promise<Metadata> {
   const { slug } = await params;
@@ -22,8 +33,10 @@ export async function generateMetadata({ params }: PageProps<"/product/[slug]">)
   };
 }
 
-// Params and product data are request-time, so they sit behind Suspense (cacheComponents). The prerendered shell is
-// committed before notFound() runs, so an unknown slug renders the 404 UI (with noindex) under a 200 status.
+// The 48 newest slugs are prerendered via generateStaticParams, so their metadata is in <head>. Any other slug renders
+// on first visit (params stay behind Suspense) and is then cached. An unknown slug shows the not-found UI with noindex
+// and settles on a 404 status after the first request (the first can be a 200 shell). After an admin edit a prerendered
+// page shows one stale-while-revalidate view before the fresh one (D-D30); prices are recomputed server-side at quote.
 export default function Page(props: PageProps<"/product/[slug]">) {
   return (
     <Suspense fallback={<div aria-hidden className="min-h-[60vh]" />}>

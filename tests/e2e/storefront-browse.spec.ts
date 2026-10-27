@@ -280,7 +280,12 @@ test.describe("product page", () => {
   test("unknown product slug renders a not-found page without a purchase panel", async ({ page }) => {
     await page.goto("/product/does-not-exist");
     await expect(page.getByRole("button", { name: "Add to request" })).toHaveCount(0);
-    await expect(page.locator('head meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    // A real 404 can carry more than one robots meta (the server head and the not-found boundary); each must say noindex.
+    // The tag can arrive after load (streamed metadata is moved into <head> by script), so wait for the first one.
+    await expect(page.locator('head meta[name="robots"]').first()).toHaveAttribute("content", /noindex/);
+    const robots = await page.locator('head meta[name="robots"]').evaluateAll((els) => els.map((e) => e.getAttribute("content") ?? ""));
+    expect(robots.length).toBeGreaterThanOrEqual(1);
+    for (const content of robots) expect(content).toContain("noindex");
   });
 });
 
