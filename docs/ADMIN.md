@@ -65,7 +65,7 @@ Pending queue with photos (private), approve/reject, approved list; approval cop
 
 ## Analytics
 
-V1: internal business reports from Postgres (orders by status, revenue, expected vs actual profit by month, average logistics margin, top products, conversion request→paid) plus a link to PostHog for funnel/traffic. No vanity or fabricated metrics.
+V1: internal business reports from Postgres (orders by status, revenue, expected vs actual profit by month, average logistics margin, top products, conversion request→paid) plus a link to PostHog for funnel/traffic. No vanity or fabricated metrics. Metric definitions: D-D27.
 
 ## Settings
 
