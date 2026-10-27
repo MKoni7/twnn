@@ -12,9 +12,6 @@ function originOf(value: string | undefined): string | undefined {
   }
 }
 
-// PostHog goes through the same-origin /ingest proxy unless NEXT_PUBLIC_POSTHOG_HOST points elsewhere.
-const POSTHOG_INGEST = process.env.POSTHOG_PROXY_TARGET || "https://us.i.posthog.com";
-const POSTHOG_ASSETS = POSTHOG_INGEST.replace("://us.i.", "://us-assets.i.").replace("://eu.i.", "://eu-assets.i.");
 const TURNSTILE = "https://challenges.cloudflare.com";
 
 // Header-based CSP (D-D26): nonces would force dynamic rendering, which PPR/cacheComponents rules out.
@@ -47,14 +44,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
-  // PostHog's /ingest endpoints use trailing slashes; keep them as sent.
+  // PostHog posts to /ingest/e/ (trailing slash); the /ingest route handler needs the path as sent, not a 308.
   skipTrailingSlashRedirect: true,
-  async rewrites() {
-    return [
-      { source: "/ingest/static/:path*", destination: `${POSTHOG_ASSETS}/static/:path*` },
-      { source: "/ingest/:path*", destination: `${POSTHOG_INGEST}/:path*` },
-    ];
-  },
   turbopack: {
     rules: {
       "*.css": {

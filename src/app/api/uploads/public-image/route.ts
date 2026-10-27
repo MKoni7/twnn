@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { ImageError } from "@/lib/images/process";
 import { logger } from "@/lib/logger";
 import { ipRateKey, RATE_LIMITS, rateLimit } from "@/lib/rate-limit";
-import { getClientIp } from "@/lib/request";
+import { getClientIp, originHost } from "@/lib/request";
 import { purgeExpiredUploads, storePendingImage } from "@/server/services/uploads";
 
 // Admin product image upload (SECURITY §6, D-23): admin only, multipart, <= LIMITS.imageBytesMax,
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
 
   // Cookies are SameSite=Lax; also refuse cross-origin form posts outright.
   const origin = request.headers.get("origin");
-  if (origin && new URL(origin).host !== new URL(request.url).host) return json({ error: "Forbidden." }, 403);
+  if (origin && originHost(origin) !== new URL(request.url).host) return json({ error: "Forbidden." }, 403);
 
   const limit = await rateLimit({ ...RATE_LIMITS.adminUpload, key: ipRateKey(getClientIp(request.headers)) });
   if (!limit.allowed) return json({ error: "Too many uploads. Try again later." }, 429);

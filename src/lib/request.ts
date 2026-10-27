@@ -3,6 +3,15 @@ import { serverEnv } from "./env";
 
 export const UNKNOWN_IP = "unknown";
 
+/** Host of an Origin header; null for the literal "null" origin or a malformed value, which callers treat as cross-origin. */
+export function originHost(origin: string): string | null {
+  try {
+    return new URL(origin).host;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Client IP for rate limiting and audit hashes (L-2). Preference order:
  * 1. `x-vercel-forwarded-for` (set by Vercel's edge; not client-controllable there),

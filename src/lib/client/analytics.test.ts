@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { sanitizeEvent, sanitizeProperties, stripTokenParam } from "./analytics";
 
 const SYSTEM = {
@@ -83,5 +83,35 @@ describe("sanitizeEvent (before_send)", () => {
 
   it("returns null for a null event", () => {
     expect(sanitizeEvent(null)).toBeNull();
+  });
+});
+
+describe("initAnalytics", () => {
+  it("disables the requests that bypass before_send and token-bearing persisted URL info", async () => {
+    vi.resetModules();
+    vi.stubEnv("NEXT_PUBLIC_POSTHOG_KEY", "phc_publicprojectkey");
+    vi.stubGlobal("window", { location: { pathname: "/catalog" } });
+    const init = vi.fn();
+    vi.doMock("posthog-js", () => ({ default: { init } }));
+    try {
+      const { initAnalytics } = await import("./analytics");
+      await initAnalytics();
+      expect(init).toHaveBeenCalledTimes(1);
+      const config = init.mock.calls[0]![1] as Record<string, unknown>;
+      expect(config).toMatchObject({
+        api_host: "/ingest",
+        persistence: "memory",
+        advanced_disable_flags: true,
+        mask_personal_data_properties: true,
+        custom_personal_data_properties: ["t"],
+        save_referrer: false,
+        save_campaign_params: false,
+      });
+      expect(typeof config.before_send).toBe("function");
+    } finally {
+      vi.doUnmock("posthog-js");
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 });

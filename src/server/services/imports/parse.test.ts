@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { deflateRawSync } from "node:zlib";
 import ExcelJS from "exceljs";
 import { describe, expect, it } from "vitest";
 import { LIMITS } from "@/contracts/inputs";
 import { InputError } from "../common";
 import { build500Csv, build500Xlsx, buildFormulaXlsx } from "../../../../tests/fixtures/imports/generate";
-import { assertZipSane, detectFileType, parseImportFile } from "./parse";
+import { assertZipInflatesSanely, assertZipSane, detectFileType, parseImportFile } from "./parse";
 
 const fixture = (name: string) => new Uint8Array(readFileSync(join(process.cwd(), "tests", "fixtures", "imports", name)));
 const enc = (s: string) => new TextEncoder().encode(s);
@@ -111,6 +112,56 @@ describe("XLSX parsing", () => {
     eocd.writeUInt16LE(1, 10);
     eocd.writeUInt32LE(0, 16); // central directory at offset 0
     expect(() => assertZipSane(Buffer.concat([cd, eocd]))).toThrow(/unreasonable/);
+  });
+});
+
+/** One-entry zip whose central directory claims `declared` bytes regardless of what `payload` inflates to. */
+function craftZip(payload: Buffer, method: 0 | 8, declared: number): Buffer {
+  const name = Buffer.from("xl/sheet.xml");
+  const lh = Buffer.alloc(30);
+  lh.writeUInt32LE(0x04034b50, 0);
+  lh.writeUInt16LE(method, 8);
+  lh.writeUInt32LE(payload.length, 18);
+  lh.writeUInt32LE(declared, 22);
+  lh.writeUInt16LE(name.length, 26);
+  const cd = Buffer.alloc(46);
+  cd.writeUInt32LE(0x02014b50, 0);
+  cd.writeUInt16LE(method, 10);
+  cd.writeUInt32LE(payload.length, 20);
+  cd.writeUInt32LE(declared, 24);
+  cd.writeUInt16LE(name.length, 28);
+  cd.writeUInt32LE(0, 42);
+  const body = Buffer.concat([lh, name, payload]);
+  const eocd = Buffer.alloc(22);
+  eocd.writeUInt32LE(0x06054b50, 0);
+  eocd.writeUInt16LE(1, 8);
+  eocd.writeUInt16LE(1, 10);
+  eocd.writeUInt32LE(cd.length + name.length, 12);
+  eocd.writeUInt32LE(body.length, 16);
+  return Buffer.concat([body, cd, name, eocd]);
+}
+
+describe("zip bomb guard on actual inflated size", () => {
+  const ZEROS = Buffer.alloc(3 * 1024 * 1024);
+
+  it("passes the declared-size check but rejects an entry that inflates past the cap", async () => {
+    const bomb = craftZip(deflateRawSync(ZEROS), 8, 100); // claims 100 bytes, inflates to 3 MiB
+    expect(() => assertZipSane(bomb)).not.toThrow();
+    await expect(assertZipInflatesSanely(bomb, 1024 * 1024)).rejects.toThrow(/unreasonable/);
+  });
+
+  it("caps the total across entries and accepts honest archives under the cap", async () => {
+    const honest = craftZip(deflateRawSync(Buffer.alloc(1000)), 8, 1000);
+    await expect(assertZipInflatesSanely(honest, 1024 * 1024)).resolves.toBeUndefined();
+    await expect(assertZipInflatesSanely(honest, 999)).rejects.toThrow(/unreasonable/);
+  });
+
+  it("rejects stored entries over the cap, corrupt deflate data and unknown methods", async () => {
+    await expect(assertZipInflatesSanely(craftZip(ZEROS, 0, 5), 1024 * 1024)).rejects.toThrow(/unreasonable/);
+    await expect(assertZipInflatesSanely(craftZip(Buffer.from("not deflate data at all"), 8, 5))).rejects.toBeInstanceOf(InputError);
+    const odd = craftZip(Buffer.from("x"), 0, 1);
+    odd.writeUInt16LE(99, odd.length - 22 - 46 - "xl/sheet.xml".length + 10);
+    await expect(assertZipInflatesSanely(odd)).rejects.toBeInstanceOf(InputError);
   });
 });
 
