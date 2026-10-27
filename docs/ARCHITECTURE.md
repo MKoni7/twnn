@@ -131,9 +131,9 @@ Route-level `error.tsx` / `not-found.tsx` exist for store and admin separately.
 ## 11. Analytics (PostHog)
 
 - Loaded only on the storefront; **never** on admin routes.
-- Reverse-proxied through Next.js rewrites (`/ingest/*`).
+- Reverse-proxied through Next.js rewrites (`/ingest/*` → `POSTHOG_PROXY_TARGET`, default US cloud) unless `NEXT_PUBLIC_POSTHOG_HOST` is set.
 - Persistence `memory` (cookieless) until the visitor consents; consent approach and policy text are **OPEN** (see DECISIONS.md D-O6).
-- `sanitize_properties` strips the `t` query param and any PII; events carry IDs/slugs/categories only, never prices from private fields, supplier data, names, emails or phones.
+- `before_send` (`sanitizeEvent`) keeps only the event's schema keys plus the PostHog system keys ingestion needs (`token`, `distinct_id`, `$lib`, `$lib_version`, `$insert_id`, `$time`), strips the `t` query param from URLs and removes `$set`/`$set_once`; events carry IDs/slugs/categories only, never prices from private fields, supplier data, names, emails or phones.
 - V1 events (handoff §57): `product_viewed`, `wishlist_added`, `request_started`, `request_submitted`, `custom_request_submitted`, `quality_tier_selected`, `filter_used`, `order_tracking_viewed`, `review_submitted`. Property schemas are defined in `src/contracts/analytics.ts`.
 
 ## 12. Email

@@ -78,7 +78,7 @@ Applies to custom-request images, review images, admin product images, warehouse
 
 ## 8. HTTP security headers
 
-Set in `next.config` / `src/proxy.ts`: `Content-Security-Policy` (self + R2 CDN host + Turnstile + PostHog proxy + Sentry; nonces for inline scripts), `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (overridden to `no-referrer` on `/order/*`), `Permissions-Policy` minimal, `frame-ancestors 'none'`.
+Set in `next.config` / `src/proxy.ts`: `Content-Security-Policy` (self + R2 CDN host + Turnstile + PostHog + Sentry; header-based with `'unsafe-inline'` scripts because nonces are incompatible with PPR — D-D26), `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (overridden to `no-referrer` on `/order/*`), `Permissions-Policy` minimal, `frame-ancestors 'none'`.
 
 ## 9. Import SSRF guard
 
