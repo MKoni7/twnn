@@ -90,3 +90,4 @@ Explicitly **out of V1** (handoff §61): customer accounts, loyalty, referrals, 
 | [REQUIREMENTS_MATRIX.md](REQUIREMENTS_MATRIX.md) | Every handoff section → status → milestone → verification |
 | [DECISIONS.md](DECISIONS.md) | Decision log (ADRs) and open decisions |
 | [PROGRESS.md](PROGRESS.md) | Current state; where to resume |
+| [OWNER_REPORT.md](OWNER_REPORT.md) | Decisions made on the owner's behalf, open choices, owner-only launch actions |

@@ -4,10 +4,10 @@ Resume log. Update at the end of every working session: state, evidence, next st
 
 ## Current state
 
-- **Milestones:** M0 ✅ `m0`, M1 ✅ `m1`, M2 ✅ `m2`, M3 ✅ `m3`, M6 ✅ `m6`. M4 built and security-gated (PASS with Lows). M5 built, including the import pipeline (merged 2026-10-23, commit aaa67b0). M7: review flow built; analytics page and dashboard checks not done. M8: storefront design pass done (efae6e7); everything else in M8 is still to do.
-- **Branch:** `m1/foundation` (head: D-D22 custom-request email commit, 2026-10-23), working tree clean. `main` still holds M0. The merge to `main` happens in M8.
-- **Last verified (2026-10-23):** lint and typecheck clean; unit 537 passed; integration 181 passed (after the D-D22 follow-ups). At aaa67b0: build ok; full `pnpm test:e2e` 140 passed, 0 failed (desktop + mobile).
-- **Owner directive (2026-10-22):** build the full site without stopping. All approvals are pre-granted. Delegated rulings are recorded as D-D* in DECISIONS.md (latest: D-D25) and listed for the owner at the end. **Session-size note (owner, 2026-10-23):** keep sessions short. Start a fresh session per work item and resume from this file.
+- **Milestones:** M0 ✅ `m0`, M1 ✅ `m1`, M2 ✅ `m2`, M3 ✅ `m3`, M4 and M5 built + security-gated (untagged), M6 ✅ `m6`, M7 ✅ `m7` (2026-10-27), M8 local work ✅ `m8` (2026-10-27): CSP, full security review PASS (Mediums fixed), full regression, Lighthouse. M8 criteria 2–4 (E2E against staging, owner approval of the visual direction, launch checklist) wait on the owner; see docs/OWNER_REPORT.md.
+- **Branch:** `m1/foundation`, fast-forwarded into `main` on 2026-10-27 (tag `m8`). Continue on a new branch per task (`m9/<topic>` or `fix/<topic>`).
+- **Last verified (2026-10-27, 973198f):** `pnpm verify` ok (unit 563, integration 196, build ok); `pnpm build:e2e` + full `pnpm test:e2e` 183 passed / 0 failed / 69 skipped (desktop-only guards). E2E now needs `pnpm build:e2e` (fake PostHog key), not `pnpm build`.
+- **Owner directive (2026-10-22):** build the full site without stopping. All approvals are pre-granted. Delegated rulings are recorded as D-D* in DECISIONS.md (latest: D-D29) and listed for the owner at the end. **Session-size note (owner, 2026-10-23):** keep sessions short. Start a fresh session per work item and resume from this file.
 - **Local stack:** `pnpm db:start` (Docker) → `pnpm env:local` → `pnpm db:reset` → `pnpm dev`. Tracking links stored before 2026-10-23 (D-D25 format change) show as unrecoverable until regenerated; `pnpm db:reset` clears them. Seed admin credentials are generated into `.env.local` (`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD`). After pulling migration changes, run `pnpm db:reset` (0010 was amended and 0011 added on 2026-10-23). Integration and e2e global setups reset the shared local DB; never run two DB suites at once (the `.db-test.lock` name is only a convention between sessions, nothing in code enforces it).
 
 ## Next step: remaining work, in order
@@ -24,18 +24,18 @@ Resume log. Update at the end of every working session: state, evidence, next st
    - ✅ Done 2026-10-23: rate-limit IPv6 clients by /64 key.
    - Already fixed in M6: the order-token-panel `window`/SSR issue.
 2. ✅ **Frontend follow-ups** — done 2026-10-27 (e79bc39): collapsible mobile filters, 44px breadcrumbs, inline font removed.
-3. **M7 remainder:** the analytics page and the remaining dashboard checks. See IMPLEMENTATION_PLAN.md § M7 for the acceptance criteria, then tag `m7`.
-4. **M8:**
-   - ✅ Content Security Policy — header-based (D-D26), e30b577; PostHog `/ingest` proxy added.
-   - Full security review (security-reviewer).
-   - Full regression (`pnpm verify` and full `pnpm test:e2e`).
-   - Lighthouse.
-   - Merge `m1/foundation` → `main` and tag `m8`.
-   - No deploys: production deploys stay with the owner.
-5. **Final owner report:** list every approval made on the owner's behalf (all OWNER-DELEGATED / D-D* entries in DECISIONS.md, D-D1…D-D25). Also list the owner-only actions: external accounts, real credentials, paid services, production deploy. The owner can then flag anything they dislike.
-6. **Housekeeping:** remove the merged worktree `.claude/worktrees/import-builder` (branch `m5/import` is merged).
+3. ✅ **M7** — tagged `m7` 2026-10-27 (Analytics page, dashboard counts = SQL, PostHog payload e2e).
+4. ✅ **M8 local** — tagged `m8` 2026-10-27: CSP (D-D26), security review PASS + fixes (D-D28), Zod jitless, D-D29, full regression, Lighthouse, merge to `main`. No deploys.
+5. ✅ **Final owner report** — docs/OWNER_REPORT.md (D-D1…D-D29, open choices, owner-only actions).
+6. ✅ **Housekeeping** — merged worktrees removed.
+7. **Optional next (no owner input needed):** product-page metadata in `<head>` (Lighthouse SEO 91; `generateMetadata` is dynamic under cacheComponents); trim unused shared JS (re-measure on a Vercel preview first); Low: verify analytics events survive full-page GET navigations.
+8. **Waiting on the owner:** everything in OWNER_REPORT.md §3–4 (accounts, keys, domain, staging, legal text, visual approval, production deploy).
 
 ## Session log
+### 2026-10-27 — M7 and M8 (local) finished
+
+Analytics page merged (bded1fd); M7 tests (dashboard vs SQL, PostHog payloads, CSP, analytics smoke) c2b0c1b; tag `m7`. Security review PASS; Medium fixes (PostHog proxy as filtering Route Handler, flags off, `t` masking) and Lows merged c1401f9 (D-D28). CSP eval violation fixed with client-side Zod jitless; `q` dropped from analytics URLs (D-D29) 973198f. Final regression and Lighthouse as in Current state. Owner report written.
+
 ### 2026-10-27 — frontend follow-ups, PostHog fix, CSP
 
 Frontend follow-ups committed (e79bc39; storefront-browse + a11y 52 passed, 156 on 3× repeat). PostHog `before_send` dropped `token`/`distinct_id`, so posthog-js discarded every event; fixed with a system-property allow-list (8732d7c; unit 541 passed). CSP without nonces because PPR rules them out (D-D26, e30b577; build ok, full e2e 140 passed / 0 failed). In flight: admin Analytics page (backend-builder, worktree), M7 PostHog-payload/dashboard/CSP tests (test-engineer). Owner item: posthog-js `cookieless_mode` (needs PostHog project setting; would revise D-O6).
