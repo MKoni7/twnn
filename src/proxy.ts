@@ -52,7 +52,10 @@ function notFoundResponse(): NextResponse {
 const escapeHtml = (v: string) => v.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 export async function proxy(request: NextRequest) {
-  if (request.nextUrl.pathname.startsWith("/order/")) return orderGate(request);
+  const path = request.nextUrl.pathname;
+  // "/order" without a number is not an admin page either: same 404 as any other bad tracking link.
+  if (path === "/order" || path === "/order/") return notFoundResponse();
+  if (path.startsWith("/order/")) return orderGate(request);
   let response = NextResponse.next({ request });
 
   const env = serverEnv();

@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { parsePosthogTarget } from "./posthog-proxy";
 
 // Validated server environment (docs/SECURITY.md §10). Errors name variables only, never values.
 
@@ -40,6 +41,12 @@ const ServerEnvSchema = z.object({
   SENTRY_AUTH_TOKEN: optionalStr,
   NEXT_PUBLIC_POSTHOG_KEY: optionalStr,
   NEXT_PUBLIC_POSTHOG_HOST: optionalStr,
+  /** Upstream of the same-origin /ingest proxy: an https origin on posthog.com (default US cloud). */
+  POSTHOG_PROXY_TARGET: z
+    .string()
+    .min(1)
+    .refine((v) => parsePosthogTarget(v) !== null, "must be an https origin on posthog.com")
+    .optional(),
   TOKEN_HASH_PEPPER: optionalStr,
   /** AES-256-GCM key for order_access_tokens.token_ciphertext (D-D17). */
   TOKEN_ENCRYPTION_KEY: base64Key32,
