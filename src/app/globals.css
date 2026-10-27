@@ -136,3 +136,14 @@
     @apply font-sans;
   }
 }
+/* Shop filters: collapsible on mobile, always shown from md (where ::details-content is supported). */
+@media (width >= 48rem) {
+  @supports selector(::details-content) {
+    .filters-disclosure > summary {
+      display: none;
+    }
+    .filters-disclosure::details-content {
+      content-visibility: visible;
+    }
+  }
+}

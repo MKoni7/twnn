@@ -42,6 +42,18 @@ async function resultsText(page: Page) {
   return page.locator("#results-heading").innerText();
 }
 
+/** On mobile the filters sit in a collapsed disclosure (search stays outside it); open it when needed. */
+async function openFilters(page: Page) {
+  const summary = page.locator("details.filters-disclosure > summary");
+  if (!(await summary.isVisible())) return; // desktop: always shown
+  const details = page.locator("details.filters-disclosure");
+  // Retry the tap: a click that lands mid-hydration must not leave the panel closed.
+  await expect(async () => {
+    if (!(await details.evaluate((d) => (d as HTMLDetailsElement).open))) await summary.click();
+    await expect(details).toHaveJSProperty("open", true, { timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+}
+
 async function applyFilters(page: Page) {
   await Promise.all([page.waitForURL((u) => u.search !== ""), page.getByRole("button", { name: "Apply filters" }).click()]);
   await expect(page.locator("#results-heading")).toBeVisible();
@@ -85,6 +97,7 @@ test.describe("shop listing and filters", () => {
 
   test("category filter changes results and URL", async ({ page }) => {
     await page.goto("/shop");
+    await openFilters(page);
     await page.getByLabel("Category", { exact: true }).selectOption("t-shirts");
     await applyFilters(page);
     expect(page.url()).toContain("category=t-shirts");
@@ -105,6 +118,7 @@ test.describe("shop listing and filters", () => {
     const rows = await activeProducts();
     const expected = rows.filter((r) => r.audience === "men" || r.audience === "unisex").map((r) => r.slug);
     await page.goto("/shop");
+    await openFilters(page);
     await page.getByLabel("For", { exact: true }).selectOption("men");
     await applyFilters(page);
     expect(page.url()).toContain("audience=men");
@@ -119,6 +133,7 @@ test.describe("shop listing and filters", () => {
   test("price range filter changes results and URL", async ({ page }) => {
     const rows = await activeProducts();
     await page.goto("/shop");
+    await openFilters(page);
     await page.getByLabel("Minimum price").fill("30");
     await page.getByLabel("Maximum price").fill("60");
     await applyFilters(page);
@@ -139,6 +154,7 @@ test.describe("shop listing and filters", () => {
 
   test("size filter changes results and URL", async ({ page }) => {
     await page.goto("/shop");
+    await openFilters(page);
     await page.getByLabel("Size", { exact: true }).selectOption("42");
     await applyFilters(page);
     expect(page.url()).toContain("size=42");
@@ -151,6 +167,7 @@ test.describe("shop listing and filters", () => {
     const rows = await activeProducts();
     const verified = rows.filter((r) => r.is_verified_quality).map((r) => r.slug);
     await page.goto("/shop");
+    await openFilters(page);
     await page.getByLabel("Quality Verified only").check();
     await applyFilters(page);
     expect(page.url()).toContain("verified=1");
