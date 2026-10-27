@@ -1,8 +1,41 @@
 import type { NextConfig } from "next";
 
-// Baseline security headers (docs/SECURITY.md §8). The nonce-based CSP is added
-// with the storefront/integrations work; tracking routes get stricter overrides.
+const isDev = process.env.NODE_ENV === "development";
+
+/** Origin of an optional URL env var, or undefined when unset/invalid. */
+function originOf(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  try {
+    return new URL(value).origin;
+  } catch {
+    return undefined;
+  }
+}
+
+// PostHog goes through the same-origin /ingest proxy unless NEXT_PUBLIC_POSTHOG_HOST points elsewhere.
+const POSTHOG_INGEST = process.env.POSTHOG_PROXY_TARGET || "https://us.i.posthog.com";
+const POSTHOG_ASSETS = POSTHOG_INGEST.replace("://us.i.", "://us-assets.i.").replace("://eu.i.", "://eu-assets.i.");
+const TURNSTILE = "https://challenges.cloudflare.com";
+
+// Header-based CSP (D-D26): nonces would force dynamic rendering, which PPR/cacheComponents rules out.
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline' ${TURNSTILE}${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  ["img-src 'self' data: blob:", originOf(process.env.NEXT_PUBLIC_ASSET_BASE_URL)].filter(Boolean).join(" "),
+  "font-src 'self'",
+  ["connect-src 'self'", originOf(process.env.NEXT_PUBLIC_POSTHOG_HOST), originOf(process.env.NEXT_PUBLIC_SENTRY_DSN)].filter(Boolean).join(" "),
+  `frame-src ${TURNSTILE}`,
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+// Baseline security headers (docs/SECURITY.md §8); tracking routes get stricter overrides.
 const securityHeaders = [
+  { key: "Content-Security-Policy", value: csp },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -14,6 +47,14 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // PostHog's /ingest endpoints use trailing slashes; keep them as sent.
+  skipTrailingSlashRedirect: true,
+  async rewrites() {
+    return [
+      { source: "/ingest/static/:path*", destination: `${POSTHOG_ASSETS}/static/:path*` },
+      { source: "/ingest/:path*", destination: `${POSTHOG_INGEST}/:path*` },
+    ];
+  },
   turbopack: {
     rules: {
       "*.css": {
