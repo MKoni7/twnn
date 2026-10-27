@@ -1,7 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { getClientIp, rateLimitSubject } from "./request";
+import { getClientIp, originHost, rateLimitSubject } from "./request";
 
 const h = (o: Record<string, string>) => new Headers(o);
+
+describe("originHost", () => {
+  it("returns the host, and null (cross-origin) for the null origin or garbage instead of throwing", () => {
+    expect(originHost("https://shop.example")).toBe("shop.example");
+    expect(originHost("http://localhost:3000")).toBe("localhost:3000");
+    expect(originHost("null")).toBeNull();
+    expect(originHost("")).toBeNull();
+    expect(originHost("not a url")).toBeNull();
+  });
+});
 
 describe("getClientIp", () => {
   it("prefers x-vercel-forwarded-for, then x-real-ip", () => {

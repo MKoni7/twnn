@@ -68,6 +68,16 @@ export async function initAnalytics(): Promise<void> {
     autocapture: false,
     capture_pageview: true,
     disable_session_recording: true,
+    // Requests that bypass before_send: /flags (person_properties carry $initial_current_url, so a tracking
+    // token `t` in the landing URL would leak) and the remote-config fetch. Both are off; the /ingest proxy
+    // does not forward them either (src/lib/posthog-proxy.ts).
+    advanced_disable_flags: true,
+    // Belt and braces for any persisted/initial URL properties: mask `t`, and do not store referrer or
+    // campaign info, which is what feeds $initial_person_info / $initial_current_url.
+    mask_personal_data_properties: true,
+    custom_personal_data_properties: ["t"],
+    save_referrer: false,
+    save_campaign_params: false,
     // before_send sees the final event payload (including $set / $set_once), unlike sanitize_properties.
     before_send: (event) => sanitizeEvent(event),
   });

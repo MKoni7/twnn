@@ -23,6 +23,12 @@ describe("parseServerEnv", () => {
     }
   });
 
+  it("accepts a posthog.com POSTHOG_PROXY_TARGET and rejects any other host or scheme", () => {
+    expect(parseServerEnv({ ...base, POSTHOG_PROXY_TARGET: "https://eu.i.posthog.com" }).POSTHOG_PROXY_TARGET).toBe("https://eu.i.posthog.com");
+    expect(() => parseServerEnv({ ...base, POSTHOG_PROXY_TARGET: "https://evil.example" })).toThrow(/POSTHOG_PROXY_TARGET/);
+    expect(() => parseServerEnv({ ...base, POSTHOG_PROXY_TARGET: "http://us.i.posthog.com" })).toThrow(/POSTHOG_PROXY_TARGET/);
+  });
+
   it("never leaks values in the message", () => {
     expect(() => parseServerEnv({ ...base, APP_BASE_URL: "not a url secret-value" })).toThrow(/APP_BASE_URL/);
     try {
