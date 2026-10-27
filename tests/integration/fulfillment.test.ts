@@ -660,6 +660,75 @@ describe("dashboard counts", () => {
   });
 });
 
+describe("dashboard fulfillment cards (M7 AC2)", () => {
+  it("every purchasing, warehouse and haul card equals an independent count over raw rows, each non-zero", async () => {
+    const day = 86_400_000;
+    // U: paid and not batched, paid 4 days ago -> "paid items not yet in a batch" with an age hint.
+    const U = await paid(await pickLines([["oversized-plain-tee", 1], ["fleece-pullover-hoodie", 1]]));
+    await sql`update orders set paid_at = now() - interval '4 days' where id = ${U.orderId}`;
+
+    // W: bought with no domestic freight entered -> a supplier order missing costs; units: ready, qc issue, ready.
+    const W = await paid(await pickLines([["oversized-plain-tee", 2], ["minimal-leather-sneakers", 1]]));
+    const batch = await newBatch();
+    await buy(batch.id, W.items.map((i) => ({ orderItemId: i.id, quantity: i.quantity })), { rate: "0.25", cost: () => "30.00" });
+    await sql`update purchasing_batches set opened_at = now() - interval '9 days' where id = ${batch.id}`;
+    const [tee1, tee2, sneak] = await unitsOf(W.orderId);
+    await receive(tee1!.id, 410);
+    await receive(tee2!.id, 395, "qc_issue", { qcNotes: "Seam open" });
+    await receive(sneak!.id, 1290);
+
+    // S: a haul shipped 25 days ago with no arrival.
+    const S = await paid(await pickLines([["oversized-plain-tee", 1]]));
+    const batchS = await newBatch();
+    await buy(batchS.id, S.items.map((i) => ({ orderItemId: i.id, quantity: i.quantity })), { rate: "0.25", domestic: "1.00", cost: () => "30.00" });
+    const [sTee] = await unitsOf(S.orderId);
+    await receive(sTee!.id, 380);
+    const haul = (await createHaul(session, { routeId, warehouseItemIds: [sTee!.id] })).id;
+    haulIds.push(haul);
+    await ship(haul, "packing");
+    await ship(haul, "shipped");
+    await sql`update hauls set shipped_at = now() - interval '25 days' where id = ${haul}`;
+
+    // Independent expectations from raw rows (JS aggregation, no shared SQL with the service).
+    const [{ db_now }] = (await sql`select now() as db_now`) as unknown as { db_now: Date }[];
+    const nowMs = db_now.getTime();
+    const paidQueued = await sql`select oi.id, oi.quantity, o.paid_at from order_items oi join orders o on o.id = oi.order_id where o.status = 'paid' and oi.fulfillment_status = 'queued'`;
+    const batchedQty = new Map<string, number>();
+    for (const r of await sql`select order_item_id, quantity, status from purchasing_batch_items`) {
+      if (r.status !== "cancelled") batchedQty.set(r.order_item_id as string, (batchedQty.get(r.order_item_id as string) ?? 0) + Number(r.quantity));
+    }
+    const unbatched = paidQueued.filter((r) => Number(r.quantity) > (batchedQty.get(r.id as string) ?? 0));
+    const oldestPaid = Math.min(...unbatched.map((r) => (r.paid_at as Date).getTime()));
+    const openBatches = (await sql`select opened_at from purchasing_batches where status = 'open' or status = 'purchasing'`) as unknown as { opened_at: Date }[];
+    const liveLines = new Map<string, number>();
+    for (const r of await sql`select supplier_order_id, status from purchasing_batch_items where supplier_order_id is not null`) {
+      if (r.status !== "cancelled") liveLines.set(r.supplier_order_id as string, (liveLines.get(r.supplier_order_id as string) ?? 0) + 1);
+    }
+    const supplierOrders = await sql`select id, status, actual_goods_fen, actual_domestic_freight_fen from supplier_orders`;
+    const missing = supplierOrders.filter((s) => s.status !== "pending" && (liveLines.get(s.id as string) ?? 0) > 0 && (s.actual_goods_fen === null || s.actual_domestic_freight_fen === null));
+    const units = await sql`select status, weight_g from warehouse_items`;
+    const hauls = await sql`select status, arrived_at, shipped_at from hauls`;
+
+    const expected = {
+      unbatchedItems: unbatched.length,
+      unbatchedOldestDays: Math.floor((nowMs - oldestPaid) / day),
+      openBatches: openBatches.length,
+      openBatchAgeDays: Math.floor((nowMs - Math.min(...openBatches.map((b) => b.opened_at.getTime()))) / day),
+      supplierOrdersMissingCosts: missing.length,
+      qcIssues: units.filter((u) => u.status === "qc_issue").length,
+      consolidationItems: (await sql`select fulfillment_status from order_items`).filter((i) => i.fulfillment_status === "awaiting_consolidation").length,
+      consolidationWeightG: units.filter((u) => u.status === "ready").reduce((sum, u) => sum + Number(u.weight_g ?? 0), 0),
+      staleHauls: hauls.filter((h) => (h.status === "shipped" || h.status === "in_transit") && h.arrived_at === null && h.shipped_at !== null && nowMs - (h.shipped_at as Date).getTime() > 21 * day).length,
+    };
+
+    expect(await getFulfillmentDashboardCounts()).toEqual(expected);
+    // Each card is non-zero (the age hints at least as large as the rows we aged).
+    for (const [k, v] of Object.entries(expected)) expect(v, k).toBeGreaterThan(0);
+    expect(expected.unbatchedOldestDays).toBeGreaterThanOrEqual(4);
+    expect(expected.openBatchAgeDays).toBeGreaterThanOrEqual(9);
+  });
+});
+
 describe("existing completion helper still works", () => {
   it("simulated arrival completes with incomplete figures (no purchasing data)", async () => {
     const o = await submitOrderRaw(await pickLines([["oversized-plain-tee", 1]]), contact());

@@ -947,6 +947,69 @@ describe("admin orders list and dashboard", () => {
   });
 });
 
+describe("admin dashboard order cards (M7 AC2)", () => {
+  it("awaiting quote, awaiting payment, expiring 48h, expired, ready and failed emails equal independent counts, each non-zero", async () => {
+    // One order per card, driven through the real services.
+    const awaitingQuote = await submit();
+    const awaitingPayment = await submit();
+    await confirm(awaitingPayment.number);
+    await admin.recordAcceptance(session, { orderId: (await orderRow(awaitingPayment.number)).id, revision: 1, note: "phone" });
+
+    const expiring = await submit();
+    await confirm(expiring.number);
+    await sql`update orders set quote_expires_at = now() + interval '5 hours' where number = ${expiring.number}`;
+
+    const lapsedUnswept = await submit(); // lapsed before the sweep below
+    await confirm(lapsedUnswept.number);
+    await sql`update orders set quote_expires_at = now() - interval '2 hours' where number = ${lapsedUnswept.number}`;
+
+    const swept = await submit(); // swept to quote_expired by the cron
+    await confirm(swept.number);
+    await sql`update orders set quote_expires_at = now() - interval '3 hours' where number = ${swept.number}`;
+
+    const ready = await submit();
+    const readyOrder = await orderRow(ready.number);
+    await confirm(ready.number);
+    await admin.recordAcceptance(session, { orderId: readyOrder.id, revision: 1, note: "phone" });
+    const total = (await orderRow(ready.number)).quotedTotalCents!;
+    await admin.recordPayment(session, { orderId: readyOrder.id, amount: (total / 100).toFixed(2), method: "etransfer", sendEmail: false });
+    await sql`update order_items set fulfillment_status = 'arrived' where order_id = ${readyOrder.id} and fulfillment_status = 'queued'`;
+    await admin.transitionOrder(session, { orderId: readyOrder.id, action: "mark_ready", sendEmail: false, allowIncomplete: false });
+
+    mail.failNext = true;
+    await submit(); // its confirmation email fails and is logged as failed
+    mail.failNext = false;
+
+    await expireDueQuotes();
+    expect((await orderRow(swept.number)).status).toBe("quote_expired");
+    expect((await orderRow(lapsedUnswept.number)).status).toBe("quote_expired"); // the sweep took both
+
+    // Lapsed after the sweep: still `quote_confirmed` but past expiry, counted as expired by time (status-or-time branch).
+    const lapsedLate = await submit();
+    await confirm(lapsedLate.number);
+    await sql`update orders set quote_expires_at = now() - interval '1 hour' where number = ${lapsedLate.number}`;
+
+    // Independent expectation: dump the rows and count in JS (no shared SQL with the service).
+    const rows = await sql<{ status: string; quote_expires_at: Date | null; db_now: Date }[]>`select status, quote_expires_at, now() as db_now from orders`;
+    const nowMs = rows[0]!.db_now.getTime();
+    const in48h = nowMs + 48 * 3600_000;
+    const expected = {
+      awaitingQuote: rows.filter((r) => r.status === "request_submitted").length,
+      awaitingPayment: rows.filter((r) => r.status === "awaiting_payment").length,
+      expiring48h: rows.filter((r) => r.status === "quote_confirmed" && r.quote_expires_at && r.quote_expires_at.getTime() >= nowMs && r.quote_expires_at.getTime() < in48h).length,
+      expired: rows.filter((r) => r.status === "quote_expired" || (r.status === "quote_confirmed" && r.quote_expires_at && r.quote_expires_at.getTime() < nowMs)).length,
+      ready: rows.filter((r) => r.status === "ready").length,
+    };
+    const failedEmails = (await sql`select count(*)::int as n from email_log where status::text = 'failed'`)[0]!.n as number;
+
+    const c = await getOrderDashboardCounts();
+    expect(c).toMatchObject({ ...expected, failedEmails });
+    // Every card is non-zero in this scenario (guards against comparing 0 to 0).
+    for (const [k, v] of Object.entries({ ...expected, failedEmails })) expect(v, k).toBeGreaterThan(0);
+    expect(awaitingQuote.number).toBeGreaterThan(0);
+  });
+});
+
 // ── Authorization of the service layer ──────────────────────────────────────
 
 describe("admin service authorization", () => {
