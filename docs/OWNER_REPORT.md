@@ -10,7 +10,7 @@ Prepared 2026-10-27 at the end of the build (M0–M8 locally). On 2026-10-22 you
 - **Final regression (2026-10-27, 973198f):** lint and typecheck clean; unit 563 passed; integration 196 passed; build ok; e2e 183 passed, 0 failed (69 skips are desktop-only guards by design).
 - **Lighthouse (localhost, Lighthouse 12.8):** accessibility and best practices 100 on every page. Desktop performance 99–100. Mobile performance: home 97, request form 94, shop 86–87, product 84–88, admin login 83–89 (simulated slow 4G; real load times are about 0.2 s locally). SEO 100 except the product page (91, see below) and admin login (60, intentionally hidden from search engines).
 - **Known minor items, not blocking:**
-  - Product pages stream their title and description after the page head. Google reads them; simple crawlers may not (SEO 91).
+  - ~~Product pages stream their title and description after the page head (SEO 91).~~ Fixed by D-D30: metadata is now in the page head.
   - About 120 KiB of shared framework JavaScript is unused on first load. Re-measure on a Vercel preview before tuning.
   - An analytics event fired in the instant before a full page navigation may be lost. Not verified in a real browser.
 - **Nothing is deployed.** No external account was created, and no real credential or payment was used.
@@ -48,6 +48,7 @@ Prepared 2026-10-27 at the end of the build (M0–M8 locally). On 2026-10-22 you
 | D-D27 | Analytics report definitions (UTC months, which statuses count as revenue, like-for-like profit, conversion cohort). |
 | D-D28 | M8 security fixes: PostHog proxy forwards no cookies or IPs; PostHog feature flags off; zip-bomb cap on imports; small hardening. |
 | D-D29 | Search text is never sent to analytics. |
+| D-D30 | The newest 48 product pages are prerendered so search engines see their title and description. Right after an admin edit, one request renders the page the old way (metadata later in the page) before the fresh prerender takes over; prices are always recomputed at quote. |
 
 ## 3. Choices still open for you
 
