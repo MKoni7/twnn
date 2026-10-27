@@ -23,14 +23,10 @@ Resume log. Update at the end of every working session: state, evidence, next st
    - ✅ Done 2026-10-23: the token panel's `hasEmail` uses `order.contactEmail`.
    - ✅ Done 2026-10-23: rate-limit IPv6 clients by /64 key.
    - Already fixed in M6: the order-token-panel `window`/SSR issue.
-2. **Frontend follow-ups**, owner: frontend-builder.
-   - Collapsible mobile filters (`<details>`).
-   - 44px breadcrumb links.
-   - Remove the inline font workaround in `store-shell.tsx`.
-   - Already fixed in M6: the MobileMenu Suspense build break.
+2. ✅ **Frontend follow-ups** — done 2026-10-27 (e79bc39): collapsible mobile filters, 44px breadcrumbs, inline font removed.
 3. **M7 remainder:** the analytics page and the remaining dashboard checks. See IMPLEMENTATION_PLAN.md § M7 for the acceptance criteria, then tag `m7`.
 4. **M8:**
-   - Content Security Policy.
+   - ✅ Content Security Policy — header-based (D-D26), e30b577; PostHog `/ingest` proxy added.
    - Full security review (security-reviewer).
    - Full regression (`pnpm verify` and full `pnpm test:e2e`).
    - Lighthouse.
@@ -40,6 +36,10 @@ Resume log. Update at the end of every working session: state, evidence, next st
 6. **Housekeeping:** remove the merged worktree `.claude/worktrees/import-builder` (branch `m5/import` is merged).
 
 ## Session log
+### 2026-10-27 — frontend follow-ups, PostHog fix, CSP
+
+Frontend follow-ups committed (e79bc39; storefront-browse + a11y 52 passed, 156 on 3× repeat). PostHog `before_send` dropped `token`/`distinct_id`, so posthog-js discarded every event; fixed with a system-property allow-list (8732d7c; unit 541 passed). CSP without nonces because PPR rules them out (D-D26, e30b577; build ok, full e2e 140 passed / 0 failed). In flight: admin Analytics page (backend-builder, worktree), M7 PostHog-payload/dashboard/CSP tests (test-engineer). Owner item: posthog-js `cookieless_mode` (needs PostHog project setting; would revise D-O6).
+
 
 ### 2026-10-22 — M1 foundation + M2 engine
 
