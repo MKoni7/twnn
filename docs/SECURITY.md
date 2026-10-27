@@ -39,7 +39,7 @@ Enforcement layers:
 - Login protected by Turnstile + Supabase rate limits; generic error messages.
 - Sessions: `@supabase/ssr` httpOnly, `Secure`, `SameSite=Lax` cookies; session refreshed in `src/proxy.ts` (Next.js 16 proxy, formerly middleware).
 - `requireAdmin()` (in `src/lib/auth`) verifies the Supabase user via `getUser()` (server-validated, not just cookie decode) **and** an active `admins` row. Called at the top of every admin Server Action, Route Handler and admin page/layout loader. Middleware redirect is convenience only.
-- Server Actions rely on Next.js origin checking; `serverActions.allowedOrigins` set explicitly per environment.
+- Server Actions rely on Next.js's default same-origin check (Origin must match Host); `serverActions.allowedOrigins` stays unset because no cross-origin caller exists. Set it only if a proxy or second domain fronts the app.
 - Every admin mutation writes `audit_logs` (who, what, before/after for financial fields).
 
 ## 4. Accountless order access
