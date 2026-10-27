@@ -1,4 +1,5 @@
 import "server-only";
+import { createInflateRaw } from "node:zlib";
 import ExcelJS from "exceljs";
 import Papa from "papaparse";
 import type { ImportFileType } from "@/contracts/enums";
@@ -71,8 +72,10 @@ function parseCsvGrid(bytes: Uint8Array): Grid {
 
 // ── XLSX ─────────────────────────────────────────────────────────────────────
 
-/** Reads the zip central directory and refuses archives whose declared size is absurd (zip-bomb guard). */
-export function assertZipSane(bytes: Uint8Array): void {
+type ZipEntry = { method: number; compressedSize: number; declaredSize: number; localOffset: number };
+
+/** Reads the zip central directory (entry count capped). */
+function readZipEntries(bytes: Uint8Array): ZipEntry[] {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let eocd = -1;
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 22 - 0xffff); i--) {
@@ -82,15 +85,73 @@ export function assertZipSane(bytes: Uint8Array): void {
     }
   }
   if (eocd < 0) throw new InputError("That file is not a valid .xlsx workbook.");
-  const entries = view.getUint16(eocd + 10, true);
+  const count = view.getUint16(eocd + 10, true);
   let offset = view.getUint32(eocd + 16, true);
-  if (entries > MAX_ZIP_ENTRIES) throw new InputError("The workbook contains too many parts.");
-  let total = 0;
-  for (let n = 0; n < entries; n++) {
+  if (count > MAX_ZIP_ENTRIES) throw new InputError("The workbook contains too many parts.");
+  const entries: ZipEntry[] = [];
+  for (let n = 0; n < count; n++) {
     if (offset + 46 > bytes.length || view.getUint32(offset, true) !== 0x02014b50) throw new InputError("That file is not a valid .xlsx workbook.");
-    total += view.getUint32(offset + 24, true);
-    if (total > MAX_ZIP_UNCOMPRESSED) throw new InputError("The workbook expands to an unreasonable size.");
+    entries.push({
+      method: view.getUint16(offset + 10, true),
+      compressedSize: view.getUint32(offset + 20, true),
+      declaredSize: view.getUint32(offset + 24, true),
+      localOffset: view.getUint32(offset + 42, true),
+    });
     offset += 46 + view.getUint16(offset + 28, true) + view.getUint16(offset + 30, true) + view.getUint16(offset + 32, true);
+  }
+  return entries;
+}
+
+const ZIP_TOO_BIG = "The workbook expands to an unreasonable size.";
+
+/** First, cheap pass: refuses archives whose DECLARED sizes are absurd. Declared sizes can lie; see assertZipInflatesSanely. */
+export function assertZipSane(bytes: Uint8Array): void {
+  let total = 0;
+  for (const e of readZipEntries(bytes)) {
+    total += e.declaredSize;
+    if (total > MAX_ZIP_UNCOMPRESSED) throw new InputError(ZIP_TOO_BIG);
+  }
+}
+
+/** Inflates `data` and discards the output, throwing as soon as more than `limit` bytes come out. Returns the byte count. */
+async function countInflated(data: Uint8Array, limit: number): Promise<number> {
+  const inflater = createInflateRaw();
+  let n = 0;
+  const drained = (async () => {
+    for await (const chunk of inflater) {
+      n += (chunk as Buffer).length;
+      if (n > limit) {
+        inflater.destroy();
+        throw new InputError(ZIP_TOO_BIG);
+      }
+    }
+  })();
+  inflater.end(Buffer.from(data.buffer, data.byteOffset, data.byteLength));
+  try {
+    await drained;
+  } catch (e) {
+    if (e instanceof InputError) throw e;
+    throw new InputError("The workbook could not be read. Re-save it as .xlsx and try again.");
+  }
+  return n;
+}
+
+/**
+ * Second pass (zip-bomb guard): caps the ACTUAL inflated bytes whatever the headers claim. Each entry is
+ * inflated (output discarded) from the byte range the central directory gives, which is exactly what the
+ * workbook reader will consume later, and the archive as a whole may not exceed MAX_ZIP_UNCOMPRESSED.
+ */
+export async function assertZipInflatesSanely(bytes: Uint8Array, limit = MAX_ZIP_UNCOMPRESSED): Promise<void> {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let total = 0;
+  for (const e of readZipEntries(bytes)) {
+    if (e.localOffset + 30 > bytes.length || view.getUint32(e.localOffset, true) !== 0x04034b50) throw new InputError("That file is not a valid .xlsx workbook.");
+    const start = e.localOffset + 30 + view.getUint16(e.localOffset + 26, true) + view.getUint16(e.localOffset + 28, true);
+    const data = bytes.subarray(start, Math.min(bytes.length, start + e.compressedSize));
+    if (e.method === 0) total += data.length;
+    else if (e.method === 8) total += await countInflated(data, limit - total);
+    else throw new InputError("That file is not a valid .xlsx workbook.");
+    if (total > limit) throw new InputError(ZIP_TOO_BIG);
   }
 }
 
@@ -119,6 +180,7 @@ function cellText(value: CellValue, onMissingCache: () => void): string {
 
 async function parseXlsxGrid(bytes: Uint8Array): Promise<Grid> {
   assertZipSane(bytes);
+  await assertZipInflatesSanely(bytes);
   const workbook = new ExcelJS.Workbook();
   try {
     await workbook.xlsx.load(Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength) as unknown as ExcelJS.Buffer);

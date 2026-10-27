@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/auth/admin";
 import { ImageError } from "@/lib/images/process";
 import { logger } from "@/lib/logger";
 import { ipRateKey, RATE_LIMITS, rateLimit } from "@/lib/rate-limit";
-import { getClientIp } from "@/lib/request";
+import { getClientIp, originHost } from "@/lib/request";
 import { purgeExpiredUploads, storeWarehousePhoto } from "@/server/services/uploads";
 
 // Admin warehouse receiving photo (SECURITY §6, D-23): admin only, multipart, <= LIMITS.imageBytesMax,
@@ -21,15 +21,6 @@ const IMAGE_MESSAGES: Record<string, string> = {
   TOO_MANY_PIXELS: "The image dimensions are too large.",
   CORRUPT: "The image could not be read.",
 };
-
-/** Host of an Origin header; null for "null" or a malformed value, which is then treated as cross-origin. */
-function originHost(origin: string): string | null {
-  try {
-    return new URL(origin).host;
-  } catch {
-    return null;
-  }
-}
 
 export async function POST(request: Request) {
   let admin;

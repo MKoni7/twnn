@@ -4,6 +4,7 @@ import type { AdminSession } from "@/contracts/admin";
 import { ImportPublishInput } from "@/contracts/inputs";
 import { DomainError } from "@/contracts/results";
 import { db, schema } from "@/db/client";
+import { mapWithConcurrency } from "@/lib/concurrency";
 import { logger } from "@/lib/logger";
 import { assertActiveAdmin, InputError, parseInput, pgErrorCode, writeAudit } from "../common";
 import { priceTier, recomputeProductLogistics, type Executor, type SettingsVersion } from "../pricing";
@@ -18,6 +19,9 @@ import { type Issue, type ParsedValues, UNASSIGNED_SUPPLIER, type ValidationCont
 // priceTier, status, audit). Images fetched from URLs are downloaded BEFORE the transaction (through the SSRF
 // guard) and deleted again if it rolls back. A product that cannot go active is saved as a draft with the reason
 // recorded on its rows.
+
+/** Product image downloads run at most this many at a time (the SSRF-guarded fetches each hold a socket and a buffer). */
+const IMAGE_FETCH_CONCURRENCY = 4;
 
 const {
   importRows,
@@ -179,15 +183,13 @@ async function publishGroup(
   const fetched = new Map<string, StoredImage>();
   if (!skipImages) {
     const urls = refs.filter((r): r is { kind: "url"; url: string } => r.kind === "url");
-    await Promise.all(
-      urls.map(async (r) => {
-        try {
-          fetched.set(r.url, await fetchAndStoreImage(r.url));
-        } catch (e) {
-          extra.push({ field: "image_refs", severity: "warning", message: `Image not imported (${describeImageFailure(e)}).` });
-        }
-      }),
-    );
+    await mapWithConcurrency(urls, IMAGE_FETCH_CONCURRENCY, async (r) => {
+      try {
+        fetched.set(r.url, await fetchAndStoreImage(r.url));
+      } catch (e) {
+        extra.push({ field: "image_refs", severity: "warning", message: `Image not imported (${describeImageFailure(e)}).` });
+      }
+    });
   }
 
   const claimedElsewhere: string[] = [];
