@@ -1,3 +1,4 @@
+import "./lib/client/zod-jitless"; // first: before any module can construct a zod schema
 import * as Sentry from "@sentry/nextjs";
 import { sanitizeSentryEvent } from "./lib/client/sentry-sanitize";
 import { SENTRY_DATA_COLLECTION } from "./lib/client/sentry-options";

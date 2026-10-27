@@ -1,5 +1,6 @@
+import { z } from "zod";
 import { describe, expect, it, vi } from "vitest";
-import { sanitizeEvent, sanitizeProperties, stripTokenParam } from "./analytics";
+import { sanitizeEvent, sanitizeProperties, stripSensitiveParams } from "./analytics";
 
 const SYSTEM = {
   token: "phc_publicprojectkey",
@@ -11,9 +12,24 @@ const SYSTEM = {
 };
 
 describe("analytics sanitizing", () => {
+  it("switches zod to jitless on import so no CSP-violating Function probe runs (D-D26)", () => {
+    expect(z.config().jitless).toBe(true);
+  });
+
+  it("strips the t and q params but keeps filter params (D-D29)", () => {
+    expect(stripSensitiveParams("/shop?q=red+dress&category=tops&audience=women&size=M&sort=price&price=10-50&verified=1")).toBe(
+      "/shop?category=tops&audience=women&size=M&sort=price&price=10-50&verified=1",
+    );
+    expect(stripSensitiveParams("/shop?q=secret")).toBe("/shop");
+    expect(stripSensitiveParams("https://s.test/shop?t=abc&q=my+name&category=tops#top")).toBe("https://s.test/shop?category=tops#top");
+    expect(stripSensitiveParams("/shop?%71=secret&%74=tok&category=tops")).toBe("/shop?category=tops");
+    expect(stripSensitiveParams("/shop?category=tops&q=a&q=b")).toBe("/shop?category=tops");
+    expect(stripSensitiveParams("/shop")).toBe("/shop");
+  });
+
   it("strips the t param but keeps others", () => {
-    expect(stripTokenParam("/order/1001?t=abc&x=1#h")).toBe("/order/1001?x=1#h");
-    expect(stripTokenParam("/order/1001?t=abc")).toBe("/order/1001");
+    expect(stripSensitiveParams("/order/1001?t=abc&x=1#h")).toBe("/order/1001?x=1#h");
+    expect(stripSensitiveParams("/order/1001?t=abc")).toBe("/order/1001");
   });
 
   it("keeps schema keys and allowed system keys for known events, drops everything else", () => {
@@ -33,6 +49,7 @@ describe("analytics sanitizing", () => {
           $current_url: "https://s.test/order/1?t=abc",
           $pathname: "/order/1?t=abc&x=1",
           $referrer: "https://s.test/?t=zzz",
+          $initial_referrer: "https://s.test/shop?q=private&category=tops",
           $host: "s.test",
           title: "Order",
           name: "x",
@@ -45,6 +62,7 @@ describe("analytics sanitizing", () => {
       $current_url: "https://s.test/order/1",
       $pathname: "/order/1?x=1",
       $referrer: "https://s.test/",
+      $initial_referrer: "https://s.test/shop?category=tops",
     });
   });
 
@@ -103,7 +121,7 @@ describe("initAnalytics", () => {
         persistence: "memory",
         advanced_disable_flags: true,
         mask_personal_data_properties: true,
-        custom_personal_data_properties: ["t"],
+        custom_personal_data_properties: ["t", "q"],
         save_referrer: false,
         save_campaign_params: false,
       });
