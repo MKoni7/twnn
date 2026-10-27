@@ -131,7 +131,7 @@ Route-level `error.tsx` / `not-found.tsx` exist for store and admin separately.
 ## 11. Analytics (PostHog)
 
 - Loaded only on the storefront; **never** on admin routes.
-- Reverse-proxied through Next.js rewrites (`/ingest/*` → `POSTHOG_PROXY_TARGET`, default US cloud) unless `NEXT_PUBLIC_POSTHOG_HOST` is set.
+- Reverse-proxied by the Route Handler `src/app/ingest/[...path]/route.ts` (D-D28) to `POSTHOG_PROXY_TARGET` (https posthog.com origin, default US cloud) unless `NEXT_PUBLIC_POSTHOG_HOST` is set. It forwards only POST `e/`, `i/v0/e/`, `batch/` and GET `static/<file>.js`, only content headers (no cookies, Authorization or client IP), bodies ≤ 1 MB, and is off (404) without `NEXT_PUBLIC_POSTHOG_KEY`. Feature flags and remote config are disabled in posthog-js; the `t` param is masked as personal data.
 - Persistence `memory` (cookieless) until the visitor consents; consent approach and policy text are **OPEN** (see DECISIONS.md D-O6).
 - `before_send` (`sanitizeEvent`) keeps only the event's schema keys plus the PostHog system keys ingestion needs (`token`, `distinct_id`, `$lib`, `$lib_version`, `$insert_id`, `$time`), strips the `t` query param from URLs and removes `$set`/`$set_once`; events carry IDs/slugs/categories only, never prices from private fields, supplier data, names, emails or phones.
 - V1 events (handoff §57): `product_viewed`, `wishlist_added`, `request_started`, `request_submitted`, `custom_request_submitted`, `quality_tier_selected`, `filter_used`, `order_tracking_viewed`, `review_submitted`. Property schemas are defined in `src/contracts/analytics.ts`.
