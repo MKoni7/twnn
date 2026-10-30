@@ -35,7 +35,7 @@ async function orderGate(request: NextRequest): Promise<NextResponse> {
  * rewrite into a prerendered Next route keeps status 200 (the static shell streams first).
  */
 function notFoundResponse(): NextResponse {
-  const brand = escapeHtml(process.env.NEXT_PUBLIC_BRAND_NAME || "Bridge Sourcing");
+  const brand = escapeHtml(process.env.NEXT_PUBLIC_BRAND_NAME || "twnn");
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>Order not found | ${brand}</title></head><body style="font-family:system-ui,sans-serif;max-width:36rem;margin:15vh auto;padding:0 1rem;line-height:1.5"><h1 style="font-size:1.5rem">We could not find that order</h1><p>This tracking link is not valid or is no longer active. Use the link from your most recent email, or <a href="/track">request a fresh link</a>.</p></body></html>`;
   return new NextResponse(html, {
     status: 404,

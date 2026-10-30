@@ -23,7 +23,7 @@ Prepared 2026-10-27 at the end of the build (M0–M8 locally). On 2026-10-22 you
 | D-D2 | Draft cancellation/refund policy: free before payment; unpurchased items refunded in full after payment; purchased items case by case. |
 | D-D3 | Quotes expire after 7 days (setting). |
 | D-D4 | Pickup/local delivery arranged by contact; no scheduling in V1. |
-| D-D5 | Working brand name "Bridge Sourcing" (one setting, renameable). No domain registered. |
+| D-D5 | Brand name "twnn" (lowercase), domain twnn.ca, chosen by the owner 2026-10-30; domain being registered, not live yet. Still one setting. |
 | D-D6 | Draft privacy/terms/refund pages marked "Draft — pending owner review"; PostHog in-memory, no PII, so no consent banner. |
 | D-D7 | Visual direction: warm off-white, near-black text, muted terracotta accent, Geist, large photos, dark mode (Everlane/Muji/Aesop sensibility). |
 | D-D8 | Priority shipping is admin-only; customers can tick "I need this urgently". |
