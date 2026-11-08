@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+import { extractYupooTitle, parseYupooAlbumUrl, splitTitlePrice, YupooBatchInput } from "./yupoo";
+
+describe("parseYupooAlbumUrl", () => {
+  it("accepts album links and canonicalizes to https with uid=1", () => {
+    expect(parseYupooAlbumUrl("https://shop-1.x.yupoo.com/albums/246388734?uid=1&isSubCate=false")).toEqual({
+      store: "shop-1",
+      albumId: "246388734",
+      url: "https://shop-1.x.yupoo.com/albums/246388734?uid=1",
+    });
+    expect(parseYupooAlbumUrl("  http://SHOP.x.yupoo.com/albums/12/  ")?.url).toBe("https://shop.x.yupoo.com/albums/12?uid=1");
+  });
+
+  it("rejects anything that is not a Yupoo album page", () => {
+    for (const bad of [
+      "https://shop.x.yupoo.com/albums",
+      "https://shop.x.yupoo.com/categories/123",
+      "https://photo.yupoo.com/shop/abc/big.jpg",
+      "https://shop.x.yupoo.com.evil.example/albums/1",
+      "https://evil.example/?u=shop.x.yupoo.com/albums/1",
+      "https://user:pw@shop.x.yupoo.com/albums/1",
+      "https://shop.x.yupoo.com:8443/albums/1",
+      "https://a.b.x.yupoo.com/albums/1",
+      "https://-shop.x.yupoo.com/albums/1",
+      "ftp://shop.x.yupoo.com/albums/1",
+      "not a url",
+    ]) {
+      expect(parseYupooAlbumUrl(bad), bad).toBeNull();
+    }
+  });
+});
+
+describe("extractYupooTitle", () => {
+  it("reads the header title and decodes entities", () => {
+    const html = `<h1><span data-name="x" class="showalbumheader__gallerytitle">￥168 Canvas &amp; leather tote</span><span>18</span></h1>`;
+    expect(extractYupooTitle(html)).toBe("￥168 Canvas & leather tote");
+  });
+
+  it("falls back to the first og:title segment and strips markup", () => {
+    const html = `<meta property="og:title" content="￥99 Wool scarf | 相册 | shop | Supplier Product Catalog">`;
+    expect(extractYupooTitle(html)).toBe("￥99 Wool scarf");
+    expect(extractYupooTitle(`<span class="showalbumheader__gallerytitle"><b>Hat</b> <script>x</script></span>`)).toBe("Hat x");
+  });
+
+  it("returns null when the page has no title", () => {
+    expect(extractYupooTitle("<html><body>nothing</body></html>")).toBeNull();
+  });
+});
+
+describe("splitTitlePrice", () => {
+  it("pulls an explicit yuan price out of the title", () => {
+    expect(splitTitlePrice("￥168 CAR")).toEqual({ name: "CAR", cny: "168" });
+    expect(splitTitlePrice("Linen shirt - ¥ 89.50")).toEqual({ name: "Linen shirt", cny: "89.50" });
+  });
+
+  it("leaves titles without a yuan sign alone", () => {
+    expect(splitTitlePrice("P120 Hoodie 2025")).toEqual({ name: "P120 Hoodie 2025", cny: null });
+  });
+});
+
+describe("YupooBatchInput", () => {
+  it("limits albums and photos and only allows image extensions", () => {
+    const ok = { albums: [{ url: "https://s.x.yupoo.com/albums/1", photos: ["jpg", "PNG", "webp"] }] };
+    expect(YupooBatchInput.safeParse(ok).success).toBe(true);
+    expect(YupooBatchInput.safeParse({ albums: [] }).success).toBe(false);
+    expect(YupooBatchInput.safeParse({ albums: [{ url: "https://s.x.yupoo.com/albums/1", photos: ["gif"] }] }).success).toBe(false);
+    expect(YupooBatchInput.safeParse({ albums: [{ url: "https://s.x.yupoo.com/albums/1", photos: Array(11).fill("jpg") }] }).success).toBe(false);
+    expect(YupooBatchInput.safeParse({ albums: Array(11).fill(ok.albums[0]) }).success).toBe(false);
+  });
+});

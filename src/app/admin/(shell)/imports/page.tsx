@@ -4,9 +4,11 @@ import { Suspense } from "react";
 import { dateTime } from "@/components/admin/format";
 import { Section, StatusChip } from "@/components/admin/fields";
 import { ImportUploadForm } from "@/components/admin/imports/upload-form";
+import { YupooImportForm } from "@/components/admin/imports/yupoo-form";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireAdminPage } from "@/lib/auth/admin-page";
 import { listBatches } from "@/server/services/imports";
+import { revalidateBatchAction } from "./actions";
 
 export const metadata: Metadata = { title: "Catalogue imports", robots: { index: false, follow: false } };
 
@@ -33,6 +35,13 @@ async function Imports() {
           . Required columns: <code>product_name</code>, <code>category</code>, <code>cny_cost</code>. Use only lawful goods; branded items need a legitimate-goods attestation on each product before they can go live.
         </p>
         <ImportUploadForm />
+      </Section>
+
+      <Section
+        title="Or start from Yupoo albums"
+        description="Paste album links and add the photos you saved from each album. The album title, the ¥ price in it and the link are filled in for you; one product row per album."
+      >
+        <YupooImportForm revalidate={revalidateBatchAction} />
       </Section>
 
       <Section title="Recent imports">

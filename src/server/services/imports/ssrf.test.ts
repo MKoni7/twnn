@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   checkFetchUrl,
   fetchImageSafely,
+  fetchPageSafely,
   isBlockedIp,
   parseFetchUrl,
   type Resolver,
@@ -177,5 +178,26 @@ describe("fetchImageSafely", () => {
       expect(await codeOf(fetchImageSafely(url, { resolve: publicResolver, transport }))).not.toBe("OK");
     }
     expect(transport).not.toHaveBeenCalled();
+  });
+});
+
+describe("fetchPageSafely (album pages, D-D31)", () => {
+  const redirectTo = (location: string): Transport => async () => response({ status: 302, headers: { location } });
+  it("returns HTML text and sends an HTML Accept header", async () => {
+    let accept: string | undefined;
+    const transport: Transport = async (args) => {
+      accept = args.accept;
+      return response({ headers: { "content-type": "text/html; charset=utf-8" }, chunks: [new TextEncoder().encode("<h1>hi</h1>")] });
+    };
+    const r = await fetchPageSafely("https://shop.x.yupoo.example/albums/1", { resolve: publicResolver, transport });
+    expect(r.html).toBe("<h1>hi</h1>");
+    expect(accept?.startsWith("text/html")).toBe(true);
+  });
+
+  it("refuses non-HTML responses and keeps every SSRF rule", async () => {
+    expect(await codeOf(fetchPageSafely("https://a.example.test/x", { resolve: publicResolver, transport: async () => response({ headers: { "content-type": "image/png" } }) }))).toBe("NOT_IMAGE");
+    expect(await codeOf(fetchPageSafely("https://a.example.test/x", { resolve: publicResolver, transport: redirectTo("https://169.254.169.254/") }))).toBe("BLOCKED");
+    expect(await codeOf(fetchPageSafely("https://127.0.0.1/x", { resolve: publicResolver, transport: vi.fn<Transport>() }))).toBe("BLOCKED");
+    expect(await codeOf(fetchPageSafely("https://a.example.test/x", { resolve: publicResolver, maxBytes: 10, transport: async () => response({ headers: { "content-type": "text/html" }, chunks: [new Uint8Array(11)] }) }))).toBe("TOO_LARGE");
   });
 });

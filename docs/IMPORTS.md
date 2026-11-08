@@ -1,6 +1,6 @@
 # IMPORTS — CSV / Excel catalogue import
 
-Handoff §4, §14. V1 requirement (LOCKED): manual one-by-one entry cannot be the only ingestion method. Scraping is **not** foundational (supplier-catalogue/Yupoo-assisted import is DEFERRED).
+Handoff §4, §14. V1 requirement (LOCKED): manual one-by-one entry cannot be the only ingestion method. Scraping is **not** foundational. A narrow Yupoo album assist exists (D-D31): album links + the admin's own saved photos → one import row per album, then the normal review flow below.
 
 ## Flow (LOCKED)
 

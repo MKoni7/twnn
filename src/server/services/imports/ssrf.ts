@@ -182,10 +182,12 @@ export type TransportResponse = {
   body: AsyncIterable<Uint8Array>;
   destroy: () => void;
 };
-export type Transport = (args: { url: URL; address: ResolvedAddress; signal: AbortSignal }) => Promise<TransportResponse>;
+export type Transport = (args: { url: URL; address: ResolvedAddress; signal: AbortSignal; accept?: string }) => Promise<TransportResponse>;
+
+const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/*;q=0.5";
 
 /** HTTPS GET to a pre-vetted IP: servername/Host stay the original hostname, so certificates are still verified. */
-export const httpsTransport: Transport = ({ url, address, signal }) =>
+export const httpsTransport: Transport = ({ url, address, signal, accept = IMAGE_ACCEPT }) =>
   new Promise((resolve, reject) => {
     const host = url.hostname.replace(/^\[|\]$/g, "");
     const req = httpsRequest(
@@ -196,7 +198,7 @@ export const httpsTransport: Transport = ({ url, address, signal }) =>
         method: "GET",
         path: `${url.pathname}${url.search}`,
         servername: isIP(host) ? undefined : host,
-        headers: { Host: url.host, Accept: "image/jpeg,image/png,image/webp,image/*;q=0.5", "Accept-Encoding": "identity", "User-Agent": "catalogue-import/1.0" },
+        headers: { Host: url.host, Accept: accept, "Accept-Encoding": "identity", "User-Agent": "catalogue-import/1.0" },
         signal,
         agent: false,
         rejectUnauthorized: true,
@@ -225,7 +227,23 @@ const REDIRECT_STATUS = new Set([301, 302, 303, 307, 308]);
  * Fetches an image through the guard and returns its bytes. Throws SsrfError for every refusal.
  * The caller must still run the bytes through processImage (magic bytes, re-encode).
  */
-export async function fetchImageSafely(input: string, options: FetchOptions = {}): Promise<{ bytes: Buffer; contentType: string; finalUrl: string }> {
+export function fetchImageSafely(input: string, options: FetchOptions = {}): Promise<{ bytes: Buffer; contentType: string; finalUrl: string }> {
+  return fetchSafely(input, options, { accept: IMAGE_ACCEPT, allow: (t) => t.startsWith("image/"), what: "image" });
+}
+
+/** Same guard for an HTML page (supplier album pages read for their title, D-D31). The body is text, never executed. */
+export async function fetchPageSafely(input: string, options: FetchOptions = {}): Promise<{ html: string; finalUrl: string }> {
+  const { bytes, finalUrl } = await fetchSafely(input, { maxBytes: 2 * 1024 * 1024, ...options }, {
+    accept: "text/html,application/xhtml+xml;q=0.9",
+    allow: (t) => t === "text/html" || t === "application/xhtml+xml",
+    what: "page",
+  });
+  return { html: bytes.toString("utf8"), finalUrl };
+}
+
+type Kind = { accept: string; allow: (contentType: string) => boolean; what: "image" | "page" };
+
+async function fetchSafely(input: string, options: FetchOptions, kind: Kind): Promise<{ bytes: Buffer; contentType: string; finalUrl: string }> {
   const resolve = options.resolve ?? defaultResolver;
   const transport = options.transport ?? httpsTransport;
   const maxBytes = options.maxBytes ?? MAX_FETCH_BYTES;
@@ -240,7 +258,7 @@ export async function fetchImageSafely(input: string, options: FetchOptions = {}
       let lastError: unknown;
       for (const address of addresses.slice(0, 3)) {
         try {
-          response = await transport({ url, address, signal: controller.signal });
+          response = await transport({ url, address, signal: controller.signal, accept: kind.accept });
           break;
         } catch (e) {
           lastError = e;
@@ -248,8 +266,8 @@ export async function fetchImageSafely(input: string, options: FetchOptions = {}
         }
       }
       if (!response) {
-        if (controller.signal.aborted) throw new SsrfError("TIMEOUT", "The image server took too long to respond.");
-        throw new SsrfError("NETWORK", `The image server could not be reached${lastError instanceof Error ? "" : "."}`);
+        if (controller.signal.aborted) throw new SsrfError("TIMEOUT", `The ${kind.what === "image" ? "image" : "page"} server took too long to respond.`);
+        throw new SsrfError("NETWORK", `The ${kind.what === "image" ? "image" : "page"} server could not be reached${lastError instanceof Error ? "" : "."}`);
       }
 
       if (REDIRECT_STATUS.has(response.status)) {
@@ -262,17 +280,17 @@ export async function fetchImageSafely(input: string, options: FetchOptions = {}
       }
       if (response.status !== 200) {
         response.destroy();
-        throw new SsrfError("HTTP", `The image server answered ${response.status}.`);
+        throw new SsrfError("HTTP", `The ${kind.what === "image" ? "image" : "page"} server answered ${response.status}.`);
       }
       const contentType = (response.headers["content-type"] ?? "").split(";")[0]!.trim().toLowerCase();
-      if (!contentType.startsWith("image/")) {
+      if (!kind.allow(contentType)) {
         response.destroy();
-        throw new SsrfError("NOT_IMAGE", "That URL is not an image.");
+        throw new SsrfError("NOT_IMAGE", kind.what === "image" ? "That URL is not an image." : "That URL is not a web page.");
       }
       const declared = Number(response.headers["content-length"] ?? "0");
       if (declared > maxBytes) {
         response.destroy();
-        throw new SsrfError("TOO_LARGE", "The image is larger than 10 MB.");
+        throw new SsrfError("TOO_LARGE", kind.what === "image" ? "The image is larger than 10 MB." : "The page is too large.");
       }
       const chunks: Buffer[] = [];
       let total = 0;
@@ -281,13 +299,13 @@ export async function fetchImageSafely(input: string, options: FetchOptions = {}
           total += chunk.byteLength;
           if (total > maxBytes) {
             response.destroy();
-            throw new SsrfError("TOO_LARGE", "The image is larger than 10 MB.");
+            throw new SsrfError("TOO_LARGE", kind.what === "image" ? "The image is larger than 10 MB." : "The page is too large.");
           }
           chunks.push(Buffer.from(chunk));
         }
       } catch (e) {
         if (e instanceof SsrfError) throw e;
-        if (controller.signal.aborted) throw new SsrfError("TIMEOUT", "The image server took too long to respond.");
+        if (controller.signal.aborted) throw new SsrfError("TIMEOUT", `The ${kind.what === "image" ? "image" : "page"} server took too long to respond.`);
         throw new SsrfError("NETWORK", "The download was interrupted.");
       }
       return { bytes: Buffer.concat(chunks), contentType, finalUrl: url.toString() };
