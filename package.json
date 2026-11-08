@@ -20,6 +20,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:seed": "tsx src/db/seed/index.ts",
+    "db:bootstrap": "tsx src/db/bootstrap-production.ts",
     "db:reset": "tsx src/db/reset.ts",
     "env:local": "node scripts/local-env.mjs"
   },

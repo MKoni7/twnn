@@ -12,7 +12,7 @@ import { CANARY, SEED_CATEGORIES, SEED_PRODUCTS, SEED_SUPPLIERS } from "./catalo
 
 type Tx = Parameters<Parameters<ReturnType<typeof drizzle<typeof s>>["transaction"]>[0]>[0];
 
-async function seedSettings(tx: Tx): Promise<number> {
+export async function seedSettings(tx: Tx): Promise<number> {
   const [existing] = await tx.select({ id: s.settingsVersions.id }).from(s.settingsVersions).limit(1);
   if (existing) return existing.id;
   const data = SettingsSchema.parse(DEFAULT_SETTINGS);
@@ -142,7 +142,7 @@ async function publishSeedProducts(db: ReturnType<typeof drizzle<typeof s>>) {
   }
 }
 
-async function seedAdmin(tx: Tx): Promise<string> {
+export async function seedAdmin(tx: Tx, displayName = "Seed Admin"): Promise<string> {
   const env = serverEnv();
   const { SEED_ADMIN_EMAIL: email, SEED_ADMIN_PASSWORD: password, SUPABASE_SERVICE_ROLE_KEY: serviceKey } = env;
   if (!email || !password || !serviceKey) {
@@ -166,7 +166,7 @@ async function seedAdmin(tx: Tx): Promise<string> {
   }
   await tx
     .insert(s.admins)
-    .values({ authUserId, email: email.toLowerCase(), displayName: "Seed Admin", active: true })
+    .values({ authUserId, email: email.toLowerCase(), displayName, active: true })
     .onConflictDoUpdate({ target: s.admins.authUserId, set: { email: email.toLowerCase(), active: true } });
   return "ok";
 }
