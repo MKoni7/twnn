@@ -64,7 +64,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.4.2",
     "shadcn": "4.22.1",
-    "supabase": "^2.121.0",
+    "supabase": "^3.0.0",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5",
