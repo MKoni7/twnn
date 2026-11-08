@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { dateTime } from "@/components/admin/format";
 import { Section, StatusChip } from "@/components/admin/fields";
 import { ImportUploadForm } from "@/components/admin/imports/upload-form";
+import { YupooBookmarkletLink } from "@/components/admin/imports/yupoo-bookmarklet-link";
 import { YupooImportForm } from "@/components/admin/imports/yupoo-form";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireAdminPage } from "@/lib/auth/admin-page";
@@ -38,7 +39,14 @@ async function Imports() {
       </Section>
 
       <Section
-        title="Or start from Yupoo albums"
+        title="Or import from Yupoo in one click"
+        description="A bookmark that copies the albums you are looking at on Yupoo (title, ¥ price, link and photos) into a new import. One product row per album."
+      >
+        <YupooBookmarkletLink />
+      </Section>
+
+      <Section
+        title="Or paste Yupoo links and add saved photos"
         description="Paste album links and add the photos you saved from each album. The album title, the ¥ price in it and the link are filled in for you; one product row per album."
       >
         <YupooImportForm revalidate={revalidateBatchAction} />

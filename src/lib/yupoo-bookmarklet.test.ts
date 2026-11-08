@@ -1,0 +1,21 @@
+import { describe, expect, it } from "vitest";
+import { YUPOO_RECEIVER_PATH, yupooBookmarkletHref, yupooBookmarkletSource } from "./yupoo-bookmarklet";
+
+describe("yupoo bookmarklet", () => {
+  it("is a single line of valid JavaScript pinned to the given origin", () => {
+    const src = yupooBookmarkletSource("https://www.twnn.ca");
+    expect(src).not.toContain("\n");
+    expect(src).toContain(`var T="https://www.twnn.ca",R=T+"${YUPOO_RECEIVER_PATH}"`);
+    expect(() => new Function(src)).not.toThrow();
+  });
+
+  it("encodes into a javascript: href that decodes back to the source", () => {
+    const href = yupooBookmarkletHref("https://www.twnn.ca");
+    expect(href.startsWith("javascript:")).toBe(true);
+    expect(decodeURIComponent(href.slice("javascript:".length))).toBe(yupooBookmarkletSource("https://www.twnn.ca"));
+  });
+
+  it("escapes the origin as a string literal", () => {
+    expect(yupooBookmarkletSource('https://x"y')).toContain('var T="https://x\\"y"');
+  });
+});

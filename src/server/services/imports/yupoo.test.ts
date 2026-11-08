@@ -65,6 +65,9 @@ describe("YupooBatchInput", () => {
     expect(YupooBatchInput.safeParse({ albums: [] }).success).toBe(false);
     expect(YupooBatchInput.safeParse({ albums: [{ url: "https://s.x.yupoo.com/albums/1", photos: ["gif"] }] }).success).toBe(false);
     expect(YupooBatchInput.safeParse({ albums: [{ url: "https://s.x.yupoo.com/albums/1", photos: Array(11).fill("jpg") }] }).success).toBe(false);
-    expect(YupooBatchInput.safeParse({ albums: Array(11).fill(ok.albums[0]) }).success).toBe(false);
+    expect(YupooBatchInput.safeParse({ albums: Array(50).fill(ok.albums[0]) }).success).toBe(true);
+    expect(YupooBatchInput.safeParse({ albums: Array(51).fill(ok.albums[0]) }).success).toBe(false);
+    expect(YupooBatchInput.safeParse({ albums: [{ ...ok.albums[0], title: "￥99 Scarf" }] }).success).toBe(true);
+    expect(YupooBatchInput.safeParse({ albums: [{ ...ok.albums[0], title: "x".repeat(301) }] }).success).toBe(false);
   });
 });

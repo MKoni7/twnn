@@ -6,13 +6,16 @@ import { assertActiveAdmin, InputError, parseInput } from "../common";
 import { createImportBatch } from "./index";
 import { type FetchOptions, fetchPageSafely, SsrfError } from "./ssrf";
 
-// Yupoo album assist (D-D31). The admin pastes album links; the server reads each album's PUBLIC page
-// (SSRF-guarded, honest user agent, one request per album) for its title, the yuan price in the title and
-// the link itself. Photos are NOT downloaded from Yupoo: Yupoo protects its image host against use outside
-// its pages, so the admin saves the photos in their own browser and uploads them here. The result is a
-// normal import batch (one row per album), reviewed and published through the usual import flow.
+// Yupoo album assist (D-D31, D-D32). Two ways in:
+// - Paste links: the server reads each album's PUBLIC page (SSRF-guarded, honest user agent, one request
+//   per album) for its title; the admin attaches the photos they saved.
+// - "Send to twnn" bookmarklet: the admin clicks it while viewing Yupoo in their own browser. That page
+//   reads the album titles and photos it is already allowed to load and hands them to the admin's twnn tab
+//   (postMessage), so the title arrives with the request and the server does not fetch the page.
+// The server never downloads photos from Yupoo's image host. The result is a normal import batch (one row
+// per album), reviewed and published through the usual import flow.
 
-export const YUPOO_MAX_ALBUMS = 10;
+export const YUPOO_MAX_ALBUMS = 50;
 /** An import row uses at most 10 image references (validate.ts). */
 export const YUPOO_MAX_PHOTOS = 10;
 
@@ -83,6 +86,8 @@ export const YupooBatchInput = z.strictObject({
     .array(
       z.strictObject({
         url: z.string().trim().min(1).max(500),
+        /** Album title read by the bookmarklet in the admin's browser; when absent the server reads the page. */
+        title: z.string().trim().max(300).optional(),
         /** File extensions of the photos the admin will upload for this album, in order. */
         photos: z.array(z.string().regex(/^(jpg|jpeg|png|webp)$/i)).max(YUPOO_MAX_PHOTOS),
       }),
@@ -126,7 +131,12 @@ export async function createYupooBatch(
   });
   if (new Set(refs.map((r) => `${r.store}/${r.albumId}`)).size !== refs.length) throw new InputError("The same album is listed twice.");
 
-  const pages = await Promise.all(refs.map((r) => readAlbum(r, fetchOptions)));
+  const pages = await Promise.all(
+    refs.map((r, i) => {
+      const given = input.albums[i]!.title ? clean(input.albums[i]!.title!).slice(0, 300) : "";
+      return given ? { title: given, note: null } : readAlbum(r, fetchOptions);
+    }),
+  );
   const albums: YupooAlbumResult[] = refs.map((ref, i) => {
     const { name, cny } = splitTitlePrice(pages[i]!.title ?? "");
     const fileNames = input.albums[i]!.photos.map((ext, n) => `yupoo-${ref.store}-${ref.albumId}-${n + 1}.${ext.toLowerCase()}`);
