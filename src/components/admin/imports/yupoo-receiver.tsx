@@ -84,13 +84,18 @@ export function YupooReceiver({ revalidate }: { revalidate: Revalidate }) {
       let failed = 0;
       const worker = async () => {
         for (let job = jobs.shift(); job; job = jobs.shift()) {
-          const photo = await askPhoto(job.url);
           let ok = false;
-          if (photo.ok && photo.buf) {
+          // Up to 3 tries per photo, backing off; a rejected image (4xx other than 429) is not retried.
+          for (let attempt = 0; attempt < 3 && !ok; attempt++) {
+            if (attempt) await new Promise((r) => setTimeout(r, 1500 * attempt));
+            const photo = await askPhoto(job.url);
+            if (!photo.ok || !photo.buf) continue;
             const body = new FormData();
             body.set("batchId", batchId);
             body.set("file", new File([photo.buf], job.name, { type: photo.mime || "application/octet-stream" }));
-            ok = Boolean((await fetch("/api/imports/images", { method: "POST", body }).catch(() => null))?.ok);
+            const res = await fetch("/api/imports/images", { method: "POST", body }).catch(() => null);
+            ok = Boolean(res?.ok);
+            if (res && !ok && res.status >= 400 && res.status < 500 && res.status !== 429) break;
           }
           done++;
           if (!ok) failed++;
