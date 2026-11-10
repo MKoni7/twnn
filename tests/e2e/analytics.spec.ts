@@ -5,7 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { ANALYTICS_EVENTS } from "../../src/contracts/analytics";
 import { testSql } from "../support/db";
 import { CANARY_STRINGS, PRIVATE_KEYS, findLeaks, readText, walk } from "../support/leaks";
-import { E2E_POSTHOG_KEY, captureIngest, type IngestCapture } from "../support/posthog-capture";
+import { E2E_POSTHOG_KEY, captureIngest, decodeBody, type IngestCapture } from "../support/posthog-capture";
 import { createTestAdmin, deleteTestAdmin, type TestUser } from "../support/supabase";
 import { stubTurnstile } from "../support/turnstile-stub";
 
@@ -276,6 +276,55 @@ test.describe("PostHog payloads (storefront)", () => {
     assertSanitised(cap, [fake]);
     const pv = cap.events().find((e) => e.event === "$pageview")!;
     expect(String(pv.properties?.$current_url)).toContain("/shop");
+  });
+
+  test("filter_used survives the filter form's real full-page GET navigation, without the search text", async ({ page }) => {
+    // The journey test above keeps the page alive on submit; this one lets the browser navigate, as a visitor's does.
+    // posthog-js flushes its queue with navigator.sendBeacon on pagehide, which Playwright's route never sees, so the
+    // page records each beacon body in sessionStorage (it survives the same-tab navigation) and the test decodes it.
+    const cap = await captureIngest(page);
+    await page.addInitScript(() => {
+      const B = window.Blob;
+      window.Blob = class extends B {
+        constructor(parts?: BlobPart[], opts?: BlobPropertyBag) {
+          super(parts, opts);
+          (this as unknown as { __parts?: unknown }).__parts = parts;
+        }
+      };
+      const send = navigator.sendBeacon.bind(navigator);
+      navigator.sendBeacon = (url: string | URL, data?: BodyInit | null) => {
+        const ok = send(url, data);
+        const part = (data as unknown as { __parts?: unknown[] } | null)?.__parts?.[0];
+        const bytes = typeof part === "string" ? new TextEncoder().encode(part) : part instanceof Uint8Array ? part : part instanceof ArrayBuffer ? new Uint8Array(part) : null;
+        const log = JSON.parse(sessionStorage.getItem("__beacons") ?? "[]") as unknown[];
+        log.push({ url: String(url), ok, body: bytes ? btoa(String.fromCharCode(...bytes)) : "" });
+        sessionStorage.setItem("__beacons", JSON.stringify(log));
+        return ok;
+      };
+    });
+    const search = `navprobe${letters}`;
+    await gotoReady(page, cap, "/shop");
+    await page.getByLabel("Search", { exact: true }).fill(search);
+    await openFilters(page);
+    await page.getByLabel("For", { exact: true }).selectOption("women");
+    await Promise.all([page.waitForURL(/\/shop\?.*audience=women/), page.getByRole("button", { name: "Apply filters" }).click()]);
+    expect(new URL(page.url()).searchParams.get("q")).toBe(search);
+
+    const beacons = (await page.evaluate(() => JSON.parse(sessionStorage.getItem("__beacons") ?? "[]"))) as { url: string; ok: boolean; body: string }[];
+    const sent = beacons.map((b) => ({ ...b, ...decodeBody(Buffer.from(b.body, "base64"), new URL(b.url, "http://localhost").href) }));
+    for (const b of sent) {
+      expect(b.ok, `sendBeacon refused ${b.url}`).toBe(true);
+      expect(new URL(b.url, "http://localhost").pathname).toMatch(/^\/ingest\/(e|i\/v0\/e|batch)\/?$/);
+      expect(b.text.includes(search), "search text in a beacon body").toBe(false);
+      expect(findLeaks(b.text), "canary/private strings in a beacon body").toEqual([]);
+    }
+    const used = sent.flatMap((b) => b.events).filter((e) => e.event === "filter_used");
+    expect(used.map((e) => e.properties?.filter).sort()).toEqual(["audience", "search"]);
+    expect(used.find((e) => e.properties?.filter === "audience")?.properties).toMatchObject({ value: "women", audience: "women", token: E2E_POSTHOG_KEY });
+    expect(used.find((e) => e.properties?.filter === "search")?.properties?.value).toBeUndefined();
+    // And the new document's own $pageview arrives with q stripped (D-D29).
+    await waitForEvent(cap, "$pageview", 2);
+    assertSanitised(cap, [search]);
   });
 });
 

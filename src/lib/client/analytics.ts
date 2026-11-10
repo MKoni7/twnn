@@ -1,5 +1,5 @@
 import "./zod-jitless"; // must stay first: see zod-jitless.ts
-import { ANALYTICS_EVENTS, type AnalyticsEventName } from "@/contracts/analytics";
+import { ANALYTICS_EVENT_KEYS } from "@/contracts/analytics-keys";
 import { publicEnv } from "./public-env";
 
 // PostHog wiring (docs/ARCHITECTURE.md §11). Storefront only: never initialised on /admin,
@@ -41,9 +41,10 @@ const SYSTEM_PROPS = new Set(["token", "distinct_id", "$lib", "$lib_version", "$
 export function sanitizeProperties(properties: Record<string, unknown>, eventName?: string): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const key of SYSTEM_PROPS) if (key in properties) out[key] = properties[key];
-  const schema = eventName && eventName in ANALYTICS_EVENTS ? ANALYTICS_EVENTS[eventName as AnalyticsEventName] : undefined;
-  if (schema) {
-    for (const key of Object.keys(schema.shape)) if (key in properties) out[key] = properties[key];
+  const keys: readonly string[] | undefined =
+    eventName && Object.hasOwn(ANALYTICS_EVENT_KEYS, eventName) ? ANALYTICS_EVENT_KEYS[eventName as keyof typeof ANALYTICS_EVENT_KEYS] : undefined;
+  if (keys) {
+    for (const key of keys) if (key in properties) out[key] = properties[key];
     return out;
   }
   for (const [key, value] of Object.entries(properties)) {
