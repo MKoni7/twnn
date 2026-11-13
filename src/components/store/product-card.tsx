@@ -21,8 +21,9 @@ export function ProductCard({ product, priority = false }: { product: PublicProd
           />
         </div>
         <div className="space-y-1">
-          <h3 className="text-sm font-medium leading-snug tracking-tight">{product.name}</h3>
-          <p className="text-xs text-muted-foreground">
+          {/* Imported titles can run long; two lines keeps the grid even (the full name is on the product page). */}
+          <h3 className="line-clamp-2 text-sm font-medium leading-snug tracking-tight">{product.name}</h3>
+          <p className="truncate text-xs text-muted-foreground">
             {[product.brand, AUDIENCE_LABEL[product.audience]].filter(Boolean).join(" · ")}
           </p>
           <p className="text-sm">

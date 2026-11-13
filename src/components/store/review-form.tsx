@@ -237,7 +237,7 @@ export function ReviewForm({
                 multiple
                 accept={ACCEPTED_TYPES.join(",")}
                 onChange={onPick}
-                className="block w-full text-sm file:mr-3 file:h-9 file:cursor-pointer file:rounded-lg file:border file:border-border file:bg-background file:px-3 file:text-sm hover:file:bg-muted"
+                className="block w-full text-sm file:mr-3 file:h-11 file:cursor-pointer file:rounded-lg file:border file:border-border file:bg-background file:px-3 file:text-sm hover:file:bg-muted"
               />
             </>
           ) : null}

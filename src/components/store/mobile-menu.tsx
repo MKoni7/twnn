@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { MenuIcon, XIcon } from "lucide-react";
 import { useEffect, useId, useState } from "react";
+import { isCurrent } from "./nav-current";
 
 /** Mobile navigation panel (md:hidden). Closes on route change and on Escape; plain links, no focus trap needed. */
 export function MobileMenu({ items }: { items: readonly { href: string; label: string }[] }) {
@@ -42,7 +43,11 @@ export function MobileMenu({ items }: { items: readonly { href: string; label: s
         <ul className="divide-y divide-border">
           {items.map((item) => (
             <li key={item.href}>
-              <Link href={item.href} className="flex min-h-12 items-center text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
+              <Link
+                href={item.href}
+                aria-current={isCurrent(pathname, item.href) ? "page" : undefined}
+                className="flex min-h-12 items-center text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/60 aria-[current=page]:font-medium aria-[current=page]:underline aria-[current=page]:decoration-brand aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8"
+              >
                 {item.label}
               </Link>
             </li>

@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { BRAND_NAME } from "@/lib/client/brand";
 import { CartLink } from "./cart-link";
 import { MobileMenu } from "./mobile-menu";
+import { NavLinks } from "./nav-links";
 
 const NAV = [
   { href: "/shop", label: "Shop" },
@@ -15,6 +16,8 @@ const NAV = [
 
 const linkClass =
   "inline-flex min-h-11 items-center rounded-md px-2.5 text-sm outline-none hover:text-brand focus-visible:ring-3 focus-visible:ring-ring/60";
+// The current section keeps the ink colour (contrast) and gets a terracotta underline (D-D7 accent).
+const navLinkClass = `${linkClass} aria-[current=page]:font-medium aria-[current=page]:underline aria-[current=page]:decoration-brand aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8`;
 
 export function SiteHeader() {
   return (
@@ -27,11 +30,16 @@ export function SiteHeader() {
           {BRAND_NAME}
         </Link>
         <nav aria-label="Main" className="hidden items-center md:flex">
-          {NAV.map((item) => (
-            <Link key={item.href} href={item.href} className={linkClass}>
-              {item.label}
-            </Link>
-          ))}
+          {/* usePathname() is request data: the static links render first, the current-page marker streams in. */}
+          <Suspense
+            fallback={NAV.map((item) => (
+              <Link key={item.href} href={item.href} className={navLinkClass}>
+                {item.label}
+              </Link>
+            ))}
+          >
+            <NavLinks items={NAV} className={navLinkClass} />
+          </Suspense>
         </nav>
         <div className="flex items-center">
           <Link href="/wishlist" className={`${linkClass} gap-1.5`}>

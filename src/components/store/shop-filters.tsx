@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ChevronRightIcon } from "lucide-react";
 import type { FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -84,9 +85,7 @@ export function ShopFilters({
       </div>
       <details className="filters-disclosure group" open={activeCount > 0}>
         <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-sm text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden">
-          <span aria-hidden className="transition-transform group-open:rotate-90">
-            ›
-          </span>
+          <ChevronRightIcon aria-hidden className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
           Filters and sort{activeCount > 0 ? ` (${activeCount} active)` : ""}
         </summary>
         <div className="grid grid-cols-2 gap-3 pt-2 md:grid-cols-4 md:pt-0">

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { BadgeCheckIcon } from "lucide-react";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Badge } from "@/components/ui/badge";
@@ -82,7 +83,8 @@ async function ProductContent({ params }: PageProps<"/product/[slug]">) {
       {product.isVerifiedQuality ? (
         <div className="space-y-1">
           <Badge variant="secondary" className="h-6 px-2.5 text-sm" title="This exact product or source has previously been ordered and personally inspected.">
-            ✓ Quality Verified
+            <BadgeCheckIcon aria-hidden />
+            Quality Verified
           </Badge>
           <p className="text-sm text-muted-foreground">This exact product or source has previously been ordered and personally inspected.</p>
         </div>
