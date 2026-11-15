@@ -1,7 +1,9 @@
 import Link from "next/link";
 import { BRAND_NAME } from "@/lib/client/brand";
 
-const linkClass = "inline-block rounded-sm py-2.5 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/60";
+// 44px targets; the underline grows in on hover/focus (link-underline) and the colour lifts to ink.
+const linkClass =
+  "link-underline [--link-underline-bottom:0.625rem] inline-flex min-h-11 items-center rounded-sm outline-none transition-colors duration-(--motion-fast) ease-(--ease-out) hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60";
 
 export function SiteFooter() {
   return (

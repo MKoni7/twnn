@@ -4,6 +4,233 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/*
+ * Motion system (storefront). Tokens: --motion-fast/base/slow/reveal, --ease-out/in/in-out (Tailwind: ease-out-soft,
+ * ease-in-soft, ease-in-out-soft; durations via duration-(--motion-base)). Classes (all work with variants):
+ *   animate-enter    one-shot entrance: fade + rise 8px (--motion-slow). Ends with no transform left behind.
+ *   animate-fade-in  opacity-only crossfade (--motion-base).
+ *   animate-pop      ~300ms scale 1 -> 1.25 -> 1 for an icon that was just toggled on (remount via key to replay).
+ *   animate-bump     ~300ms scale bump for a count badge that just changed (remount via key to replay).
+ *   stagger          on a parent: direct children using animate-enter / animate-fade-in get +50ms per index (cap 8);
+ *                    direct children using reveal get a later scroll range per index. Put the class ON the child.
+ *   reveal           scroll-driven entrance (fade + rise 16px) with view(); only with scroll-timeline support and
+ *                    no reduced-motion preference, otherwise plainly visible. Fully visible elements are never hidden.
+ *   skeleton         placeholder block: bg-muted with a soft shimmer (static under reduced motion).
+ *   link-underline   underline that grows from the left on hover / focus-visible (nav and section links only).
+ *                    Position with --link-underline-inset / --link-underline-bottom. Hidden on aria-current=page.
+ *   press            :active scale 0.97 + colour transitions, for tappable cards/tiles that are not <Button>.
+ *   disclosure       on <details>: animates ::details-content height + opacity where supported, no-op elsewhere.
+ *   header-scroll-shadow  soft shadow that fades in once the page scrolls (scroll timeline, no JS).
+ * Under prefers-reduced-motion: reduce every animation/transition collapses to an instant end state.
+ */
+@property --stagger-i {
+  syntax: "<integer>";
+  inherits: false;
+  initial-value: 0;
+}
+
+@theme inline {
+  --ease-out-soft: var(--ease-out);
+  --ease-in-soft: var(--ease-in);
+  --ease-in-out-soft: var(--ease-in-out);
+}
+
+/* Keyframes have no `to` frame so the element returns to its own computed transform (none): no lasting containing block. */
+@keyframes motion-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes motion-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes motion-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+@keyframes motion-pop {
+  0% {
+    scale: 1;
+  }
+  40% {
+    scale: 1.25;
+  }
+  100% {
+    scale: 1;
+  }
+}
+@keyframes motion-bump {
+  0% {
+    scale: 1;
+  }
+  35% {
+    scale: 1.2;
+  }
+  100% {
+    scale: 1;
+  }
+}
+@keyframes motion-shimmer {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes motion-header-shadow {
+  from {
+    box-shadow: 0 0 0 0 transparent;
+  }
+  to {
+    box-shadow: 0 6px 16px -10px color-mix(in oklch, var(--foreground) 24%, transparent);
+  }
+}
+
+@utility animate-enter {
+  /* `backwards`, not `both`: a forwards fill would keep an identity transform, which re-anchors position:fixed descendants. */
+  animation: motion-enter var(--motion-slow) var(--ease-out) calc(var(--stagger-i) * 50ms) backwards;
+}
+@utility animate-fade-in {
+  animation: motion-fade-in var(--motion-base) var(--ease-out) calc(var(--stagger-i) * 50ms) both;
+}
+@utility animate-pop {
+  animation: motion-pop 300ms var(--ease-out);
+}
+@utility animate-bump {
+  animation: motion-bump 300ms var(--ease-out);
+}
+@utility stagger {
+  & > :nth-child(2) {
+    --stagger-i: 1;
+  }
+  & > :nth-child(3) {
+    --stagger-i: 2;
+  }
+  & > :nth-child(4) {
+    --stagger-i: 3;
+  }
+  & > :nth-child(5) {
+    --stagger-i: 4;
+  }
+  & > :nth-child(6) {
+    --stagger-i: 5;
+  }
+  & > :nth-child(7) {
+    --stagger-i: 6;
+  }
+  & > :nth-child(n + 8) {
+    --stagger-i: 7;
+  }
+}
+@utility reveal {
+  @supports (animation-timeline: view()) {
+    @media (prefers-reduced-motion: no-preference) {
+      animation: motion-reveal var(--ease-out) both;
+      animation-timeline: view();
+      /* Starts as the block enters; ends once it is fully in view (or 10rem in for tall blocks). Staggered children
+         start and end a little later. */
+      animation-range:
+        entry calc(var(--stagger-i) * 10%)
+        entry min(100%, calc(10rem + var(--stagger-i) * 2rem));
+    }
+  }
+}
+@utility skeleton {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--muted);
+  @media (prefers-reduced-motion: no-preference) {
+    &::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      transform: translateX(-100%);
+      background-image: linear-gradient(
+        90deg,
+        transparent,
+        color-mix(in oklch, var(--background) 55%, transparent),
+        transparent
+      );
+      animation: motion-shimmer 1.6s var(--ease-in-out) infinite;
+    }
+  }
+}
+@utility link-underline {
+  position: relative;
+  &::after {
+    content: "";
+    position: absolute;
+    inset-inline: var(--link-underline-inset, 0);
+    bottom: var(--link-underline-bottom, 0);
+    height: 2px;
+    border-radius: 1px;
+    background-color: currentColor;
+    transform-origin: left center;
+    scale: 0 0.5;
+    pointer-events: none;
+    transition: scale calc(var(--motion-base) * 0.65) var(--ease-in);
+  }
+  &:focus-visible::after {
+    scale: 1 1;
+    transition: scale var(--motion-base) var(--ease-out);
+  }
+  @media (hover: hover) {
+    &:hover::after {
+      scale: 1 1;
+      transition: scale var(--motion-base) var(--ease-out);
+    }
+  }
+  &[aria-current="page"]::after {
+    content: none;
+  }
+}
+@utility press {
+  transition-property: color, background-color, border-color, text-decoration-color, fill, stroke, box-shadow, opacity,
+    scale, translate;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--ease-out);
+  &:active:not(:disabled, [aria-disabled="true"]) {
+    scale: 0.97;
+  }
+}
+@utility disclosure {
+  @supports selector(::details-content) {
+    interpolate-size: allow-keywords;
+    &::details-content {
+      block-size: 0;
+      opacity: 0;
+      overflow: clip;
+      overflow-clip-margin: 0.5rem;
+      /* Closing (this state) is faster than opening. */
+      transition:
+        block-size calc(var(--motion-base) * 0.65) var(--ease-in),
+        opacity calc(var(--motion-base) * 0.65) var(--ease-in),
+        content-visibility calc(var(--motion-base) * 0.65) allow-discrete;
+    }
+    &[open]::details-content {
+      block-size: auto;
+      opacity: 1;
+      transition:
+        block-size var(--motion-base) var(--ease-out),
+        opacity var(--motion-base) var(--ease-out),
+        content-visibility var(--motion-base) allow-discrete;
+    }
+  }
+}
+@utility header-scroll-shadow {
+  @supports (animation-timeline: scroll()) {
+    animation: motion-header-shadow linear both;
+    animation-timeline: scroll(root block);
+    animation-range: 0px 4rem;
+  }
+}
+
 @theme inline {
   --color-brand: var(--brand);
   --color-brand-foreground: var(--brand-foreground);
@@ -87,6 +314,14 @@
   /* D-D7 accent (terracotta) for highlights, badges and links */
   --brand: oklch(0.58 0.12 45);
   --brand-foreground: oklch(0.985 0.006 75);
+  /* Motion tokens (see the motion system comment at the top). Exits use ~65% of the enter duration. */
+  --motion-fast: 120ms;
+  --motion-base: 200ms;
+  --motion-slow: 320ms;
+  --motion-reveal: 560ms;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
 }
 
 .dark {
@@ -134,9 +369,29 @@
   }
   html {
     @apply font-sans;
+    /* Sticky header is h-16 (4rem): keep anchors and focused elements clear of it. */
+    scroll-padding-top: 5rem;
   }
 }
-/* Shop filters: collapsible on mobile, always shown from md (where ::details-content is supported). */
+
+/* Reduced motion: every animation and transition jumps to its end state, and there is no smooth scrolling. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+}
+
+/* Shop filters: collapsible on mobile, always shown from md (where ::details-content is supported).
+   Unlayered, so it also wins over the `disclosure` utility if both classes are used. */
 @media (width >= 48rem) {
   @supports selector(::details-content) {
     .filters-disclosure > summary {
@@ -144,6 +399,9 @@
     }
     .filters-disclosure::details-content {
       content-visibility: visible;
+      block-size: auto;
+      opacity: 1;
+      overflow: visible;
     }
   }
 }

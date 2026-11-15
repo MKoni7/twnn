@@ -14,18 +14,22 @@ const NAV = [
   { href: "/track", label: "Track Order" },
 ] as const;
 
-const linkClass =
+const linkBase =
   "inline-flex min-h-11 items-center rounded-md px-2.5 text-sm outline-none hover:text-brand focus-visible:ring-3 focus-visible:ring-ring/60";
-// The current section keeps the ink colour (contrast) and gets a terracotta underline (D-D7 accent).
-const navLinkClass = `${linkClass} aria-[current=page]:font-medium aria-[current=page]:underline aria-[current=page]:decoration-brand aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8`;
+// Icon links (wishlist, cart) and the wordmark: colour transition plus a small press.
+const headerIconLinkClass = `${linkBase} press`;
+// Section links: hover underline grows from the left (link-underline). The current section keeps the ink colour
+// (contrast) and a static terracotta underline (D-D7 accent); link-underline hides its own line on aria-current=page.
+const navLinkClass = `${linkBase} link-underline [--link-underline-inset:0.625rem] [--link-underline-bottom:0.625rem] transition-colors duration-(--motion-fast) ease-(--ease-out) aria-[current=page]:font-medium aria-[current=page]:underline aria-[current=page]:decoration-brand aria-[current=page]:decoration-2 aria-[current=page]:underline-offset-8`;
 
 export function SiteHeader() {
   return (
-    <header className="relative border-b border-border bg-background">
+    // Sticky and translucent where backdrop-filter works (solid otherwise); a shadow fades in once the page scrolls.
+    <header className="header-scroll-shadow sticky top-0 z-40 border-b border-border bg-background supports-[backdrop-filter]:bg-background/85 supports-[backdrop-filter]:backdrop-blur-md">
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4">
         <Link
           href="/"
-          className="inline-flex min-h-11 items-center rounded-md text-lg font-semibold tracking-tight outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+          className="press inline-flex min-h-11 items-center rounded-md text-lg font-semibold tracking-tight outline-none hover:text-brand focus-visible:ring-3 focus-visible:ring-ring/60"
         >
           {BRAND_NAME}
         </Link>
@@ -42,7 +46,7 @@ export function SiteHeader() {
           </Suspense>
         </nav>
         <div className="flex items-center">
-          <Link href="/wishlist" className={`${linkClass} gap-1.5`}>
+          <Link href="/wishlist" className={`${headerIconLinkClass} gap-1.5`}>
             <HeartIcon aria-hidden className="size-4" />
             <span className="sr-only md:not-sr-only">Wishlist</span>
           </Link>
