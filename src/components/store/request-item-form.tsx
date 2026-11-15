@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type ChangeEvent, type FormEvent } from "react";
+import { Check } from "lucide-react";
+import { useEffect, useRef, useState, useTransition, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import { submitCustomRequestAction } from "@/app/(store)/request-item/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +10,7 @@ import type { PublicCategory } from "@/contracts/public";
 import type { UploadResponse } from "@/contracts/public-actions";
 import { CONTACT_LABEL, ContactFields, Field, describedBy } from "./contact-fields";
 import { contactPayload, mapFieldErrors, validateContact, type ContactValues, type PreferredContact } from "./contact-validation";
+import { FormSuccess, PendingSpinner } from "./form-status";
 import { ACCEPTED_TYPES, formatBytes, isAcceptedType, prepareImage } from "./image-prep";
 import { track } from "./track";
 import { TurnstileWidget } from "./turnstile-widget";
@@ -28,6 +30,17 @@ const textareaClass =
   "min-h-24 w-full rounded-lg border border-input bg-background px-2.5 py-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive";
 
 type Img = { id: string; name: string; preview: string; status: "preparing" | "uploading" | "done" | "error"; uploadId?: string; error?: string; blob?: Blob };
+
+function SectionHeading({ id, step, children }: { id: string; step: number; children: ReactNode }) {
+  return (
+    <h2 id={id} className="flex items-center gap-3 text-xl font-semibold tracking-tight">
+      <span aria-hidden className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-medium text-accent-foreground tabular-nums">
+        {step}
+      </span>
+      {children}
+    </h2>
+  );
+}
 
 function isHttps(value: string): boolean {
   try {
@@ -174,13 +187,12 @@ export function RequestItemForm({ categories, limits }: { categories: PublicCate
 
   if (done) {
     return (
-      <div ref={confirmation} tabIndex={-1} role="status" className="mt-8 space-y-3 rounded-lg border border-border p-6 outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
-        <h2 className="text-xl font-semibold tracking-tight">Request received</h2>
+      <FormSuccess ref={confirmation} title="Request received" className="mt-8">
         <p>
           Your reference is <span className="font-semibold">{done.reference}</span>. Please keep it if you contact us about this request.
         </p>
         <p>We&apos;ll contact you via {CONTACT_LABEL[done.via]}.</p>
-      </div>
+      </FormSuccess>
     );
   }
 
@@ -188,9 +200,9 @@ export function RequestItemForm({ categories, limits }: { categories: PublicCate
   const e = errors;
 
   return (
-    <form onSubmit={onSubmit} noValidate className="mt-8 space-y-6">
+    <form onSubmit={onSubmit} noValidate className="mt-10 space-y-10">
       {errorList.length > 0 || formError ? (
-        <div ref={summary} tabIndex={-1} role="alert" className="rounded-lg border border-destructive/40 p-3 text-sm text-destructive outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
+        <div ref={summary} tabIndex={-1} role="alert" className="animate-enter rounded-lg border border-destructive/40 p-3 text-sm text-destructive outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
           {formError ? <p>{formError}</p> : <p>Please fix the following:</p>}
           {errorList.length > 0 ? (
             <ul className="mt-1 list-disc pl-5">
@@ -202,10 +214,10 @@ export function RequestItemForm({ categories, limits }: { categories: PublicCate
         </div>
       ) : null}
 
-      <section aria-labelledby="item-heading" className="space-y-4">
-        <h2 id="item-heading" className="text-xl font-semibold tracking-tight">
+      <section aria-labelledby="item-heading" className="space-y-5">
+        <SectionHeading id="item-heading" step={1}>
           The item
-        </h2>
+        </SectionHeading>
         <Field id="r-name" label="What are you looking for?" error={e.itemName}>
           <Input className="h-11" id="r-name" name="itemName" maxLength={200} value={itemName} onChange={(ev) => setItemName(ev.target.value)} aria-required aria-invalid={!!e.itemName} aria-describedby={describedBy("r-name", e.itemName)} />
         </Field>
@@ -218,25 +230,27 @@ export function RequestItemForm({ categories, limits }: { categories: PublicCate
           {images.length > 0 ? (
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {images.map((img) => (
-                <li key={img.id} className="space-y-1.5 rounded-lg border border-border p-2">
+                <li key={img.id} className="animate-enter space-y-1.5 rounded-lg border border-border p-2">
                   {/* eslint-disable-next-line @next/next/no-img-element -- local object URL preview */}
                   <img src={img.preview} alt={`Preview of ${img.name}`} className="aspect-square w-full rounded-md bg-muted object-cover" />
-                  <p className="truncate text-xs text-muted-foreground" title={img.name}>
+                  <p className="truncate text-xs font-medium" title={img.name}>
                     {img.name}
                   </p>
-                  <p className="text-xs" role={img.status === "error" ? "alert" : "status"}>
+                  <p className="flex min-h-4 items-center gap-1.5 text-xs text-muted-foreground" role={img.status === "error" ? "alert" : "status"}>
+                    {img.status === "preparing" || img.status === "uploading" ? <PendingSpinner className="size-3" /> : null}
+                    {img.status === "done" ? <Check aria-hidden className="size-3 text-foreground" /> : null}
                     {img.status === "preparing" ? "Preparing…" : null}
                     {img.status === "uploading" ? `Uploading${img.blob ? ` (${formatBytes(img.blob.size)})` : ""}…` : null}
                     {img.status === "done" ? "Uploaded" : null}
                     {img.status === "error" ? <span className="text-destructive">{img.error}</span> : null}
                   </p>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-1">
                     {img.status === "error" && img.blob ? (
-                      <Button type="button" variant="outline" size="sm" onClick={() => void retry(img)}>
+                      <Button type="button" variant="outline" size="sm" className="h-11 px-3" onClick={() => void retry(img)}>
                         Retry
                       </Button>
                     ) : null}
-                    <Button type="button" variant="ghost" size="sm" onClick={() => setImages((prev) => prev.filter((i) => i.id !== img.id))} aria-label={`Remove ${img.name}`}>
+                    <Button type="button" variant="ghost" size="sm" className="h-11 px-3" onClick={() => setImages((prev) => prev.filter((i) => i.id !== img.id))} aria-label={`Remove ${img.name}`}>
                       Remove
                     </Button>
                   </div>
@@ -267,7 +281,12 @@ export function RequestItemForm({ categories, limits }: { categories: PublicCate
         <Field id="r-link" label="Link to the item (optional)" error={e.link} hint="A product page or listing, starting with https://">
           <Input className="h-11" id="r-link" name="link" type="url" inputMode="url" maxLength={2000} value={link} onChange={(ev) => setLink(ev.target.value)} aria-invalid={!!e.link} aria-describedby={describedBy("r-link", e.link, "hint")} />
         </Field>
+      </section>
 
+      <section aria-labelledby="details-heading" className="space-y-5 border-t border-border pt-8">
+        <SectionHeading id="details-heading" step={2}>
+          Details
+        </SectionHeading>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field id="r-cat" label="Category (optional)" error={e.categoryId}>
             <select id="r-cat" name="categoryId" value={categoryId} onChange={(ev) => setCategoryId(ev.target.value)} className={selectClass}>
@@ -315,7 +334,7 @@ export function RequestItemForm({ categories, limits }: { categories: PublicCate
             ))}
           </div>
           {e.budgetBucket ? (
-            <p id="r-budget-error" className="text-sm text-destructive">
+            <p id="r-budget-error" className="animate-enter text-sm text-destructive">
               {e.budgetBucket}
             </p>
           ) : null}
@@ -326,18 +345,21 @@ export function RequestItemForm({ categories, limits }: { categories: PublicCate
         </Field>
       </section>
 
-      <section aria-labelledby="contact-heading" className="space-y-4 border-t border-border pt-8">
-        <h2 id="contact-heading" className="text-xl font-semibold tracking-tight">
+      <section aria-labelledby="contact-heading" className="space-y-5 border-t border-border pt-8">
+        <SectionHeading id="contact-heading" step={3}>
           How can we reach you?
-        </h2>
+        </SectionHeading>
         <ContactFields prefix="r" values={contact} errors={e} onChange={(k, v) => setContact((prev) => ({ ...prev, [k]: v }))} />
       </section>
 
-      <TurnstileWidget key={widgetKey} />
+      <div className="space-y-4 border-t border-border pt-8">
+        <TurnstileWidget key={widgetKey} />
 
-      <Button type="submit" size="lg" className="h-11 px-6 text-base" disabled={pending || busy}>
-        {pending ? "Sending…" : busy ? "Uploading images…" : "Send request"}
-      </Button>
+        <Button type="submit" size="lg" className="h-11 gap-2 px-6 text-base" disabled={pending || busy} aria-busy={pending || busy || undefined}>
+          {pending || busy ? <PendingSpinner /> : null}
+          {pending ? "Sending…" : busy ? "Uploading images…" : "Send request"}
+        </Button>
+      </div>
     </form>
   );
 }

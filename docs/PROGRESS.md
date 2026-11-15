@@ -24,9 +24,17 @@ Resume log. Update at the end of every working session: state, evidence, next st
    - Vercel Pro before taking real (commercial) orders.
    - Click through the Yupoo album assist form (D-D31) with a real admin login.
 2. **Push `main`** (owner or next session): branch `fix/progress-and-regression` is fast-forwarded into local `main` but **not pushed** (pushing deploys production). Before pushing, re-run the full `pnpm build:e2e` + `pnpm test:e2e --workers=4` once in one clean run (see 2026-11-10 log), then `git push origin main` (plain push, no force).
-3. **UI/UX pass (2026-11-13)** is on branch `m9/ui-ux-pass`, not merged: with Docker running, run `pnpm build` and e2e, then fast-forward into `main`. Owner decision open: enable dark mode (follow the system setting) or remove the unused `.dark` tokens.
+3. **UI/UX + motion pass (2026-11-13 and 2026-11-15)** is on branch `m9/ui-ux-pass`, verified (build + full e2e) but **not merged and not pushed**: owner looks at it locally (`pnpm dev`), then fast-forward into `main`; pushing `main` deploys. Open owner decisions: (a) apply the two-line press-feedback change to `src/components/ui/button.tsx` (hook-protected, so the subagent could not; text is in the 2026-11-15 log); (b) dark mode on (follow the system) or remove the unused `.dark` tokens. Not yet seen in a browser: `/order/[number]` (needs a tracking token) and the no-photo product placeholder.
 
 ## Session log
+### 2026-11-15 — storefront motion + polish pass (orchestrated; 4 Opus `frontend-builder` runs)
+
+- D-D34: CSS-only motion system in `globals.css` (enter, stagger, scroll reveal, skeleton shimmer, press, disclosure, link underline; reduced-motion guard). Sticky blurred header with scroll shadow, animated mobile menu, page-enter `template.tsx` for `(store)` and `order`, cart-badge bump, wishlist pop. New shared `EmptyState`, `Skeleton`, `ProductGridSkeleton`.
+- Pages: home (hero sequence, request-flow card at lg, category tiles, closing CTA band), how-it-works timeline + animated FAQ, legal typography, shared 404/error layout; shop (active-filter chips via `shop-chips.ts`, windowed pagination, empty state), product (sticky gallery, option/price transitions, add-to-request confirmation, sliding mobile bar, skeleton); cart (−/+ stepper, per-figure skeletons, sticky summary column), request/track forms (sections, spinners, `FormSuccess`), order page (summary card, section cards, timeline dots), star rating.
+- Orchestrator review fix: `animate-enter` fill is `backwards` (a forwards fill kept an identity transform that re-anchored the fixed mobile add-to-request bar). Blocked by hook, not applied: in `button.tsx` replace `transition-all` with an explicit property list + `duration-(--motion-fast)`, add `active:not-aria-[haspopup]:scale-[0.98]`.
+- Evidence: `pnpm lint` ok; `pnpm typecheck` ok; unit 48 files / 585 passed; `pnpm build` ok; `pnpm build:e2e` + `pnpm test:e2e --workers=4` 187 passed / 0 failed / 71 skipped (by-design project skips; runs with `reducedMotion: "reduce"`). Browser (localhost:3000, motion on): /, /shop (+ filtered, no results), /product, /cart, /how-it-works, /request-item at ~800px and 375px, no horizontal overflow, mobile menu open/Escape, fixed bar pinned to viewport bottom.
+- Local seed oddity seen, not touched: "Heavyweight cotton tee" Standard tier shows $2,385 next to Premium $20.
+
 ### 2026-11-13 — storefront UI/UX pass (ui-ux-pro-max skill)
 
 - Installed the `ui-ux-pro-max` skill v2.15.0 at user scope (`~/.claude/skills`, logged in `C:\Users\mkoun\tools\INSTALLED.md`). Live audit of www.twnn.ca at 375 px (/, /shop, /request-item, /track): no contrast failures, no unlabeled controls, no horizontal scroll, skip link and reduced-motion CSS present.

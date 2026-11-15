@@ -1,3 +1,4 @@
+import { ImageIcon } from "lucide-react";
 import type { PublicImage } from "@/contracts/public";
 import { publicImageSrcSet, publicImageUrl } from "@/lib/client/images";
 import { cn } from "@/lib/utils";
@@ -17,11 +18,15 @@ export function ProductImage({
   if (!image) {
     return (
       <div
-        className={cn("flex aspect-[4/5] w-full items-center justify-center bg-muted text-xs text-muted-foreground", className)}
+        className={cn(
+          "flex aspect-[4/5] w-full flex-col items-center justify-center gap-2 bg-muted text-xs text-muted-foreground",
+          className,
+        )}
         role="img"
         aria-label="No photo available yet"
       >
-        No photo yet
+        <ImageIcon aria-hidden className="size-6 opacity-60" strokeWidth={1.5} />
+        <span>No photo yet</span>
       </div>
     );
   }

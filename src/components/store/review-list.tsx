@@ -12,16 +12,16 @@ const DATE = new Intl.DateTimeFormat("en-CA", { dateStyle: "medium", timeZone: "
 
 export function ReviewList({ reviews }: { reviews: PublicReview[] }) {
   if (reviews.length === 0) {
-    return <p className="mt-3 text-muted-foreground">No reviews yet. Reviews appear here after customers receive their orders.</p>;
+    return <p className="mt-4 text-muted-foreground">No reviews yet. Reviews appear here after customers receive their orders.</p>;
   }
   return (
     <ul className="mt-4 divide-y divide-border">
       {reviews.map((r) => (
-        <li key={r.id} className="space-y-1.5 py-5">
+        <li key={r.id} className="space-y-2 py-6 first:pt-2">
           <p className="text-sm font-medium">
-            <span role="img" aria-label={`${r.stars} out of 5 stars`}>
-              {"★".repeat(r.stars)}
-              {"☆".repeat(5 - r.stars)}
+            <span role="img" aria-label={`${r.stars} out of 5 stars`} className="tracking-wider">
+              <span className="text-brand">{"★".repeat(r.stars)}</span>
+              <span className="text-muted-foreground">{"☆".repeat(5 - r.stars)}</span>
             </span>
             <span className="ml-2">{r.displayName}</span>
             <span className="ml-2 text-xs font-normal text-muted-foreground">Verified Purchase</span>

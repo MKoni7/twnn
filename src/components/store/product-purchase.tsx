@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -7,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { PublicProduct } from "@/contracts/public";
+import { cn } from "@/lib/utils";
 import { addLine, parseCart } from "./cart-storage";
 import { formatMoney } from "./format";
 import { CART_KEY, readRaw, writeRaw } from "./local-store";
@@ -49,6 +51,18 @@ export function ProductPurchase({
   const [imageKey, setImageKey] = useState<string | null>(null);
   const actionRef = useRef<HTMLDivElement>(null);
   const [actionVisible, setActionVisible] = useState(true);
+  // Brief confirmation on the add buttons: `addedCount` remounts the check icon (replays the pop) on every add, and one
+  // timer (reset on each add) hides it, so rapid clicks always end in the plain state 1.5s after the last add.
+  const [addedCount, setAddedCount] = useState(0);
+  const [confirmed, setConfirmed] = useState(false);
+  const confirmTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(
+    () => () => {
+      if (confirmTimer.current) clearTimeout(confirmTimer.current);
+    },
+    [],
+  );
 
   useEffect(() => {
     const el = actionRef.current;
@@ -106,6 +120,10 @@ export function ProductPurchase({
     writeRaw(CART_KEY, JSON.stringify(result.lines));
     setQuantity(String(q));
     if (before.length === 0) track("request_started", { lineCount: result.lines.length });
+    setAddedCount((n) => n + 1);
+    setConfirmed(true);
+    if (confirmTimer.current) clearTimeout(confirmTimer.current);
+    confirmTimer.current = setTimeout(() => setConfirmed(false), 1500);
     toast.success(result.status === "updated" ? "Updated in your request" : "Added to request", {
       description: product.name,
       action: { label: "View cart", onClick: () => router.push("/cart") },
@@ -113,11 +131,24 @@ export function ProductPurchase({
   }
 
   const unavailable = variant?.availability === "unavailable";
+  // The accessible name stays "Add to request" throughout; the check icon is decorative (the toast announces the add).
+  const addLabel = unavailable ? (
+    "Unavailable"
+  ) : (
+    <>
+      {confirmed ? <CheckIcon key={addedCount} aria-hidden className="animate-pop" /> : null}
+      Add to request
+    </>
+  );
 
   return (
     <div className="grid gap-8 pb-20 md:pb-0 lg:grid-cols-2 lg:gap-14">
-      <div className="space-y-3 lg:sticky lg:top-6 lg:self-start">
-        <ProductImage image={mainImage} priority sizes="(min-width: 1024px) 50vw, 100vw" className="rounded-md" />
+      {/* The gallery is the shorter column, so it stays under the sticky header (h-16) while the purchase panel scrolls. */}
+      <div className="space-y-3 lg:sticky lg:top-20 lg:self-start">
+        <div className="overflow-hidden rounded-md bg-muted">
+          {/* Keyed: a new photo remounts and crossfades in over the muted frame. */}
+          <ProductImage key={mainImage?.key ?? "none"} image={mainImage} priority sizes="(min-width: 1024px) 50vw, 100vw" className="animate-fade-in" />
+        </div>
         {images.length > 1 ? (
           <ul className="flex flex-wrap gap-2" aria-label="Product photos">
             {images.map((img, i) => {
@@ -129,7 +160,7 @@ export function ProductPurchase({
                     onClick={() => setImageKey(img.key)}
                     aria-label={`Show photo ${i + 1} of ${images.length}`}
                     aria-current={current}
-                    className="block overflow-hidden rounded-md border-2 border-transparent outline-none focus-visible:ring-3 focus-visible:ring-ring/60 aria-[current=true]:border-foreground"
+                    className="press block overflow-hidden rounded-md opacity-75 ring-offset-2 ring-offset-background outline-none hover:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/60 aria-[current=true]:opacity-100 aria-[current=true]:ring-2 aria-[current=true]:ring-foreground"
                   >
                     <ProductImage image={img} sizes="64px" className="w-16" />
                   </button>
@@ -143,8 +174,11 @@ export function ProductPurchase({
       <div className="space-y-6">
         {header}
 
-        <div>
-          <p className="text-3xl font-semibold tracking-tight">{formatMoney(tier.priceCents)}</p>
+        <div className="space-y-1">
+          {/* Keyed by price: a tier change crossfades the figure (no number rolling). */}
+          <p key={tier.priceCents} className="animate-fade-in text-3xl font-semibold tracking-tight">
+            {formatMoney(tier.priceCents)}
+          </p>
           <p className="text-sm text-muted-foreground">Estimated price per item, before logistics. Confirmed in your quote.</p>
         </div>
 
@@ -187,8 +221,8 @@ export function ProductPurchase({
 
         <div ref={actionRef} className="scroll-mt-24 space-y-3">
           <div className="flex flex-wrap gap-3">
-            <Button type="button" size="lg" className="h-11 flex-1 px-6 text-base sm:flex-none" onClick={addToRequest} disabled={unavailable} aria-describedby={msgId}>
-              {unavailable ? "Unavailable" : "Add to request"}
+            <Button type="button" size="lg" className="h-11 flex-1 gap-2 px-6 text-base sm:min-w-48 sm:flex-none" onClick={addToRequest} disabled={unavailable} aria-describedby={msgId}>
+              {addLabel}
             </Button>
             <WishlistButton productId={product.id} productName={product.name} variant="full" />
           </div>
@@ -197,31 +231,44 @@ export function ProductPurchase({
           </p>
         </div>
 
-        <div className="space-y-2 rounded-lg border border-border p-4 text-sm">
-          <p>
-            <span className="font-medium">Estimated logistics for one item: {formatMoney(product.standaloneLogisticsCents)}</span>
-            <span className="text-muted-foreground"> (shown separately from the price)</span>
-          </p>
-          <p className="text-muted-foreground">
-            Logistics is estimated once for your whole request, so the figure in your request can differ from this single-item estimate.
-          </p>
-          {product.bestValueCombined ? <p className="font-medium">Best value when combined with other items.</p> : null}
-          <p className="font-medium">Pricing and availability are confirmed before payment.</p>
-          <p className="text-muted-foreground">Final price is confirmed in your quote. {taxNote}</p>
+        <div className="divide-y divide-border rounded-lg border border-border bg-card text-sm">
+          <div className="space-y-1.5 p-4">
+            <p>
+              <span className="font-medium">Estimated logistics for one item: {formatMoney(product.standaloneLogisticsCents)}</span>
+              <span className="text-muted-foreground"> (shown separately from the price)</span>
+            </p>
+            <p className="text-muted-foreground">
+              Logistics is estimated once for your whole request, so the figure in your request can differ from this single-item estimate.
+            </p>
+            {product.bestValueCombined ? <p className="font-medium">Best value when combined with other items.</p> : null}
+          </div>
+          <div className="space-y-1.5 p-4">
+            <p className="font-medium">Pricing and availability are confirmed before payment.</p>
+            <p className="text-muted-foreground">Final price is confirmed in your quote. {taxNote}</p>
+          </div>
         </div>
       </div>
 
-      {!actionVisible ? (
-        <div className="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-border bg-background/95 px-4 py-3 backdrop-blur md:hidden">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{product.name}</p>
-            <p className="text-sm text-muted-foreground">{formatMoney(tier.priceCents)} est.</p>
-          </div>
-          <Button type="button" size="lg" className="h-11 px-5 text-base" onClick={addToRequest} disabled={unavailable}>
-            {unavailable ? "Unavailable" : "Add to request"}
-          </Button>
+      {/* Mobile bar: shown while the in-form button is off screen. Always mounted so it can slide; while hidden it is inert
+          and aria-hidden, so it is out of the tab order and the accessibility tree just as when it was not rendered. */}
+      <div
+        inert={actionVisible}
+        aria-hidden={actionVisible || undefined}
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-border bg-background/95 px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur transition-[translate,opacity] md:hidden",
+          actionVisible
+            ? "pointer-events-none translate-y-full opacity-0 duration-[calc(var(--motion-base)*0.65)] ease-in-soft"
+            : "translate-y-0 opacity-100 duration-(--motion-base) ease-out-soft",
+        )}
+      >
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-medium">{product.name}</p>
+          <p className="text-sm text-muted-foreground">{formatMoney(tier.priceCents)} est.</p>
         </div>
-      ) : null}
+        <Button type="button" size="lg" className="h-11 min-w-40 gap-2 px-5 text-base" onClick={addToRequest} disabled={unavailable}>
+          {addLabel}
+        </Button>
+      </div>
     </div>
   );
 }

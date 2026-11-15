@@ -1,5 +1,6 @@
 "use client";
 
+import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, useTransition, type FormEvent, type ReactNode } from "react";
@@ -11,6 +12,8 @@ import { Label } from "@/components/ui/label";
 import type { CartLineIssue, CartQuote } from "@/contracts/public";
 import { cn } from "@/lib/utils";
 import { cartItemCount, parseCart, type StoredCartLine } from "./cart-storage";
+import { EmptyState } from "./empty-state";
+import { PendingSpinner } from "./form-status";
 import { contactPayload, mapFieldErrors, validateContact, type ContactErrors, type ContactValues, type PreferredContact } from "./contact-validation";
 import { formatMoney } from "./format";
 import { CART_KEY, useRawStore, writeRaw } from "./local-store";
@@ -34,7 +37,9 @@ function setLines(lines: StoredCartLine[]) {
   writeRaw(CART_KEY, JSON.stringify(lines));
 }
 
-function QuantityField({ id, value, max, label, onCommit }: { id: string; value: number; max: number; label: string; onCommit: (n: number) => void }) {
+const stepClass = "press inline-flex size-11 shrink-0 items-center justify-center text-muted-foreground outline-none hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-40";
+
+function QuantityField({ id, value, max, label, name, onCommit }: { id: string; value: number; max: number; label: string; name: string; onCommit: (n: number) => void }) {
   const [text, setText] = useState(String(value));
   const [synced, setSynced] = useState(value);
   if (synced !== value) {
@@ -42,23 +47,42 @@ function QuantityField({ id, value, max, label, onCommit }: { id: string; value:
     setText(String(value));
   }
   return (
-    <Input
-      id={id}
-      aria-label={label}
-      type="number"
-      inputMode="numeric"
-      min={1}
-      max={max}
-      step={1}
-      value={text}
-      className="h-11 w-20"
-      onChange={(e) => {
-        setText(e.target.value);
-        const n = Number.parseInt(e.target.value, 10);
-        if (Number.isInteger(n) && n >= 1) onCommit(Math.min(n, max));
-      }}
-      onBlur={() => setText(String(value))}
-    />
+    <div className="inline-flex h-11 items-stretch overflow-hidden rounded-lg border border-input bg-background">
+      <button type="button" className={stepClass} onClick={() => onCommit(Math.max(1, value - 1))} disabled={value <= 1} aria-label={`Decrease quantity of ${name}`}>
+        <Minus aria-hidden className="size-4" />
+      </button>
+      <Input
+        id={id}
+        aria-label={label}
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={max}
+        step={1}
+        value={text}
+        className="h-full w-14 rounded-none border-0 text-center tabular-nums [appearance:textfield] focus-visible:ring-inset [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+        onChange={(e) => {
+          setText(e.target.value);
+          const n = Number.parseInt(e.target.value, 10);
+          if (Number.isInteger(n) && n >= 1) onCommit(Math.min(n, max));
+        }}
+        onBlur={() => setText(String(value))}
+      />
+      <button type="button" className={stepClass} onClick={() => onCommit(Math.min(max, value + 1))} disabled={value >= max} aria-label={`Increase quantity of ${name}`}>
+        <Plus aria-hidden className="size-4" />
+      </button>
+    </div>
+  );
+}
+
+/** A server-provided money figure; a skeleton of reserved width while the quote is being refreshed. */
+function Figure({ loading, cents, className }: { loading: boolean; cents: number | null | undefined; className?: string }) {
+  if (loading) return <span aria-hidden className={cn("skeleton inline-block h-[0.9em] w-16 rounded-sm align-middle", className)} />;
+  if (cents == null) return <>…</>;
+  return (
+    <span key={cents} className="animate-fade-in tabular-nums">
+      {formatMoney(cents)}
+    </span>
   );
 }
 
@@ -73,7 +97,7 @@ function Field({ id, label, error, hint, children }: { id: string; label: string
         </p>
       ) : null}
       {error ? (
-        <p id={`${id}-error`} className="text-sm text-destructive">
+        <p id={`${id}-error`} className="animate-enter text-sm text-destructive">
           {error}
         </p>
       ) : null}
@@ -135,16 +159,22 @@ export function CartView({ taxNote, quantityMax, noteMax }: { taxNote: string; q
 
   if (lines.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-border px-6 py-14 text-center">
-        <p className="font-medium">Your request is empty.</p>
-        <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-          Add items from the shop to build a request. Nothing is charged when you send it.{" "}
-          <Link href="/shop" className="underline underline-offset-4">
-            Browse the shop
-          </Link>
-          .
-        </p>
-      </div>
+      <EmptyState
+        icon={ShoppingBag}
+        title="Your request is empty."
+        action={
+          <div className="flex flex-col items-center gap-2 sm:flex-row">
+            <Link href="/shop" className={cn(buttonVariants({ size: "lg" }), "h-11 px-6")}>
+              Browse the shop
+            </Link>
+            <Link href="/request-item" className={cn(buttonVariants({ variant: "ghost", size: "lg" }), "h-11 px-4")}>
+              Request an Item
+            </Link>
+          </div>
+        }
+      >
+        Add items from the shop to build a request. Nothing is charged when you send it.
+      </EmptyState>
     );
   }
 
@@ -220,30 +250,36 @@ export function CartView({ taxNote, quantityMax, noteMax }: { taxNote: string; q
   const err = (k: string) => errors[k];
 
   return (
-    <div className="grid gap-12 lg:grid-cols-[1fr_24rem] lg:items-start">
+    <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start lg:gap-12">
       <section aria-labelledby="items-heading" aria-busy={loading}>
         <h2 id="items-heading" className="sr-only">
           Items in your request
         </h2>
         {current?.error ? (
-          <Alert variant="destructive" className="mb-4">
+          <Alert variant="destructive" className="animate-enter mb-4">
             <AlertTitle>We couldn&apos;t price your request</AlertTitle>
             <AlertDescription>{current.error}</AlertDescription>
           </Alert>
         ) : null}
-        <ul className={cn("divide-y divide-border border-y border-border", loading && "opacity-60")}>
+        <ul className="divide-y divide-border border-y border-border">
           {lines.map((l) => {
             const q = quoteByKey.get(lineKey(l));
             const blocked = !!q?.issue && BLOCKING.includes(q.issue);
             const id = `qty-${lineKey(l)}`;
+            const options = q ? [q.tierDisplayName, q.size, q.colour].filter(Boolean).join(" · ") : "";
             return (
-              <li key={lineKey(l)} className="grid gap-3 py-5 sm:grid-cols-[1fr_auto]">
-                <div className="space-y-1">
-                  <p className={cn("font-medium", blocked && "text-muted-foreground line-through")}>{q?.productName ?? "Loading item…"}</p>
+              <li key={lineKey(l)} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-3 py-5 sm:grid-cols-[minmax(0,1fr)_auto_6rem] sm:items-center">
+                <div className="col-start-1 row-start-1 min-w-0 space-y-1">
+                  <p className={cn("font-medium leading-snug", blocked && "text-muted-foreground line-through", !q && "text-muted-foreground")}>{q?.productName ?? "Loading item…"}</p>
                   {q ? (
                     <p className="text-sm text-muted-foreground">
-                      {[q.tierDisplayName, q.size, q.colour].filter(Boolean).join(" · ")}
-                      {!blocked ? ` · ${formatMoney(q.unitPriceCents)} each` : ""}
+                      {options}
+                      {!blocked ? (
+                        <>
+                          {options ? " · " : ""}
+                          <Figure loading={loading} cents={q.unitPriceCents} className="w-12" /> each
+                        </>
+                      ) : null}
                     </p>
                   ) : null}
                   {q?.issue ? (
@@ -252,12 +288,17 @@ export function CartView({ taxNote, quantityMax, noteMax }: { taxNote: string; q
                     </p>
                   ) : null}
                 </div>
-                <div className="flex items-center gap-4 sm:justify-end">
+                <p className="col-start-2 row-start-1 min-w-16 text-right font-medium sm:col-start-3">
+                  {!blocked && (q || loading) ? <Figure loading={loading} cents={q?.lineTotalCents} /> : null}
+                </p>
+                <div className="col-span-2 row-start-2 flex items-center justify-between gap-3 sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:justify-end">
                   {!blocked ? (
-                    <QuantityField id={id} value={l.quantity} max={quantityMax} label={`Quantity for ${q?.productName ?? "item"}`} onCommit={(n) => updateQuantity(l, n)} />
-                  ) : null}
-                  {q && !blocked ? <p className="w-20 text-right font-medium">{formatMoney(q.lineTotalCents)}</p> : null}
-                  <Button type="button" variant="ghost" size="lg" className="h-11" onClick={() => remove(l)} aria-label={`Remove ${q?.productName ?? "item"}`}>
+                    <QuantityField id={id} value={l.quantity} max={quantityMax} label={`Quantity for ${q?.productName ?? "item"}`} name={q?.productName ?? "item"} onCommit={(n) => updateQuantity(l, n)} />
+                  ) : (
+                    <span />
+                  )}
+                  <Button type="button" variant="ghost" size="lg" className="press h-11 text-muted-foreground hover:text-foreground" onClick={() => remove(l)} aria-label={`Remove ${q?.productName ?? "item"}`}>
+                    <Trash2 aria-hidden />
                     Remove
                   </Button>
                 </div>
@@ -265,26 +306,38 @@ export function CartView({ taxNote, quantityMax, noteMax }: { taxNote: string; q
             );
           })}
         </ul>
-
-        <dl className="mt-6 max-w-sm space-y-2 text-sm sm:ml-auto">
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">Product subtotal</dt>
-            <dd>{shown ? formatMoney(shown.subtotalCents) : "…"}</dd>
-          </div>
-          <div className="flex justify-between gap-4">
-            <dt className="text-muted-foreground">Estimated logistics</dt>
-            <dd>{shown ? formatMoney(shown.estimatedLogisticsCents) : "…"}</dd>
-          </div>
-          <div className="flex justify-between gap-4 border-t border-border pt-2 text-base font-semibold">
-            <dt>Estimated total</dt>
-            <dd>{shown ? formatMoney(shown.estimatedTotalCents) : "…"}</dd>
-          </div>
-        </dl>
-        <div className="mt-4 space-y-1 text-sm sm:ml-auto sm:max-w-sm">
-          <p className="font-medium">Pricing and availability are confirmed before payment.</p>
-          <p className="text-muted-foreground">{taxNote}</p>
-        </div>
       </section>
+
+      <div className="space-y-6 lg:sticky lg:top-24">
+        <section aria-labelledby="summary-heading" aria-busy={loading} className="rounded-lg border border-border bg-card p-5">
+          <h2 id="summary-heading" className="text-sm font-medium text-muted-foreground">
+            Summary
+          </h2>
+          <dl className="mt-3 space-y-2 text-sm">
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="text-muted-foreground">Product subtotal</dt>
+              <dd className="tabular-nums">
+                <Figure loading={loading} cents={shown?.subtotalCents} />
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="text-muted-foreground">Estimated logistics</dt>
+              <dd className="tabular-nums">
+                <Figure loading={loading} cents={shown?.estimatedLogisticsCents} />
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-4 border-t border-border pt-3">
+              <dt className="text-base font-semibold">Estimated total</dt>
+              <dd className="text-xl font-semibold tracking-tight tabular-nums">
+                <Figure loading={loading} cents={shown?.estimatedTotalCents} className="w-24" />
+              </dd>
+            </div>
+          </dl>
+          <div className="mt-4 space-y-1 border-t border-border pt-4 text-sm">
+            <p className="font-medium">Pricing and availability are confirmed before payment.</p>
+            <p className="text-muted-foreground">{taxNote}</p>
+          </div>
+        </section>
 
       <section aria-labelledby="send-heading" className="rounded-lg border border-border p-5">
         <h2 id="send-heading" className="text-xl font-semibold tracking-tight">
@@ -294,7 +347,7 @@ export function CartView({ taxNote, quantityMax, noteMax }: { taxNote: string; q
 
         <form ref={formRef} onSubmit={onSubmit} noValidate className="mt-5 space-y-4">
           {errorList.length > 0 || formError ? (
-            <div ref={errorSummary} tabIndex={-1} role="alert" className="rounded-lg border border-destructive/40 p-3 text-sm text-destructive outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
+            <div ref={errorSummary} tabIndex={-1} role="alert" className="animate-enter rounded-lg border border-destructive/40 p-3 text-sm text-destructive outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
               {formError ? <p>{formError}</p> : <p>Please fix the following:</p>}
               {errorList.length > 0 ? (
                 <ul className="mt-1 list-disc pl-5">
@@ -357,7 +410,8 @@ export function CartView({ taxNote, quantityMax, noteMax }: { taxNote: string; q
 
           <TurnstileWidget key={widgetKey} />
 
-          <Button type="submit" size="lg" className="h-11 w-full text-base" disabled={!canSubmit}>
+          <Button type="submit" size="lg" className="h-11 w-full gap-2 text-base" disabled={!canSubmit} aria-busy={pending || undefined}>
+            {pending ? <PendingSpinner /> : null}
             {pending ? "Sending…" : "Submit Order Request"}
           </Button>
           {sendable.length === 0 && !loading ? <p className="text-sm text-muted-foreground">Add at least one available item to send a request.</p> : null}
@@ -366,6 +420,7 @@ export function CartView({ taxNote, quantityMax, noteMax }: { taxNote: string; q
           </Link>
         </form>
       </section>
+      </div>
     </div>
   );
 }

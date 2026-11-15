@@ -1,11 +1,13 @@
 "use client";
 
+import { Check } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition, type ChangeEvent, type FormEvent } from "react";
 import { submitReviewAction } from "@/app/order/[number]/actions";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import type { UploadResponse } from "@/contracts/public-actions";
+import { PendingSpinner } from "./form-status";
 import { ACCEPTED_TYPES, isAcceptedType, prepareImage } from "./image-prep";
 import { RatingInput } from "./rating-input";
 import { track } from "./track";
@@ -157,7 +159,10 @@ export function ReviewForm({
 
   if (done) {
     return (
-      <p role="status" className="mt-3 text-sm">
+      <p role="status" className="animate-enter mt-3 flex items-center gap-2.5 text-sm">
+        <span aria-hidden className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground">
+          <Check className="animate-pop size-4" />
+        </span>
         Thanks — your review will appear after approval.
       </p>
     );
@@ -167,13 +172,13 @@ export function ReviewForm({
   const errorList = Object.values(errors);
 
   return (
-    <details className="mt-3 rounded-lg border border-border p-3 open:pb-4">
-      <summary className="cursor-pointer rounded-sm text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
+    <details className="disclosure mt-3 rounded-lg border border-border p-3 open:pb-4">
+      <summary className="-my-3 cursor-pointer rounded-sm py-3 text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
         Leave a review<span className="sr-only"> for {productName}</span>
       </summary>
       <form onSubmit={onSubmit} noValidate className="mt-4 space-y-4">
         {errorList.length > 0 || message ? (
-          <p ref={alertRef} tabIndex={-1} role="alert" className="rounded-lg border border-destructive/40 p-3 text-sm text-destructive outline-none">
+          <p ref={alertRef} tabIndex={-1} role="alert" className="animate-enter rounded-lg border border-destructive/40 p-3 text-sm text-destructive outline-none">
             {message ?? "Please fix the following: "}
             {errorList.join(" ")}
           </p>
@@ -188,7 +193,7 @@ export function ReviewForm({
           </legend>
           <div className="flex flex-wrap gap-x-5 gap-y-2">
             {FIT.map(([v, label]) => (
-              <label key={v} className="flex min-h-9 items-center gap-2 text-sm">
+              <label key={v} className="flex min-h-11 items-center gap-2 text-sm">
                 <input type="radio" name={`${id}-fit`} value={v} checked={fit === v} onChange={() => setFit(v)} className="size-4 accent-[var(--brand)] outline-none focus-visible:ring-3 focus-visible:ring-ring/60" />
                 {label}
               </label>
@@ -210,7 +215,7 @@ export function ReviewForm({
           {images.length > 0 ? (
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               {images.map((img) => (
-                <li key={img.id} className="space-y-1.5 rounded-lg border border-border p-2">
+                <li key={img.id} className="animate-enter space-y-1.5 rounded-lg border border-border p-2">
                   {/* eslint-disable-next-line @next/next/no-img-element -- local object URL preview */}
                   <img src={img.preview} alt={`Preview of ${img.name}`} className="aspect-square w-full rounded-md bg-muted object-cover" />
                   <p className="text-xs" role={img.status === "error" ? "alert" : "status"}>
@@ -219,7 +224,7 @@ export function ReviewForm({
                     {img.status === "done" ? "Uploaded" : null}
                     {img.status === "error" ? <span className="text-destructive">{img.error}</span> : null}
                   </p>
-                  <Button type="button" variant="ghost" size="sm" onClick={() => setImages((prev) => prev.filter((i) => i.id !== img.id))} aria-label={`Remove ${img.name}`}>
+                  <Button type="button" variant="ghost" size="sm" className="h-11 px-3" onClick={() => setImages((prev) => prev.filter((i) => i.id !== img.id))} aria-label={`Remove ${img.name}`}>
                     Remove
                   </Button>
                 </li>
@@ -246,7 +251,8 @@ export function ReviewForm({
           </p>
         </fieldset>
 
-        <Button type="submit" size="lg" className="h-11 px-6" disabled={pending || busy}>
+        <Button type="submit" size="lg" className="h-11 gap-2 px-6" disabled={pending || busy} aria-busy={pending || busy || undefined}>
+          {pending || busy ? <PendingSpinner /> : null}
           {pending ? "Sending…" : busy ? "Uploading photos…" : "Submit review"}
         </Button>
       </form>

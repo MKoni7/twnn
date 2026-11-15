@@ -1,11 +1,16 @@
+import type { LucideIcon } from "lucide-react";
+import { Banknote, Clock, MapPin, Package, ReceiptText, Truck } from "lucide-react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import type { ReactNode } from "react";
 import { AcceptQuote, TrackingViewed } from "@/components/store/accept-quote";
 import { formatMoney } from "@/components/store/format";
 import { formatUtc, safeCarrierUrl } from "@/components/store/order-format";
 import { ReviewForm } from "@/components/store/review-form";
+import { Badge } from "@/components/ui/badge";
 import { LIMITS, OrderNumber, OrderToken } from "@/contracts/inputs";
 import { publicImageUrl } from "@/lib/client/images";
+import { cn } from "@/lib/utils";
 import { getOrderPage } from "@/server/services/public-orders";
 
 export const metadata: Metadata = { title: "Your order", robots: { index: false, follow: false } };
@@ -16,6 +21,20 @@ export const instant = false;
 
 const BATCH_COPY = "Standard orders are consolidated into regular China purchasing batches, typically every 7–14 days, to help keep shipping costs lower.";
 const CONTACT_COPY = "Questions? Reply to any of our emails or message us on your preferred channel.";
+
+/** Heading with a decorative icon in a soft circle; the icon is hidden so the heading's accessible name is unchanged. */
+function SectionTitle({ id, icon: Icon, children, className }: { id: string; icon: LucideIcon; children: ReactNode; className?: string }) {
+  return (
+    <h2 id={id} className={cn("flex items-center gap-2.5 text-lg font-semibold tracking-tight", className)}>
+      <span aria-hidden className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-accent text-accent-foreground">
+        <Icon className="size-4" />
+      </span>
+      {children}
+    </h2>
+  );
+}
+
+const card = "rounded-lg border border-border bg-card p-5 sm:p-6";
 
 export default async function Page({ params, searchParams }: PageProps<"/order/[number]">) {
   const [{ number }, query] = await Promise.all([params, searchParams]);
@@ -28,59 +47,65 @@ export default async function Page({ params, searchParams }: PageProps<"/order/[
   if (!page) notFound();
   const { order, payment, pickupDeliveryNote } = page;
   const t = order.totals;
+  const lastEvent = order.events.length - 1;
 
   return (
     <article className="max-w-3xl pb-8">
       <TrackingViewed />
-      <p className="text-sm text-muted-foreground">Order {order.number}</p>
-      <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">{order.displayLabel}</h1>
-      {order.progressLines.length > 0 ? (
-        <ul className="mt-3 space-y-1 text-muted-foreground">
-          {order.progressLines.map((l) => (
-            <li key={l}>{l}</li>
-          ))}
-        </ul>
-      ) : null}
+      <header className={card}>
+        <p className="text-sm text-muted-foreground">Order {order.number}</p>
+        <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">{order.displayLabel}</h1>
+        {order.progressLines.length > 0 ? (
+          <ul className="mt-4 space-y-1.5 border-t border-border pt-4 text-muted-foreground">
+            {order.progressLines.map((l) => (
+              <li key={l} className="flex gap-2.5">
+                <span aria-hidden className="mt-2.5 size-1.5 shrink-0 rounded-full bg-brand" />
+                <span>{l}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </header>
 
       {order.status === "quote_expired" ? (
-        <section aria-labelledby="expired-heading" className="mt-8 rounded-lg border border-border p-5">
-          <h2 id="expired-heading" className="font-semibold">
+        <section aria-labelledby="expired-heading" className={cn(card, "mt-6")}>
+          <SectionTitle id="expired-heading" icon={Clock} className="text-base">
             This quote has expired
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
+          </SectionTitle>
+          <p className="mt-2 text-sm text-muted-foreground">
             Quotes are valid for a limited time. Reply to any of our emails or message us on your preferred channel and we&apos;ll prepare a new one.
           </p>
         </section>
       ) : null}
 
       {order.quote?.canAccept ? (
-        <section aria-labelledby="quote-heading" className="mt-8 space-y-3 rounded-lg border border-border p-5">
-          <h2 id="quote-heading" className="text-lg font-semibold tracking-tight">
+        <section aria-labelledby="quote-heading" className={cn(card, "mt-6 space-y-4 border-brand/40")}>
+          <SectionTitle id="quote-heading" icon={ReceiptText}>
             Your quote is ready
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            Quote total <span className="font-medium text-foreground">{formatMoney(t.totalCents)}</span>
+          </SectionTitle>
+          <div>
+            <p className="text-sm text-muted-foreground">Quote total</p>
+            <p className="mt-0.5 text-3xl font-semibold tracking-tight tabular-nums">{formatMoney(t.totalCents)}</p>
             {order.quote.expiresAt ? (
-              <>
-                {" "}
-                · valid until <time dateTime={order.quote.expiresAt}>{formatUtc(order.quote.expiresAt)}</time>
-              </>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Valid until <time dateTime={order.quote.expiresAt}>{formatUtc(order.quote.expiresAt)}</time>
+              </p>
             ) : null}
-          </p>
+          </div>
           <AcceptQuote orderNumber={order.number} revision={order.quote.revision} />
-          <p className="text-sm text-muted-foreground">{CONTACT_COPY}</p>
+          <p className="border-t border-border pt-4 text-sm text-muted-foreground">{CONTACT_COPY}</p>
         </section>
       ) : null}
 
       {payment ? (
-        <section aria-labelledby="pay-heading" className="mt-8 space-y-2 rounded-lg border border-border p-5">
-          <h2 id="pay-heading" className="text-lg font-semibold tracking-tight">
+        <section aria-labelledby="pay-heading" className={cn(card, "mt-6 space-y-3")}>
+          <SectionTitle id="pay-heading" icon={Banknote}>
             Payment instructions
-          </h2>
+          </SectionTitle>
           <p className="whitespace-pre-line">{payment.instructions}</p>
           {payment.etransferEmail ? (
-            <p>
-              Interac e-Transfer to: <span className="font-medium">{payment.etransferEmail}</span>
+            <p className="rounded-md bg-muted px-3 py-2">
+              Interac e-Transfer to: <span className="font-medium break-all">{payment.etransferEmail}</span>
             </p>
           ) : null}
           <p className="text-sm text-muted-foreground">
@@ -90,19 +115,19 @@ export default async function Page({ params, searchParams }: PageProps<"/order/[
       ) : null}
 
       {pickupDeliveryNote ? (
-        <section aria-labelledby="pickup-heading" className="mt-8 rounded-lg border border-border p-5">
-          <h2 id="pickup-heading" className="text-lg font-semibold tracking-tight">
+        <section aria-labelledby="pickup-heading" className={cn(card, "mt-6")}>
+          <SectionTitle id="pickup-heading" icon={MapPin}>
             Pickup and delivery
-          </h2>
-          <p className="mt-1">{pickupDeliveryNote}</p>
+          </SectionTitle>
+          <p className="mt-2">{pickupDeliveryNote}</p>
         </section>
       ) : null}
 
       <section aria-labelledby="items-heading" className="mt-10">
-        <h2 id="items-heading" className="text-xl font-semibold tracking-tight">
+        <SectionTitle id="items-heading" icon={Package} className="text-xl">
           Items
-        </h2>
-        <ul className="mt-3 divide-y divide-border border-y border-border">
+        </SectionTitle>
+        <ul className="mt-4 divide-y divide-border border-y border-border">
           {order.items.map((i) => (
             <li key={i.id} className="flex gap-4 py-4">
               {i.imageKey ? (
@@ -110,11 +135,24 @@ export default async function Page({ params, searchParams }: PageProps<"/order/[
                 <img src={publicImageUrl(i.imageKey, 400)} alt="" width={64} height={80} loading="lazy" className="h-20 w-16 shrink-0 rounded-md bg-muted object-cover" />
               ) : null}
               <div className="min-w-0 flex-1">
-                <p className="font-medium">{i.productName}</p>
-                <p className="text-sm text-muted-foreground">
-                  {[i.tierDisplayName, i.size, i.colour].filter(Boolean).join(" · ")} · Qty {i.quantity}
+                <div className="flex items-start justify-between gap-4">
+                  <div className="min-w-0">
+                    <p className="font-medium leading-snug">{i.productName}</p>
+                    <p className="mt-0.5 text-sm text-muted-foreground">
+                      {[i.tierDisplayName, i.size, i.colour].filter(Boolean).join(" · ")} · Qty {i.quantity}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right text-sm">
+                    <p className="font-medium tabular-nums">{formatMoney(i.lineTotalCents)}</p>
+                    {i.quantity > 1 ? <p className="text-muted-foreground tabular-nums">{formatMoney(i.unitPriceCents)} each</p> : null}
+                  </div>
+                </div>
+                <p className="mt-2 text-sm">
+                  <span className="sr-only">Status: </span>
+                  <Badge variant="secondary" className="h-auto min-h-6 whitespace-normal px-2.5">
+                    {i.fulfillmentLabel}
+                  </Badge>
                 </p>
-                <p className="mt-1 text-sm">Status: {i.fulfillmentLabel}</p>
                 {i.canReview ? (
                   <ReviewForm
                     orderNumber={order.number}
@@ -124,32 +162,28 @@ export default async function Page({ params, searchParams }: PageProps<"/order/[
                   />
                 ) : null}
               </div>
-              <div className="text-right text-sm">
-                <p className="font-medium">{formatMoney(i.lineTotalCents)}</p>
-                {i.quantity > 1 ? <p className="text-muted-foreground">{formatMoney(i.unitPriceCents)} each</p> : null}
-              </div>
             </li>
           ))}
         </ul>
 
-        <dl className="mt-6 max-w-sm space-y-2 text-sm sm:ml-auto">
-          <div className="flex justify-between gap-4">
+        <dl className="mt-6 space-y-2 text-sm sm:ml-auto sm:max-w-sm">
+          <div className="flex items-baseline justify-between gap-4">
             <dt className="text-muted-foreground">Product subtotal</dt>
-            <dd>{formatMoney(t.subtotalCents)}</dd>
+            <dd className="tabular-nums">{formatMoney(t.subtotalCents)}</dd>
           </div>
-          <div className="flex justify-between gap-4">
+          <div className="flex items-baseline justify-between gap-4">
             <dt className="text-muted-foreground">{t.isEstimate ? "Estimated logistics" : "Logistics"}</dt>
-            <dd>{formatMoney(t.logisticsCents)}</dd>
+            <dd className="tabular-nums">{formatMoney(t.logisticsCents)}</dd>
           </div>
           {order.adjustments.map((a, idx) => (
-            <div key={idx} className="flex justify-between gap-4">
+            <div key={idx} className="flex items-baseline justify-between gap-4">
               <dt className="text-muted-foreground">{a.reason}</dt>
-              <dd>{formatMoney(a.amountCents)}</dd>
+              <dd className="tabular-nums">{formatMoney(a.amountCents)}</dd>
             </div>
           ))}
-          <div className="flex justify-between gap-4 border-t border-border pt-2 text-base font-semibold">
-            <dt>{t.isEstimate ? "Estimated total" : "Total"}</dt>
-            <dd>{formatMoney(t.totalCents)}</dd>
+          <div className="flex items-baseline justify-between gap-4 border-t border-border pt-3">
+            <dt className="text-base font-semibold">{t.isEstimate ? "Estimated total" : "Total"}</dt>
+            <dd className="text-xl font-semibold tracking-tight tabular-nums">{formatMoney(t.totalCents)}</dd>
           </div>
         </dl>
         {t.isEstimate ? (
@@ -161,14 +195,14 @@ export default async function Page({ params, searchParams }: PageProps<"/order/[
 
       {order.shipments.length > 0 ? (
         <section aria-labelledby="ship-heading" className="mt-10">
-          <h2 id="ship-heading" className="text-xl font-semibold tracking-tight">
+          <SectionTitle id="ship-heading" icon={Truck} className="text-xl">
             Shipment tracking
-          </h2>
-          <ul className="mt-3 space-y-1">
+          </SectionTitle>
+          <ul className="mt-4 space-y-2">
             {order.shipments.map((s) => {
               const url = safeCarrierUrl(s.carrierTrackingUrl);
               return (
-                <li key={s.trackingNumber}>
+                <li key={s.trackingNumber} className="text-sm tabular-nums">
                   {url ? (
                     <a href={url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
                       {s.trackingNumber}
@@ -184,26 +218,35 @@ export default async function Page({ params, searchParams }: PageProps<"/order/[
       ) : null}
 
       <section aria-labelledby="timeline-heading" className="mt-10">
-        <h2 id="timeline-heading" className="text-xl font-semibold tracking-tight">
+        <SectionTitle id="timeline-heading" icon={Clock} className="text-xl">
           Timeline
-        </h2>
+        </SectionTitle>
         {order.events.length > 0 ? (
-          <ol className="mt-3 space-y-3 border-l border-border pl-4">
-            {order.events.map((e, idx) => (
-              <li key={idx}>
-                <p>{e.message}</p>
-                <p className="text-xs text-muted-foreground">
-                  <time dateTime={e.at}>{formatUtc(e.at)}</time>
-                </p>
-              </li>
-            ))}
+          <ol className="stagger mt-5">
+            {order.events.map((e, idx) => {
+              const latest = idx === lastEvent;
+              return (
+                <li key={idx} className="animate-enter relative pb-6 pl-8 last:pb-0">
+                  {/* Connector line to the next entry, then the dot marker sitting on it. */}
+                  {!latest ? <span aria-hidden className="absolute top-4 bottom-0 left-[7px] w-px bg-border" /> : null}
+                  <span
+                    aria-hidden
+                    className={cn("absolute top-1 left-0 size-[15px] rounded-full border-2", latest ? "border-brand bg-brand" : "border-border bg-background")}
+                  />
+                  <p className={latest ? "font-medium text-foreground" : "text-muted-foreground"}>{e.message}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    <time dateTime={e.at}>{formatUtc(e.at)}</time>
+                  </p>
+                </li>
+              );
+            })}
           </ol>
         ) : (
           <p className="mt-3 text-muted-foreground">No updates yet.</p>
         )}
       </section>
 
-      <p className="mt-10 text-sm text-muted-foreground">{BATCH_COPY}</p>
+      <p className="mt-10 max-w-prose text-sm text-muted-foreground">{BATCH_COPY}</p>
       {!order.quote?.canAccept ? <p className="mt-2 text-sm text-muted-foreground">{CONTACT_COPY}</p> : null}
     </article>
   );

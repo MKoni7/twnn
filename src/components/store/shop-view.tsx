@@ -2,27 +2,19 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { getStorefrontSettings, listCategories, listProducts, listSizeOptions } from "@/server/public";
+import { SearchIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { EmptyState } from "./empty-state";
 import { formatMoney } from "./format";
 import { Pagination } from "./pagination";
 import { ProductGrid } from "./product-card";
 import { parseShopQuery, shopHref, type RawSearchParams } from "./shop-query";
+import { ShopActiveFilters } from "./shop-active-filters";
+import { activeFilterChips } from "./shop-chips";
 import { ShopFilters } from "./shop-filters";
+import { ProductGridSkeleton } from "./skeleton";
 
 type Mode = { kind: "shop" } | { kind: "category"; slug: string } | { kind: "under" };
-
-function ShopSkeleton() {
-  return (
-    <div aria-hidden className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
-      {Array.from({ length: 8 }, (_, i) => (
-        <div key={i} className="space-y-3">
-          <div className="aspect-[4/5] animate-pulse rounded-md bg-muted motion-reduce:animate-none" />
-          <div className="h-4 w-3/4 rounded bg-muted" />
-          <div className="h-4 w-1/3 rounded bg-muted" />
-        </div>
-      ))}
-    </div>
-  );
-}
 
 /** Entry used by /shop, /shop/[category] and /under-50. Request-time data lives behind Suspense (cacheComponents). */
 export function ShopPage({ mode, searchParams }: { mode: Mode; searchParams: Promise<RawSearchParams> }) {
@@ -32,7 +24,7 @@ export function ShopPage({ mode, searchParams }: { mode: Mode; searchParams: Pro
         <>
           <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{mode.kind === "under" ? "Under $50" : "Shop"}</h1>
           <p className="sr-only" role="status">Loading products</p>
-          <ShopSkeleton />
+          <ProductGridSkeleton className="mt-8" />
         </>
       }
     >
@@ -62,6 +54,7 @@ async function ShopContent({ mode, searchParams }: { mode: Mode; searchParams: P
   const title = mode.kind === "under" ? `Under ${formatMoney(maxPriceCents ?? 0)}` : activeCategory ? activeCategory.name : "Shop";
   const filtered = Boolean(query.audience || query.size || query.verified || query.q || query.minPrice !== undefined || query.maxPrice !== undefined || (mode.kind === "shop" && query.category));
   const omit: (keyof typeof query)[] = mode.kind === "category" ? ["category"] : [];
+  const chips = activeFilterChips(basePath, query, categories, omit);
 
   return (
     <>
@@ -107,6 +100,7 @@ async function ShopContent({ mode, searchParams }: { mode: Mode; searchParams: P
         <h2 id="results-heading" className="mb-4 text-sm text-muted-foreground" aria-live="polite">
           {result.total === 0 ? "No products" : `${result.total} ${result.total === 1 ? "product" : "products"}`}
         </h2>
+        <ShopActiveFilters chips={chips} clearHref={basePath} />
         {result.items.length > 0 ? (
           <>
             <ProductGrid products={result.items} />
@@ -118,26 +112,26 @@ async function ShopContent({ mode, searchParams }: { mode: Mode; searchParams: P
             />
           </>
         ) : (
-          <div className="rounded-lg border border-dashed border-border px-6 py-14 text-center">
-            <p className="font-medium">{filtered ? "No products match these filters." : "No products are listed here yet."}</p>
-            <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-              {filtered ? (
-                <>
-                  Try removing a filter, or{" "}
-                  <Link href={basePath} className="underline underline-offset-4">
-                    clear all filters
-                  </Link>
-                  .
-                </>
-              ) : (
-                "Can't find what you are after? Tell us what you want and we will look for it."
-              )}{" "}
-              <Link href="/request-item" className="underline underline-offset-4">
-                Request an item
-              </Link>
-              .
-            </p>
-          </div>
+          <EmptyState
+            icon={SearchIcon}
+            title={filtered ? "No products match these filters." : "No products are listed here yet."}
+            action={
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                {filtered ? (
+                  <Button asChild variant="outline" size="lg" className="h-11 px-5">
+                    <Link href={basePath}>Clear all filters</Link>
+                  </Button>
+                ) : null}
+                <Button asChild size="lg" className="h-11 px-5">
+                  <Link href="/request-item">Request an item</Link>
+                </Button>
+              </div>
+            }
+          >
+            {filtered
+              ? "Try removing a filter or clearing them all. Can't find it? Tell us what you want and we will look for it."
+              : "Can't find what you are after? Tell us what you want and we will look for it."}
+          </EmptyState>
         )}
       </section>
     </>

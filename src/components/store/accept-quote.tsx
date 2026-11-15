@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { acceptQuoteAction } from "@/app/order/[number]/actions";
 import { Button } from "@/components/ui/button";
+import { PendingSpinner } from "./form-status";
 import { track } from "./track";
 
 /** Fires `order_tracking_viewed` (no properties: the URL carries the token, so nothing from it is sent). */
@@ -47,13 +48,14 @@ export function AcceptQuote({ orderNumber, revision }: { orderNumber: number; re
 
   return (
     <div className="space-y-3">
-      <Button type="button" size="lg" className="h-11 px-6 text-base" onClick={accept} disabled={pending}>
+      <Button type="button" size="lg" className="h-11 w-full gap-2 px-6 text-base sm:w-auto" onClick={accept} disabled={pending} aria-busy={pending || undefined}>
+        {pending ? <PendingSpinner /> : null}
         {pending ? "Accepting…" : "Accept quote"}
       </Button>
       <p className="text-sm text-muted-foreground">Accepting confirms you want to go ahead at the quoted total. You&apos;ll then see payment instructions here.</p>
       <div role="alert" aria-live="assertive">
         {message ? (
-          <p className="text-sm text-destructive">
+          <p key={message.text} className="animate-enter rounded-lg border border-destructive/40 p-3 text-sm text-destructive">
             {message.text}{" "}
             {message.reload ? (
               <button type="button" className="underline underline-offset-4" onClick={() => router.refresh()}>

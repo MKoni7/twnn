@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
-import { buttonVariants } from "@/components/ui/button";
+import { ChevronRight } from "lucide-react";
+import { ContentCta } from "@/components/store/content-cta";
+import { BRAND_TEXT } from "@/components/store/content-tokens";
 import { cn } from "@/lib/utils";
 import { getStorefrontSettings } from "@/server/public";
 
@@ -79,31 +80,41 @@ const FAQ = [
 async function PickupNote() {
   const { pickupDeliveryNote } = await getStorefrontSettings();
   if (!pickupDeliveryNote) return null;
-  return <p className="mt-6 max-w-2xl text-sm text-muted-foreground">{pickupDeliveryNote}</p>;
+  return <p className="mt-8 max-w-2xl pl-14 text-sm text-pretty text-muted-foreground">{pickupDeliveryNote}</p>;
 }
 
 export default function Page() {
   return (
     <>
-      <header className="max-w-2xl">
-        <h1 className="text-3xl font-semibold tracking-tight sm:text-5xl">How it works</h1>
-        <p className="mt-4 text-lg text-muted-foreground">
+      <header className="max-w-2xl pt-2 sm:pt-6">
+        <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-5xl">How it works</h1>
+        <p className="mt-4 text-lg text-pretty text-muted-foreground">
           This is a request-and-quote service, not an instant checkout. You tell us what you want, we confirm the price, and you decide.
         </p>
       </header>
 
-      <ol className="mt-12 max-w-2xl space-y-8">
+      {/* Timeline: number markers on a continuous line (one segment per step, from below its marker to the next). */}
+      <ol className="stagger mt-12 max-w-2xl">
         {STEPS.map((s, i) => (
-          <li key={s.title} className="grid grid-cols-[2.5rem_1fr] gap-x-3 border-t border-border pt-5">
-            <span className="text-sm text-muted-foreground" aria-hidden>
+          <li key={s.title} className="reveal relative grid grid-cols-[2.5rem_1fr] gap-x-4 pb-10 last:pb-0">
+            {i < STEPS.length - 1 ? (
+              <span aria-hidden className="absolute top-10 bottom-0 left-[calc(1.25rem-0.5px)] w-px bg-border" />
+            ) : null}
+            <span
+              aria-hidden
+              className={cn(
+                "relative inline-flex size-10 items-center justify-center rounded-full border border-border bg-background font-mono text-xs font-semibold",
+                BRAND_TEXT,
+              )}
+            >
               {String(i + 1).padStart(2, "0")}
             </span>
-            <div>
-              <h2 className="font-medium tracking-tight">
+            <div className="pt-2">
+              <h2 className="font-medium tracking-tight text-balance">
                 <span className="sr-only">Step {i + 1}: </span>
                 {s.title}
               </h2>
-              <p className="mt-1.5 text-muted-foreground">{s.text}</p>
+              <p className="mt-1.5 text-pretty text-muted-foreground">{s.text}</p>
             </div>
           </li>
         ))}
@@ -112,33 +123,27 @@ export default function Page() {
         <PickupNote />
       </Suspense>
 
-      <section aria-labelledby="faq-heading" className="mt-16 max-w-2xl">
-        <h2 id="faq-heading" className="text-2xl font-semibold tracking-tight">
+      <section aria-labelledby="faq-heading" className="mt-16 max-w-2xl sm:mt-20">
+        <h2 id="faq-heading" className="text-2xl font-semibold tracking-tight text-balance">
           Questions
         </h2>
         <div className="mt-4 divide-y divide-border border-y border-border">
           {FAQ.map((f) => (
-            <details key={f.q} className="group py-4">
-              <summary className="cursor-pointer list-none rounded-sm font-medium outline-none marker:hidden focus-visible:ring-3 focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden">
-                <span className="mr-2 inline-block text-muted-foreground transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden>
-                  ›
-                </span>
+            <details key={f.q} className="disclosure group py-1.5">
+              <summary className="-mx-2 flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-md px-2 py-2 font-medium outline-none transition-colors duration-(--motion-fast) marker:hidden hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden">
+                <ChevronRight
+                  aria-hidden
+                  className="size-4 shrink-0 text-muted-foreground transition-transform duration-(--motion-base) ease-out-soft group-open:rotate-90"
+                />
                 {f.q}
               </summary>
-              <p className="mt-2 pl-5 text-muted-foreground">{f.a}</p>
+              <p className="pt-1 pr-2 pb-3 pl-7 text-pretty text-muted-foreground">{f.a}</p>
             </details>
           ))}
         </div>
       </section>
 
-      <div className="mt-12 flex flex-wrap gap-3">
-        <Link href="/shop" className={cn(buttonVariants({ size: "lg" }), "h-11 px-6 text-base")}>
-          Browse the shop
-        </Link>
-        <Link href="/request-item" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-11 px-6 text-base")}>
-          Request an Item
-        </Link>
-      </div>
+      <ContentCta className="mt-16 sm:mt-20" secondary={{ href: "/shop", label: "Browse the shop" }} />
     </>
   );
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { CheckIcon } from "lucide-react";
 import { useId } from "react";
 import { cn } from "@/lib/utils";
 
@@ -31,6 +32,7 @@ export function OptionGroup({
       <div className={cn(layout === "chips" ? "flex flex-wrap gap-2" : "grid gap-2")}>
         {options.map((o) => {
           const id = `${name}-${o.value}`;
+          const selected = value === o.value;
           return (
             <div key={o.value}>
               <input
@@ -38,7 +40,7 @@ export function OptionGroup({
                 type="radio"
                 name={name}
                 value={o.value}
-                checked={value === o.value}
+                checked={selected}
                 disabled={o.disabled}
                 onChange={() => onChange(o.value)}
                 className="peer sr-only"
@@ -46,12 +48,22 @@ export function OptionGroup({
               <label
                 htmlFor={id}
                 className={cn(
-                  "flex min-h-11 cursor-pointer flex-col justify-center rounded-lg border border-input bg-background px-3 py-1.5 text-sm transition-colors",
-                  "hover:border-foreground/50 peer-checked:border-foreground peer-checked:ring-1 peer-checked:ring-foreground",
+                  "relative flex min-h-11 cursor-pointer flex-col justify-center rounded-lg border border-input bg-background px-3 py-1.5 text-sm",
+                  "transition-[color,background-color,border-color,box-shadow,opacity,scale] duration-(--motion-fast) ease-out-soft",
+                  "hover:border-foreground/50 peer-checked:border-foreground peer-checked:bg-accent/40 peer-checked:ring-1 peer-checked:ring-foreground",
                   "peer-focus-visible:ring-3 peer-focus-visible:ring-ring/60",
-                  "peer-disabled:cursor-not-allowed peer-disabled:text-muted-foreground peer-disabled:opacity-60",
+                  "peer-disabled:cursor-not-allowed peer-disabled:border-dashed peer-disabled:text-muted-foreground peer-disabled:opacity-60 peer-disabled:hover:border-input",
+                  // Press feedback only on options that can be chosen.
+                  !o.disabled && "press",
+                  layout === "cards" && "py-2.5 pr-10",
                 )}
               >
+                {layout === "cards" && selected ? (
+                  // Mounted on selection, so the pop plays once each time a card becomes selected.
+                  <span aria-hidden className="absolute right-3 top-3 inline-flex size-5 items-center justify-center rounded-full bg-foreground text-background">
+                    <CheckIcon className="animate-pop size-3.5" strokeWidth={2.5} />
+                  </span>
+                ) : null}
                 <span>
                   {o.label}
                   {o.note ? <span className="ml-1.5 text-xs text-muted-foreground no-underline">{o.note}</span> : null}

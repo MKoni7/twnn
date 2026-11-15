@@ -21,7 +21,7 @@ export type ShopFilterValues = {
 };
 
 const selectClass =
-  "h-11 w-full rounded-lg border border-input bg-background px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
+  "h-11 w-full cursor-pointer rounded-lg border border-input bg-background px-2.5 text-sm outline-none transition-[border-color,box-shadow] duration-(--motion-fast) ease-out-soft hover:border-foreground/40 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 const FILTER_KEYS = { category: "category", audience: "audience", minPrice: "price", maxPrice: "price", size: "size", verified: "verified", q: "search", sort: "sort" } as const;
 
@@ -83,12 +83,12 @@ export function ShopFilters({
         <Label htmlFor="f-q">Search</Label>
         <Input className="h-11" id="f-q" name="q" type="search" defaultValue={values.q ?? ""} maxLength={100} placeholder="Search products" />
       </div>
-      <details className="filters-disclosure group" open={activeCount > 0}>
-        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-sm text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden">
-          <ChevronRightIcon aria-hidden className="size-4 transition-transform group-open:rotate-90 motion-reduce:transition-none" />
+      <details className="filters-disclosure disclosure group" open={activeCount > 0}>
+        <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 rounded-sm text-sm font-medium outline-none transition-colors duration-(--motion-fast) hover:text-foreground/75 focus-visible:ring-3 focus-visible:ring-ring/60 [&::-webkit-details-marker]:hidden">
+          <ChevronRightIcon aria-hidden className="size-4 transition-transform duration-(--motion-base) ease-out-soft group-open:rotate-90" />
           Filters and sort{activeCount > 0 ? ` (${activeCount} active)` : ""}
         </summary>
-        <div className="grid grid-cols-2 gap-3 pt-2 md:grid-cols-4 md:pt-0">
+        <div className="grid grid-cols-2 gap-x-3 gap-y-4 pt-2 md:grid-cols-4 md:pt-0">
           {!fixedCategory ? (
             <div className="space-y-1.5">
               <Label htmlFor="f-category">Category</Label>
@@ -145,35 +145,37 @@ export function ShopFilters({
             </select>
           </div>
           {!hidePrice ? (
-            <fieldset className="col-span-2 space-y-1.5">
-              <legend className="text-sm font-medium">Price (CAD, whole dollars)</legend>
+            <fieldset className="col-span-2 min-w-0">
+              <legend className="mb-1.5 text-sm font-medium">Price (CAD, whole dollars)</legend>
               <div className="flex items-center gap-2">
-                <Input className="h-11" aria-label="Minimum price" name="minPrice" type="number" inputMode="numeric" min={0} max={100000} step={1} placeholder="Min" defaultValue={values.minPrice ?? ""} />
+                <Input className="h-11 min-w-0" aria-label="Minimum price" name="minPrice" type="number" inputMode="numeric" min={0} max={100000} step={1} placeholder="Min" defaultValue={values.minPrice ?? ""} />
                 <span aria-hidden className="text-muted-foreground">
                   to
                 </span>
-                <Input className="h-11" aria-label="Maximum price" name="maxPrice" type="number" inputMode="numeric" min={0} max={100000} step={1} placeholder="Max" defaultValue={values.maxPrice ?? ""} />
+                <Input className="h-11 min-w-0" aria-label="Maximum price" name="maxPrice" type="number" inputMode="numeric" min={0} max={100000} step={1} placeholder="Max" defaultValue={values.maxPrice ?? ""} />
               </div>
             </fieldset>
           ) : null}
-          <div className="col-span-2 flex min-h-11 items-center gap-2 md:col-span-1 md:self-end">
+          <div className="col-span-2 flex min-h-11 items-center gap-2.5 md:col-span-1 md:self-end">
             <input
               id="f-verified"
               name="verified"
               type="checkbox"
               value="1"
               defaultChecked={values.verified === true}
-              className="size-4 accent-[var(--brand)] outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+              className="size-5 shrink-0 cursor-pointer rounded-sm accent-[var(--brand)] outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
             />
-            <Label htmlFor="f-verified">Quality Verified only</Label>
+            <Label htmlFor="f-verified" className="min-h-11 cursor-pointer">
+              Quality Verified only
+            </Label>
           </div>
         </div>
       </details>
       <div className="flex items-center gap-3">
-        <Button type="submit" size="lg" className="h-10 px-5">
+        <Button type="submit" size="lg" className="h-11 px-5">
           Apply filters
         </Button>
-        <Link href={basePath} className="inline-flex min-h-11 items-center rounded-sm text-sm underline underline-offset-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/60">
+        <Link href={basePath} className="inline-flex min-h-11 items-center rounded-sm px-1 text-sm underline underline-offset-4 outline-none transition-colors duration-(--motion-fast) hover:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/60">
           Clear all
         </Link>
       </div>

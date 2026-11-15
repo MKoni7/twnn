@@ -16,7 +16,7 @@ export function Field({ id, label, error, hint, children }: { id: string; label:
         </p>
       ) : null}
       {error ? (
-        <p id={`${id}-error`} className="text-sm text-destructive">
+        <p id={`${id}-error`} className="animate-enter text-sm text-destructive">
           {error}
         </p>
       ) : null}

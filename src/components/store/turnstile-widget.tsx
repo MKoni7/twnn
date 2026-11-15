@@ -61,7 +61,8 @@ export function TurnstileWidget() {
   return (
     <>
       <input type="hidden" name="turnstileToken" value={token} readOnly />
-      {siteKey ? <div ref={container} /> : null}
+      {/* The widget renders at 65px tall: reserve it so the form does not jump when it loads. */}
+      {siteKey ? <div ref={container} className="min-h-[65px]" /> : null}
     </>
   );
 }

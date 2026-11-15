@@ -7,10 +7,13 @@ import { Badge } from "@/components/ui/badge";
 import { LIMITS } from "@/contracts/inputs";
 import { AUDIENCE_LABEL } from "@/components/store/format";
 import { ProductPurchase } from "@/components/store/product-purchase";
+import { ProductPageSkeleton } from "@/components/store/product-skeleton";
 import { ReviewList } from "@/components/store/review-list";
 import { getProductBySlug, getStorefrontSettings, listApprovedReviews, listFeaturedProducts } from "@/server/public";
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const CRUMB =
+  "inline-flex min-h-11 items-center rounded-sm underline-offset-4 outline-none transition-colors duration-(--motion-fast) hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/60";
 
 // D-LH1: params are request-time data under cacheComponents, so generateMetadata that awaits them is streamed into the
 // body (after </head>) and non-JS crawlers / Lighthouse miss title and description. Listing slugs here makes params
@@ -40,7 +43,7 @@ export async function generateMetadata({ params }: PageProps<"/product/[slug]">)
 // page shows one stale-while-revalidate view before the fresh one (D-D30); prices are recomputed server-side at quote.
 export default function Page(props: PageProps<"/product/[slug]">) {
   return (
-    <Suspense fallback={<div aria-hidden className="min-h-[60vh]" />}>
+    <Suspense fallback={<ProductPageSkeleton />}>
       <ProductContent {...props} />
     </Suspense>
   );
@@ -58,21 +61,21 @@ async function ProductContent({ params }: PageProps<"/product/[slug]">) {
       <nav aria-label="Breadcrumb" className="text-sm text-muted-foreground">
         <ol className="flex flex-wrap items-center gap-1.5">
           <li>
-            <Link href="/shop" className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">
+            <Link href="/shop" className={CRUMB}>
               Shop
             </Link>
           </li>
           {product.parentCategory ? (
             <li className="flex items-center gap-1.5">
               <span aria-hidden>/</span>
-              <Link href={`/shop/${product.parentCategory.slug}`} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">
+              <Link href={`/shop/${product.parentCategory.slug}`} className={CRUMB}>
                 {product.parentCategory.name}
               </Link>
             </li>
           ) : null}
           <li className="flex items-center gap-1.5">
             <span aria-hidden>/</span>
-            <Link href={`/shop/${product.category.slug}`} className="inline-flex min-h-11 items-center underline-offset-4 hover:underline">
+            <Link href={`/shop/${product.category.slug}`} className={CRUMB}>
               {product.category.name}
             </Link>
           </li>
@@ -103,15 +106,15 @@ async function ProductContent({ params }: PageProps<"/product/[slug]">) {
       />
 
       {product.description ? (
-        <section aria-labelledby="about-heading" className="mt-16 max-w-2xl">
+        <section aria-labelledby="about-heading" className="reveal mt-16 max-w-2xl border-t border-border pt-10">
           <h2 id="about-heading" className="text-xl font-semibold tracking-tight">
             About this item
           </h2>
-          <p className="mt-3 whitespace-pre-line text-muted-foreground">{product.description}</p>
+          <p className="mt-4 whitespace-pre-line leading-relaxed text-muted-foreground">{product.description}</p>
         </section>
       ) : null}
 
-      <section aria-labelledby="reviews-heading" className="mt-16 max-w-2xl">
+      <section aria-labelledby="reviews-heading" className="reveal mt-16 max-w-2xl border-t border-border pt-10">
         <h2 id="reviews-heading" className="text-xl font-semibold tracking-tight">
           Reviews{product.reviewSummary.count > 0 ? ` (${product.reviewSummary.count})` : ""}
         </h2>

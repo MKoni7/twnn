@@ -1,10 +1,14 @@
 "use client";
 
 import Link from "next/link";
+import { HeartIcon, PackageOpenIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { getWishlistProducts } from "@/app/(store)/wishlist/actions";
+import { Button } from "@/components/ui/button";
 import type { PublicProductCard } from "@/contracts/public";
+import { EmptyState } from "./empty-state";
 import { ProductGrid } from "./product-card";
+import { ProductGridSkeleton } from "./skeleton";
 import { useWishlist } from "./wishlist-button";
 
 type State = { key: string; status: "ok" | "error"; items: PublicProductCard[] };
@@ -32,24 +36,22 @@ export function WishlistView() {
 
   if (ids.length === 0) {
     return (
-      <div className="rounded-lg border border-dashed border-border px-6 py-14 text-center">
-        <p className="font-medium">Your wishlist is empty.</p>
-        <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
-          Use the heart on any product to save it here. Your wishlist is stored in this browser only.{" "}
-          <Link href="/shop" className="underline underline-offset-4">
-            Browse the shop
-          </Link>
-          .
-        </p>
-      </div>
+      <EmptyState icon={HeartIcon} title="Your wishlist is empty." action={<BrowseShop />}>
+        Use the heart on any product to save it here. Your wishlist is stored in this browser only.
+      </EmptyState>
     );
   }
 
   if (!state || state.key !== key) {
     return (
-      <p role="status" className="text-muted-foreground">
-        Loading your saved items…
-      </p>
+      <>
+        <p role="status" className="sr-only">
+          Loading your saved items…
+        </p>
+        {/* Room for the intro line above the grid, so the loaded view does not shift. */}
+        <div aria-hidden className="mb-6 h-5" />
+        <ProductGridSkeleton count={Math.min(ids.length, 8)} />
+      </>
     );
   }
   if (state.status === "error") {
@@ -61,13 +63,7 @@ export function WishlistView() {
   }
   if (state.items.length === 0) {
     return (
-      <p className="text-muted-foreground">
-        None of your saved items are listed any more.{" "}
-        <Link href="/shop" className="underline underline-offset-4">
-          Browse the shop
-        </Link>
-        .
-      </p>
+      <EmptyState icon={PackageOpenIcon} title="None of your saved items are listed any more." action={<BrowseShop />} />
     );
   }
   const order = new Map(ids.map((id, i) => [id, i]));
@@ -77,5 +73,13 @@ export function WishlistView() {
       <p className="mb-6 text-sm text-muted-foreground">Open a product to choose its options and add it to your request.</p>
       <ProductGrid products={items} />
     </>
+  );
+}
+
+function BrowseShop() {
+  return (
+    <Button asChild size="lg" className="h-11 px-5">
+      <Link href="/shop">Browse the shop</Link>
+    </Button>
   );
 }
