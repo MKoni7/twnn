@@ -46,6 +46,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   // PostHog posts to /ingest/e/ (trailing slash); the /ingest route handler needs the path as sent, not a 308.
   skipTrailingSlashRedirect: true,
+  experimental: {
+    // Vercel restores .next/cache, and the warm Turbopack cache kept compiling the old globals.css through the
+    // @tailwindcss/turbopack loader (2026-11-16: live CSS lacked every @utility/@keyframes/token added since).
+    turbopackFileSystemCacheForBuild: false,
+  },
   turbopack: {
     rules: {
       "*.css": {
