@@ -9,6 +9,7 @@ import { ResultMessage } from "../action-form";
 import { cad } from "../format";
 import { InternalBadge } from "../fields";
 import { cn } from "@/lib/utils";
+import { useSelection } from "./selection-context";
 
 type Issue = { field: string; severity: "warning" | "error"; message: string };
 export type ReviewRow = {
@@ -83,12 +84,17 @@ export function ReviewTable({
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [, startSelect] = useTransition();
   const [editing, setEditing] = useState<string | null>(null);
   const [result, setResult] = useState<ActionResult<unknown> | null>(null);
+  // The tick shows at once; the server call and refresh run in the background and settle the real state.
+  const selection = useSelection();
 
-  function toggle(row: ReviewRow, selected: boolean) {
-    start(async () => {
-      setResult(await selectRows({ batchId, rowIds: [row.id], selected }));
+  function toggle(row: ReviewRow, selected: boolean, was: boolean) {
+    startSelect(async () => {
+      selection.pick({ kind: "row", id: row.id, now: selected, was });
+      const res = await selectRows({ batchId, rowIds: [row.id], selected });
+      setResult(res.ok ? null : res);
       router.refresh();
     });
   }
@@ -150,15 +156,16 @@ export function ReviewTable({
             {rows.map((r) => {
               const selectable = open && (r.status === "valid" || r.status === "warning");
               const p = r.preview;
+              const checked = selection.shown(r.id, r.selected, selectable);
               return (
                 <Fragment key={r.id}>
                   <TableRow className={cn(r.status === "error" && "bg-red-500/5")}>
                     <TableCell>
                       <input
                         type="checkbox"
-                        checked={r.selected}
-                        disabled={!selectable || pending}
-                        onChange={(e) => toggle(r, e.target.checked)}
+                        checked={checked}
+                        disabled={!selectable}
+                        onChange={(e) => toggle(r, e.target.checked, checked)}
                         aria-label={`Select row ${r.rowNumber}`}
                       />
                     </TableCell>

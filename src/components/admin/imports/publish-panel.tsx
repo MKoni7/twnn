@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/contracts/results";
 import { ResultMessage } from "../action-form";
 import { CheckField, SelectField } from "../fields";
+import { useSelection } from "./selection-context";
 
 type Summary = { created: number; updated: number; draftedInstead: number; skipped: number; failed: number; remaining: number; done: boolean };
 type Act<T> = (input: unknown) => Promise<ActionResult<T>>;
@@ -27,7 +28,9 @@ export function PublishPanel({
   publish: Act<Summary>;
 }) {
   const router = useRouter();
-  const [pending, start] = useTransition();
+  const [, start] = useTransition();
+  const selection = useSelection();
+  const shownSelected = selection.count(selected, selectable);
   const [result, setResult] = useState<ActionResult<unknown> | null>(null);
   const [running, setRunning] = useState(false);
   const [total, setTotal] = useState(0);
@@ -37,7 +40,9 @@ export function PublishPanel({
 
   function setAll(value: boolean) {
     start(async () => {
-      setResult(await selectAll({ batchId, selected: value }));
+      selection.pick({ kind: "all", selected: value });
+      const res = await selectAll({ batchId, selected: value });
+      setResult(res.ok ? null : res);
       router.refresh();
     });
   }
@@ -50,8 +55,8 @@ export function PublishPanel({
     stop.current = false;
     setRunning(true);
     setResult(null);
-    setTotal(selected);
-    const acc: Summary = { created: 0, updated: 0, draftedInstead: 0, skipped: 0, failed: 0, remaining: selected, done: false };
+    setTotal(shownSelected);
+    const acc: Summary = { created: 0, updated: 0, draftedInstead: 0, skipped: 0, failed: 0, remaining: shownSelected, done: false };
     setTotals({ ...acc });
     let guard = 0;
     try {
@@ -87,12 +92,12 @@ export function PublishPanel({
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-base font-semibold">Publish</h2>
         <span className="text-sm text-muted-foreground">
-          {selected} of {selectable} valid or warning rows selected
+          {shownSelected} of {selectable} valid or warning rows selected
         </span>
-        <Button type="button" size="sm" variant="outline" disabled={pending || running} onClick={() => setAll(true)}>
+        <Button type="button" size="sm" variant="outline" disabled={running} onClick={() => setAll(true)}>
           Select all valid
         </Button>
-        <Button type="button" size="sm" variant="outline" disabled={pending || running} onClick={() => setAll(false)}>
+        <Button type="button" size="sm" variant="outline" disabled={running} onClick={() => setAll(false)}>
           Clear selection
         </Button>
       </div>
@@ -108,8 +113,8 @@ export function PublishPanel({
           hint="Products that fail a rule (image, weight, brand attestation) are saved as draft with the reason."
         />
         <CheckField label="Update existing products" name="updateExisting" hint="Rows whose URL slug matches a product update it; otherwise they are skipped." />
-        <Button type="submit" size="sm" disabled={running || selected === 0}>
-          {running ? "Publishing…" : `Publish ${selected} selected`}
+        <Button type="submit" size="sm" disabled={running || shownSelected === 0}>
+          {running ? "Publishing…" : `Publish ${shownSelected} selected`}
         </Button>
         {running ? (
           <Button type="button" size="sm" variant="outline" onClick={() => (stop.current = true)}>

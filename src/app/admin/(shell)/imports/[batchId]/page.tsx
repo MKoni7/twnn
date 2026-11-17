@@ -8,6 +8,7 @@ import { ImageBulkUpload } from "@/components/admin/imports/image-bulk-upload";
 import { MappingPanel } from "@/components/admin/imports/mapping-panel";
 import { PublishPanel } from "@/components/admin/imports/publish-panel";
 import { ReviewTable } from "@/components/admin/imports/review-table";
+import { SelectionProvider } from "@/components/admin/imports/selection-context";
 import { requireAdminPage } from "@/lib/auth/admin-page";
 import { listCategoriesAdmin } from "@/server/services/categories";
 import { getBatch, IMPORT_PAGE_SIZE, listRows } from "@/server/services/imports";
@@ -100,6 +101,7 @@ async function Review({ params, searchParams }: { params: Promise<{ batchId: str
         </>
       ) : null}
 
+      <SelectionProvider>
       <PublishPanel batchId={batchId} selected={selected} selectable={selectable} open={open} selectAll={selectAllValidAction} publish={publishChunkAction} />
 
       <ReviewTable
@@ -125,6 +127,7 @@ async function Review({ params, searchParams }: { params: Promise<{ batchId: str
           },
         }))}
       />
+      </SelectionProvider>
 
       {pages > 1 ? (
         <nav aria-label="Pagination" className="flex items-center gap-3 text-sm">
