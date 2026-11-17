@@ -53,6 +53,15 @@ describe("splitTitlePrice", () => {
     expect(splitTitlePrice("Linen shirt - ¥ 89.50")).toEqual({ name: "Linen shirt", cny: "89.50" });
   });
 
+  it("reads approximate prices written with a tilde", () => {
+    expect(splitTitlePrice("￥~109 CHOOOSELF VEST 55102301 (im 185CM 70KG iwear size M in the photo)")).toEqual({
+      name: "CHOOOSELF VEST 55102301 (im 185CM 70KG iwear size M in the photo)",
+      cny: "109",
+    });
+    expect(splitTitlePrice("￥ ~ 135 LONG-SLEEVE 55070375")).toEqual({ name: "LONG-SLEEVE 55070375", cny: "135" });
+    expect(splitTitlePrice("¥～89 Tote")).toEqual({ name: "Tote", cny: "89" });
+  });
+
   it("leaves titles without a yuan sign alone", () => {
     expect(splitTitlePrice("P120 Hoodie 2025")).toEqual({ name: "P120 Hoodie 2025", cny: null });
   });

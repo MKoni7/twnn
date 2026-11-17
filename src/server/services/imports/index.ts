@@ -134,9 +134,8 @@ export async function getBatch(batchId: string) {
     where batch_id = ${batchId} and status = 'error' and issues @> '[{"field":"supplier","severity":"error"}]'::jsonb
     group by 1 order by n desc limit 100`);
   const unresolved: Unresolved = {
-    category: Array.from(cat)
-      .filter((r) => r.category)
-      .map((r) => ({ category: r.category!, subcategory: r.subcategory ?? "", rows: r.n })),
+    // A blank category is included too, so rows with none (e.g. Yupoo imports) can all be given one at once.
+    category: Array.from(cat).map((r) => ({ category: r.category ?? "", subcategory: r.subcategory ?? "", rows: r.n })),
     supplier: Array.from(sup)
       .filter((r) => r.name)
       .map((r) => ({ name: r.name!, rows: r.n })),

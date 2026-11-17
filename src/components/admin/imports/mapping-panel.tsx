@@ -81,14 +81,14 @@ export function MappingPanel({
       <h2 className="text-base font-semibold">Fix unknown names</h2>
       {unresolved.category.length ? (
         <div className="space-y-2">
-          <p className="text-sm text-muted-foreground">These categories are not in your catalogue. Map each to an existing category.</p>
+          <p className="text-sm text-muted-foreground">These categories are missing or not in your catalogue. Map each to an existing category.</p>
           <ul className="space-y-2">
             {unresolved.category.map((c) => (
               <Item
                 key={`${c.category}\u0000${c.subcategory}`}
                 batchId={batchId}
                 kind="category"
-                label={c.subcategory ? `${c.category} / ${c.subcategory}` : c.category}
+                label={c.category ? (c.subcategory ? `${c.category} / ${c.subcategory}` : c.category) : "No category given"}
                 rows={c.rows}
                 from={c.category}
                 fromSub={c.subcategory}

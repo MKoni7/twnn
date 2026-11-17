@@ -23,7 +23,9 @@ var gather=async function(){
 var m=location.pathname.match(/^\/albums\/(\d+)/);
 if(m){var one=read(document);one.url=location.origin+"/albums/"+m[1]+"?uid=1";return [one];}
 var ids=[];
-[].slice.call(document.querySelectorAll("a[href*='/albums/']")).forEach(function(l){var x=(l.getAttribute("href")||"").match(/\/albums\/(\d+)/);if(x&&ids.indexOf(x[1])<0)ids.push(x[1]);});
+var links=document.querySelectorAll("a.album__main[href*='/albums/']");
+if(!links.length)links=document.querySelectorAll("a[href*='/albums/']");
+[].slice.call(links).forEach(function(l){var x=(l.getAttribute("href")||"").match(/\/albums\/(\d+)/);if(x&&ids.indexOf(x[1])<0)ids.push(x[1]);});
 ids=ids.slice(0,50);
 var out=[];
 for(var i=0;i<ids.length;i++){

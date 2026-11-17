@@ -10,7 +10,7 @@ export const SelectAllValidInput = z.strictObject({ batchId: z.uuid(), selected:
 
 /** Rewrites one unresolved name across the batch: a category (to an existing category) or a supplier (existing name, or create). */
 export const MapValueInput = z.discriminatedUnion("field", [
-  z.strictObject({ batchId: z.uuid(), field: z.literal("category"), from: z.string().trim().min(1).max(200), fromSub: z.string().trim().max(200).default(""), categoryId: z.uuid() }),
+  z.strictObject({ batchId: z.uuid(), field: z.literal("category"), from: z.string().trim().max(200), fromSub: z.string().trim().max(200).default(""), categoryId: z.uuid() }),
   z.strictObject({
     batchId: z.uuid(),
     field: z.literal("supplier"),

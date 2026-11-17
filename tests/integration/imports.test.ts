@@ -303,3 +303,19 @@ describe("SSRF guard on image URLs (M5 AC2)", () => {
     expect((await sql`select count(*)::int as n from products where slug like ${slugPrefix + "%"}`)[0]!.n).toBeGreaterThan(0);
   });
 });
+
+describe("rows with no category (Yupoo imports)", () => {
+  it("lists the blank category as unresolved and maps every such row at once", async () => {
+    const head = "product_name,category,cny_cost,supplier,weight_g";
+    const body = [1, 2, 3].map((n) => `${P} Blank Cat ${n},,30,${SEED_SUPPLIER},250`).join("\n");
+    const res = await imp.createImportBatch(admin, { fileName: "blank-cat.csv", bytes: enc(`${head}\n${body}`) });
+    batches.push(res.batchId);
+    const before = await imp.getBatch(res.batchId);
+    expect(before!.unresolved.category).toEqual([{ category: "", subcategory: "", rows: 3 }]);
+    const tote = (await db.select().from(schema.categories).where(eq(schema.categories.slug, "tote-bags")))[0]!;
+    expect((await imp.mapValue(admin, { batchId: res.batchId, field: "category", from: "", fromSub: "", categoryId: tote.id })).rows).toBe(3);
+    const after = await imp.getBatch(res.batchId);
+    expect(after!.unresolved.category).toEqual([]);
+    expect(after!.counts.error ?? 0).toBe(0);
+  });
+});

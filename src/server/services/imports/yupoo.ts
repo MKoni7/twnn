@@ -72,9 +72,12 @@ export function extractYupooTitle(html: string): string | null {
   return fromOg ? fromOg.slice(0, 300) : null;
 }
 
-/** "￥168 CAR" -> { name: "CAR", cny: "168" }. Only an explicit yuan sign counts as a price. */
+/**
+ * "￥168 CAR" -> { name: "CAR", cny: "168" }. Only an explicit yuan sign counts as a price. Stores often write an
+ * approximate price as "￥~109" or "￥ ~ 135"; the "about" mark is dropped and the number kept as the cost.
+ */
 export function splitTitlePrice(title: string): { name: string; cny: string | null } {
-  const m = /[￥¥]\s*(\d{1,6}(?:\.\d{1,2})?)/.exec(title);
+  const m = /[￥¥]\s*[~～≈]?\s*(\d{1,6}(?:\.\d{1,2})?)/.exec(title);
   const name = (m ? title.replace(m[0], " ") : title).replace(/\s+/g, " ").replace(/^[\s\-–|:,]+|[\s\-–|:,]+$/g, "").trim();
   return { name, cny: m ? m[1]! : null };
 }
