@@ -1,40 +1,39 @@
 import Link from "next/link";
+import { ExternalLink, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
-
-/** Only screens that exist are listed; add entries as screens ship. */
-const NAV: { href: string; label: string }[] = [
-  { href: "/admin", label: "Dashboard" },
-  { href: "/admin/products", label: "Products" },
-  { href: "/admin/imports", label: "Imports" },
-  { href: "/admin/orders", label: "Orders" },
-  { href: "/admin/custom-requests", label: "Custom Requests" },
-  { href: "/admin/customers", label: "Customers" },
-  { href: "/admin/batches", label: "Purchasing Batches" },
-  { href: "/admin/warehouse", label: "Warehouse" },
-  { href: "/admin/hauls", label: "Hauls" },
-  { href: "/admin/suppliers", label: "Suppliers" },
-  { href: "/admin/reviews", label: "Reviews" },
-  { href: "/admin/analytics", label: "Analytics" },
-  { href: "/admin/settings", label: "Settings" },
-];
+import { AdminNav } from "./admin-nav";
 
 export function AdminHeader({ email, logout }: { email: string; logout: () => Promise<void> }) {
   return (
-    <header className="border-b">
-      <div className="mx-auto flex w-full max-w-6xl items-center gap-6 px-4 py-3">
-        <nav aria-label="Admin" className="flex flex-1 flex-wrap items-center gap-x-4 gap-y-1 text-sm font-medium">
-          {NAV.map((item) => (
-            <Link key={item.href} href={item.href} className="hover:underline">
-              {item.label}
+    <header className="border-b bg-background">
+      <div className="mx-auto w-full max-w-6xl px-4">
+        <div className="flex min-h-14 items-center gap-3 py-2">
+          <Link href="/admin" className="flex items-baseline gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+            <span className="text-lg font-semibold tracking-tight">twnn</span>
+            <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">Admin</span>
+          </Link>
+          <div className="ml-auto flex items-center gap-2">
+            <Link
+              href="/"
+              target="_blank"
+              rel="noopener"
+              className="hidden min-h-9 items-center gap-1.5 rounded-md px-2.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:flex"
+            >
+              <ExternalLink aria-hidden className="size-4" />
+              View site
             </Link>
-          ))}
-        </nav>
-        <span className="text-sm text-muted-foreground">{email}</span>
-        <form action={logout}>
-          <Button type="submit" variant="outline" size="sm">
-            Sign out
-          </Button>
-        </form>
+            <span className="hidden max-w-56 truncate text-sm text-muted-foreground md:inline" title={email}>
+              {email}
+            </span>
+            <form action={logout}>
+              <Button type="submit" variant="outline" size="sm">
+                <LogOut aria-hidden className="size-4" />
+                Sign out
+              </Button>
+            </form>
+          </div>
+        </div>
+        <AdminNav />
       </div>
     </header>
   );
