@@ -95,7 +95,7 @@ test("each row shows its photo, and a selected row publishes as a draft", async 
   test.skip(info.project.name !== "desktop", "one browser is enough for this flow");
   test.setTimeout(120_000);
   await signIn(page);
-  await uploadCsv(page, ["product_name,category,cny_cost,supplier,weight_g,image_refs", `${P} Photo tee,t-shirts,30,${SEED_SUPPLIER},250,${P}-front.png`, `${P} Bare tee,t-shirts,30,${SEED_SUPPLIER},250,`].join("\n"));
+  await uploadCsv(page, ["product_name,category,cny_cost,supplier,weight_g,image_refs", `${P} Photo tee,t-shirts,30,${SEED_SUPPLIER},250,${P}-missing.png|${P}-front.png`, `${P} Bare tee,t-shirts,30,${SEED_SUPPLIER},250,`].join("\n"));
 
   const png = await sharp({ create: { width: 600, height: 800, channels: 3, background: "#4a6b8a" } }).png().toBuffer();
   await page.locator('input[type="file"][name="files"]').setInputFiles({ name: `${P}-front.png`, mimeType: "image/png", buffer: png });

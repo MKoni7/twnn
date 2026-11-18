@@ -176,14 +176,14 @@ export async function listRows(rawFilter: unknown): Promise<{ rows: RowView[]; t
     .limit(IMPORT_PAGE_SIZE)
     .offset((f.page - 1) * IMPORT_PAGE_SIZE);
   const loaded = await loadContext(db, f.batchId, rows.map((r) => (r.normalized ?? {}) as NormalizedRow));
-  // First uploaded photos per row, for the review thumbnails (https refs are not fetched until publish). Several,
+  // First uploaded photos per row (of the 10 refs a row can use), for the review thumbnails (https refs are not fetched until publish). Several,
   // because a Yupoo album often starts with a size chart rather than the item itself.
   const rowFiles = new Map(
     rows.map((r) => [
       r.id,
       splitRefs(((r.normalized ?? {}) as NormalizedRow).image_refs)
         .filter((ref) => !ref.includes("://"))
-        .slice(0, IMPORT_THUMBS)
+        .slice(0, 10)
         .map((ref) => ref.toLowerCase()),
     ]),
   );
@@ -208,7 +208,8 @@ export async function listRows(rawFilter: unknown): Promise<{ rows: RowView[]; t
         normalized,
         productId: r.productId,
         preview: validateRow(normalized, loaded.ctx).preview,
-        thumbKeys: (rowFiles.get(r.id) ?? []).flatMap((k) => thumbs.get(k) ?? []),
+        // The first photos that were really uploaded (some Yupoo photos never copy).
+        thumbKeys: (rowFiles.get(r.id) ?? []).flatMap((k) => thumbs.get(k) ?? []).slice(0, IMPORT_THUMBS),
       };
     }),
     total: total?.n ?? 0,
