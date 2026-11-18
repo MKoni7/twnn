@@ -74,10 +74,10 @@ export function composeName(parts: { fit?: string; detail?: string; type?: strin
 
 /**
  * Typical shipped weight in grams per item type (garment plus polybag; shoes include the box), and the store
- * category it usually belongs to as [parent, subcategory]. Used only to fill empty fields (D-D36); the admin can
+ * category it usually belongs to as [parent, subcategory] (`orElse` when the store lacks it). Used only to fill empty fields (D-D36); the admin can
  * change both on the row, and the actual weight is measured at the warehouse.
  */
-export const ITEM_DEFAULTS: Record<ItemType, { weightG: number; category: readonly [string, string?] }> = {
+export const ITEM_DEFAULTS: Record<ItemType, { weightG: number; category: readonly [string, string?]; orElse?: readonly [string, string?] }> = {
   "T-Shirt": { weightG: 250, category: ["Tops", "T-shirts"] },
   "Long Sleeve T-Shirt": { weightG: 300, category: ["Tops", "T-shirts"] },
   "Polo Shirt": { weightG: 280, category: ["Tops"] },
@@ -92,7 +92,7 @@ export const ITEM_DEFAULTS: Record<ItemType, { weightG: number; category: readon
   "Puffer Jacket": { weightG: 1200, category: ["Tops"] },
   Coat: { weightG: 1400, category: ["Tops"] },
   Vest: { weightG: 500, category: ["Tops"] },
-  "Tracksuit Set": { weightG: 1200, category: ["Tops"] },
+  "Tracksuit Set": { weightG: 1200, category: ["Sets"], orElse: ["Tops"] },
   Jeans: { weightG: 750, category: ["Bottoms", "Pants"] },
   Pants: { weightG: 600, category: ["Bottoms", "Pants"] },
   Sweatpants: { weightG: 600, category: ["Bottoms", "Sweatpants"] },

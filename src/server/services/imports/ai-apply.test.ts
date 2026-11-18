@@ -79,6 +79,17 @@ describe("fillTypeDefaults (D-D36)", () => {
     expect(changed).toEqual(["weight_g", "category", "subcategory"]);
   });
 
+  it("files a set under Sets, or under Tops when the store has no Sets category", () => {
+    const withSets = categoryChoices([
+      { id: "t", name: "Tops", parentId: null, active: true },
+      { id: "s", name: "Sets", parentId: null, active: true },
+      { id: "hp", name: "Hoodie & pants sets", parentId: "s", active: true },
+    ]);
+    const set = fillTypeDefaults({ product_name: "Zip-Up Tracksuit Set" }, withSets).normalized;
+    expect(set).toMatchObject({ weight_g: "1200", category: "Sets" });
+    expect(set.subcategory).toBeUndefined();
+  });
+
   it("falls back to the parent category, and files a set under its top", () => {
     expect(fillTypeDefaults({ product_name: "Zip-Up Tracksuit Set" }, cats).normalized).toMatchObject({ weight_g: "1200", category: "Tops" });
     expect(fillTypeDefaults({ product_name: "Zip-Up Tracksuit Set" }, cats).normalized.subcategory).toBeUndefined();

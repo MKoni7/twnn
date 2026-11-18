@@ -71,24 +71,24 @@ export function applySuggestion(
 
 /**
  * Fills an empty weight and category from the item type the name ends with (D-D36): a typical weight, and the
- * usual category when it exists in the store (subcategory first, else the parent). Nothing set is overwritten.
+ * usual category when it exists in the store (subcategory first, else the parent, else the fallback). Nothing set is overwritten.
  */
 export function fillTypeDefaults(row: NormalizedRow, categories: readonly CategoryChoice[]): { normalized: NormalizedRow; changed: string[] } {
   const type = itemTypeOfName(row.product_name);
   if (!type) return { normalized: row, changed: [] };
   const out: NormalizedRow = { ...row };
   const changed: string[] = [];
-  const { weightG, category } = ITEM_DEFAULTS[type];
+  const { weightG, category, orElse } = ITEM_DEFAULTS[type];
   if (!out.weight_g) {
     out.weight_g = String(weightG);
     changed.push("weight_g");
   }
   if (!out.category) {
-    const [parent, sub] = category;
     const same = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" }) === 0;
-    const pick =
+    const find = ([parent, sub]: readonly [string, string?]) =>
       (sub && categories.find((c) => same(c.category, parent) && same(c.subcategory, sub))) ||
       categories.find((c) => same(c.category, parent) && !c.subcategory);
+    const pick = find(category) || (orElse && find(orElse));
     if (pick) {
       out.category = pick.category;
       changed.push("category");
