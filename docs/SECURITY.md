@@ -86,7 +86,8 @@ Image URLs in imports are fetched only by admin-triggered jobs: `https` only, DN
 
 ## 10. Secrets and environments (handoff §53, §55)
 
-- Never committed: Supabase service-role key and DB URL, Resend key, R2 credentials, Turnstile secret, Sentry auth token, PostHog personal keys, Stripe secrets (future), `CRON_SECRET`.
+- Never committed: Supabase service-role key and DB URL, Resend key, R2 credentials, Turnstile secret, Sentry auth token, PostHog personal keys, Stripe secrets (future), `CRON_SECRET`, `ANTHROPIC_API_KEY`.
+- Anthropic (D-D35) receives only import-row product photos, the album title and category labels, on an admin's click; never supplier names, costs, prices or customer data. Errors from the call are not logged.
 - `.env.local` for local only (gitignored); `.env.example` lists names with no values.
 - Vercel holds Preview and Production values separately; Supabase has separate projects for staging and production; R2 has separate buckets per environment.
 - `src/lib/env.ts` validates env at boot with Zod; server-only variables are never prefixed `NEXT_PUBLIC_`.

@@ -35,7 +35,7 @@ export type Column = (typeof COLUMNS)[number];
 export const REQUIRED_COLUMNS: readonly Column[] = ["product_name", "category", "cny_cost"];
 
 /** Fields an admin may edit in the review table: every column plus the "create this supplier" flag. */
-export const EDITABLE_FIELDS = [...COLUMNS, "create_supplier"] as const;
+export const EDITABLE_FIELDS = [...COLUMNS, "create_supplier", "source_title", "ai_suggested"] as const;
 export type EditableField = (typeof EDITABLE_FIELDS)[number];
 export const isEditableField = (k: string): k is EditableField => (EDITABLE_FIELDS as readonly string[]).includes(k);
 
@@ -305,6 +305,10 @@ export function cleanRow(cells: Partial<Record<EditableField, unknown>>): Normal
     availability: cleanAvailability(get("availability")),
     image_refs: joinList(splitRefs(get("image_refs"))),
     create_supplier: cleanBool(get("create_supplier")),
+    // Internal bookkeeping (D-D35), never published: the album title before it was renamed, and whether the
+    // AI suggestion already ran ("yes") or could not ("failed"), so a re-run never overwrites the admin's edits.
+    source_title: cleanLine(get("source_title")),
+    ai_suggested: ["yes", "failed"].includes(cleanLine(get("ai_suggested"))) ? cleanLine(get("ai_suggested")) : "",
   };
   // Blank values are omitted so the JSON stays small and "absent" has one representation.
   for (const k of Object.keys(out) as EditableField[]) if (out[k] === "") delete out[k];

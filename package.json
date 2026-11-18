@@ -25,6 +25,7 @@
     "env:local": "node scripts/local-env.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.9.0",
     "@aws-sdk/client-s3": "^3.1154.0",
     "@aws-sdk/s3-request-presigner": "^3.1154.0",
     "@sentry/nextjs": "^11.8.0",

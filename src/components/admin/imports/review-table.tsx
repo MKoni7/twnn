@@ -202,7 +202,16 @@ export function ReviewTable({
                       )}
                     </TableCell>
                     <TableCell className="min-w-48">
-                      <div className="font-medium">{r.normalized.product_name || "(no name)"}</div>
+                      <div className="font-medium">
+                        {r.normalized.product_name || "(no name)"}
+                        {r.normalized.ai_suggested === "yes" ? (
+                          <span className="ml-1.5 rounded bg-violet-500/15 px-1 py-0.5 align-middle text-[10px] font-semibold text-violet-700 dark:text-violet-300">AI</span>
+                        ) : r.normalized.ai_suggested === "failed" ? (
+                          <span className="ml-1.5 rounded bg-muted px-1 py-0.5 align-middle text-[10px] font-semibold text-muted-foreground">AI failed</span>
+                        ) : null}
+                      </div>
+                      {r.normalized.source_title ? <div className="text-xs text-muted-foreground">Was: {r.normalized.source_title}</div> : null}
+                      {r.normalized.size_options ? <div className="text-xs text-muted-foreground">Sizes: {r.normalized.size_options.split("|").join(", ")}</div> : null}
                       <div className="text-xs text-muted-foreground">
                         {r.normalized.quality_tier ? `${r.normalized.quality_tier} · ` : ""}
                         {r.normalized.supplier ?? "no supplier"}
