@@ -27,7 +27,7 @@ Resume log. Update at the end of every working session: state, evidence, next st
 
 4. **Import hang fix live** (pushed with owner approval b91c2f5..7ce9e6e, 2026-11-17). Live bookmarklet run on one supplier album worked: batch cf4d4c5b, 5/10 photos copied (photo.yupoo.com refused 1, 2, 6, 8, 10), review page loaded at once. **Thumbnail follow-up live** (pushed with owner approval 7ce9e6e..c129c5f): up to 3 uploaded photos per row at 56 px; checked on batch cf4d4c5b (3 of 3 loaded, 56 px each). Lawful-goods rule and brand attestation apply before anything from that supplier goes live.
 5. **Failure emails (open, owner to decide):** GitHub CI on `main` fails since 9b8b868 (2026-11-17) on 4 mobile shop-filter e2e tests (storefront-browse.spec.ts:117/133/155/166): the filters `<details>` is closed when `selectOption` runs (CI report snapshot); same tests flaked locally under 4 workers. Dependabot PRs (minor-and-patch, postgres 4.x major) fail the same CI step. Vercel preview builds of Dependabot branches fail at "collect page data for /product/[slug]" (build-time DB render; Preview env likely lacks the database settings).
-6. **Admin header redesign on local `main`, not pushed** (ebcdbe0, 2026-11-18): grouped nav with icons and current-page highlight (`admin-nav.tsx`); phones scroll the row to the current page. Push needs owner approval.
+6. **Admin header redesign live** (pushed with owner approval c129c5f..15c6163, 2026-11-18; Vercel status success): grouped nav with icons and current-page highlight (`admin-nav.tsx`); phones scroll the row to the current page. Seen on www.twnn.ca/admin/products: 5 group labels, Products highlighted, "View site" link; /, /api/health, /shop, /admin/login 200.
 
 ## Session log
 ### 2026-11-18 — admin header
