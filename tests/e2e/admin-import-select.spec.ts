@@ -48,6 +48,11 @@ test("row selection is instant while the server is slow", async ({ page }, info)
   await expect(page.getByText("0 of 3 valid or warning rows selected")).toBeVisible();
 
   // Slow every server action down by 3 s: anything that waits for the server would miss the short timeouts below.
+  // Next.js sends server actions one at a time, so count the finished ones before reloading.
+  let actionsDone = 0;
+  page.on("response", (res) => {
+    if (res.request().method() === "POST" && res.request().headers()["next-action"]) actionsDone++;
+  });
   await page.route("**/admin/imports/**", async (route) => {
     if (route.request().method() === "POST" && route.request().headers()["next-action"]) await new Promise((r) => setTimeout(r, 3000));
     await route.continue();
@@ -70,11 +75,10 @@ test("row selection is instant while the server is slow", async ({ page }, info)
   await expect(page.getByText("3 of 3 valid or warning rows selected")).toBeVisible({ timeout: 500 });
   await expect(box(4)).toBeChecked({ timeout: 500 });
 
-  // Once the slow calls finish, the server agrees: still all selected after a reload.
+  // Once the four slow calls (two ticks, clear, select all) finish, the server agrees after a reload.
+  await expect.poll(() => actionsDone, { timeout: 40_000 }).toBeGreaterThanOrEqual(4);
   await page.unrouteAll({ behavior: "wait" });
-  await expect(async () => {
-    await page.reload();
-    await expect(page.getByText("3 of 3 valid or warning rows selected")).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 30_000 });
+  await page.reload();
+  await expect(page.getByText("3 of 3 valid or warning rows selected")).toBeVisible();
   for (const n of [2, 3, 4]) await expect(box(n)).toBeChecked();
 });
