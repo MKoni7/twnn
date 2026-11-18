@@ -62,6 +62,36 @@ describe("splitTitlePrice", () => {
     expect(splitTitlePrice("¥～89 Tote")).toEqual({ name: "Tote", cny: "89" });
   });
 
+  it("adds up a set priced per piece, with the yuan sign after each label", () => {
+    expect(splitTitlePrice("TOP￥~229 PANTS￥~236 SWEATER TROUSERS FLEECE 55102742")).toEqual({
+      name: "TOP PANTS SWEATER TROUSERS FLEECE 55102742",
+      cny: "465",
+      parts: [
+        { label: "TOP", cny: "229" },
+        { label: "PANTS", cny: "236" },
+      ],
+    });
+    expect(splitTitlePrice("TOP￥~259 PANTS￥~185JACKET TROUSERS 66100314")).toMatchObject({ name: "TOP PANTS JACKET TROUSERS 66100314", cny: "444" });
+    expect(splitTitlePrice("TOP ￥199 PANTS ￥~ 219 SWEATER TROUSERS")).toMatchObject({ name: "TOP PANTS SWEATER TROUSERS", cny: "418" });
+  });
+
+  it("adds up a set priced per piece after one yuan sign", () => {
+    expect(splitTitlePrice("￥~TOP 99 PANTS 99 T-SHIRT SHORTS 33120556")).toEqual({
+      name: "TOP PANTS T-SHIRT SHORTS 33120556",
+      cny: "198",
+      parts: [
+        { label: "TOP", cny: "99" },
+        { label: "PANTS", cny: "99" },
+      ],
+    });
+    expect(splitTitlePrice("¥ TOP 89.5 SHORTS 60.5 Set")).toMatchObject({ name: "TOP SHORTS Set", cny: "150" });
+  });
+
+  it("keeps a single price when only one piece is priced", () => {
+    expect(splitTitlePrice("HOODIE ￥~120 55100835")).toEqual({ name: "HOODIE 55100835", cny: "120" });
+    expect(splitTitlePrice("￥~109 TOP 2025")).toEqual({ name: "TOP 2025", cny: "109" });
+  });
+
   it("leaves titles without a yuan sign alone", () => {
     expect(splitTitlePrice("P120 Hoodie 2025")).toEqual({ name: "P120 Hoodie 2025", cny: null });
   });

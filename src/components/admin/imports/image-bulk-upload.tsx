@@ -5,12 +5,11 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/contracts/results";
 import { Field } from "../fields";
-
-const MAX_BYTES = 4 * 1024 * 1024;
+import { fitForUpload } from "./fit-for-upload";
 
 type Revalidate = (input: unknown) => Promise<ActionResult<{ changed: number }>>;
 
-/** Uploads images one request at a time (4 MB each) so rows can reference them by file name, then re-checks the rows. */
+/** Uploads images one request at a time (shrunk below 4 MB when larger) so rows can reference them by file name, then re-checks the rows. */
 export function ImageBulkUpload({ batchId, revalidate, existing }: { batchId: string; revalidate: Revalidate; existing: number }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -30,13 +29,14 @@ export function ImageBulkUpload({ batchId, revalidate, existing }: { batchId: st
     let ok = 0;
     for (const [i, file] of files.entries()) {
       setProgress({ done: i, total: files.length });
-      if (file.size > MAX_BYTES) {
-        failed.push(`${file.name}: larger than 4 MB`);
+      const fitted = await fitForUpload(file);
+      if (!fitted) {
+        failed.push(`${file.name}: could not be read or made smaller than 4 MB`);
         continue;
       }
       const body = new FormData();
       body.set("batchId", batchId);
-      body.set("file", file);
+      body.set("file", fitted === file ? file : new File([fitted], file.name, { type: fitted.type }));
       try {
         const res = await fetch("/api/imports/images", { method: "POST", body });
         if (res.ok) ok++;
@@ -57,7 +57,7 @@ export function ImageBulkUpload({ batchId, revalidate, existing }: { batchId: st
   return (
     <form onSubmit={onSubmit} className="space-y-3">
       <p className="text-sm text-muted-foreground">
-        Upload the image files your sheet names in <code>image_refs</code> (JPEG, PNG or WebP, 4 MB each). Matching ignores upper/lower case. {existing} uploaded so far.
+        Upload the image files your sheet names in <code>image_refs</code> (JPEG, PNG or WebP; large photos are made smaller automatically). Matching ignores upper/lower case. {existing} uploaded so far.
       </p>
       <Field label="Images">
         <input type="file" name="files" multiple accept="image/jpeg,image/png,image/webp" className="text-sm" />
