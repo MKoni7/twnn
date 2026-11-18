@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ActionResult } from "@/contracts/results";
 import { Field } from "../fields";
+import { fitForUpload } from "./fit-for-upload";
 
 // Yupoo album assist (D-D31). Per album: the link (title, yuan price and link are read from the public page)
 // and the photos the admin saved from that album in their own browser. Creates one import row per album,
@@ -13,7 +14,7 @@ import { Field } from "../fields";
 
 const MAX_ALBUMS = 10;
 const MAX_PHOTOS = 10;
-const MAX_BYTES = 4 * 1024 * 1024;
+const MAX_PICK_BYTES = 40 * 1024 * 1024;
 const EXT = /\.(jpe?g|png|webp)$/i;
 
 type Revalidate = (input: unknown) => Promise<ActionResult<{ changed: number }>>;
@@ -34,8 +35,8 @@ export function YupooImportForm({ revalidate }: { revalidate: Revalidate }) {
 
   function pickFiles(key: number, list: FileList | null) {
     const files = Array.from(list ?? []);
-    const bad = files.find((f) => !EXT.test(f.name) || f.size > MAX_BYTES);
-    if (bad) return setError(`"${bad.name}": use JPEG, PNG or WebP photos of 4 MB or less.`);
+    const bad = files.find((f) => !EXT.test(f.name) || f.size > MAX_PICK_BYTES);
+    if (bad) return setError(`"${bad.name}": use JPEG, PNG or WebP photos of 40 MB or less.`);
     if (files.length > MAX_PHOTOS) return setError(`Choose at most ${MAX_PHOTOS} photos per album.`);
     setError(null);
     update(key, { files });
@@ -61,9 +62,14 @@ export function YupooImportForm({ revalidate }: { revalidate: Revalidate }) {
       const failed: string[] = [];
       for (const [n, u] of uploads.entries()) {
         setStatus(`Uploading photos… ${n + 1} of ${uploads.length}`);
+        const fitted = await fitForUpload(u.file);
+        if (!fitted) {
+          failed.push(u.file.name);
+          continue;
+        }
         const body = new FormData();
         body.set("batchId", json.batchId);
-        body.set("file", new File([u.file], u.name, { type: u.file.type }));
+        body.set("file", new File([fitted], u.name, { type: fitted.type || u.file.type }));
         const up = await fetch("/api/imports/images", { method: "POST", body }).catch(() => null);
         if (!up?.ok) failed.push(u.file.name);
       }
@@ -85,7 +91,7 @@ export function YupooImportForm({ revalidate }: { revalidate: Revalidate }) {
     <form onSubmit={onSubmit} className="space-y-4 rounded-lg border border-dashed p-4">
       <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
         <li>Open the album on Yupoo and save the photos you want (right-click → Save image).</li>
-        <li>Paste the album link below and choose those photos (up to {MAX_PHOTOS}, 4 MB each).</li>
+        <li>Paste the album link below and choose those photos (up to {MAX_PHOTOS}; large photos are made smaller automatically).</li>
         <li>On the next screen, set the category, weight and cost (the ¥ price in the title is filled in when there is one), then publish.</li>
       </ol>
       {albums.map((a, i) => (

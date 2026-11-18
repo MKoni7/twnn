@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { ActionResult } from "@/contracts/results";
+import { fitForUpload } from "./fit-for-upload";
 
 // Receiving end of the "Send to twnn" bookmarklet (D-D32). Opened by the bookmarklet from a Yupoo page; only
 // messages from that opener on a *.x.yupoo.com origin are accepted. Creates one import row per album (title
@@ -90,9 +91,12 @@ export function YupooReceiver({ revalidate }: { revalidate: Revalidate }) {
             if (attempt) await new Promise((r) => setTimeout(r, 1500 * attempt));
             const photo = await askPhoto(job.url);
             if (!photo.ok || !photo.buf) continue;
+            // Full-size originals and size charts are often over 4 MB: shrink them here (a bad file is not retried).
+            const fitted = await fitForUpload(new Blob([photo.buf], { type: photo.mime || "application/octet-stream" }));
+            if (!fitted) break;
             const body = new FormData();
             body.set("batchId", batchId);
-            body.set("file", new File([photo.buf], job.name, { type: photo.mime || "application/octet-stream" }));
+            body.set("file", new File([fitted], job.name, { type: fitted.type || "application/octet-stream" }));
             const res = await fetch("/api/imports/images", { method: "POST", body }).catch(() => null);
             ok = Boolean(res?.ok);
             if (res && !ok && res.status >= 400 && res.status < 500 && res.status !== 429) break;
