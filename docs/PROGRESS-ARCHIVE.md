@@ -2,6 +2,12 @@
 
 Older session-log entries moved out of PROGRESS.md (newest first).
 
+### 2026-10-27 — product metadata in head (D-D30)
+
+Branch `fix/product-metadata`: `generateStaticParams` prerenders the 48 newest products so title/description land in `<head>` (Lighthouse SEO 91 → fix); tests loosen the duplicate-noindex check and add raw-HTML head + admin-rename regressions. Evidence: lint/typecheck/unit 563 ok; build:e2e ok (18 product paths prerendered); full e2e 185 passed / 0 failed / 71 skipped. Fast-forwarded into `main`.
+
+Older entries: [PROGRESS-ARCHIVE.md](PROGRESS-ARCHIVE.md).
+
 ### 2026-10-27 — M7 and M8 (local) finished
 
 Analytics page merged (bded1fd); M7 tests (dashboard vs SQL, PostHog payloads, CSP, analytics smoke) c2b0c1b; tag `m7`. Security review PASS; Medium fixes (PostHog proxy as filtering Route Handler, flags off, `t` masking) and Lows merged c1401f9 (D-D28). CSP eval violation fixed with client-side Zod jitless; `q` dropped from analytics URLs (D-D29) 973198f. Final regression and Lighthouse as in Current state. Owner report written.
