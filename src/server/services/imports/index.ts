@@ -20,7 +20,7 @@ import {
   RowListFilter,
   SelectAllValidInput,
 } from "./inputs";
-import { cleanLine, cleanRow, isEditableField, type NormalizedRow } from "./normalize";
+import { cleanLine, cleanRow, isEditableField, type NormalizedRow, splitRefs } from "./normalize";
 import { detectFileType, parseImportFile } from "./parse";
 import { effectiveKey, type Issue, type RowPreview, validateBatch, validateRow } from "./validate";
 
@@ -158,6 +158,8 @@ export type RowView = {
   normalized: NormalizedRow;
   productId: string | null;
   preview: RowPreview | null;
+  /** Storage key of the row's first uploaded photo (admin thumbnail), or null. */
+  thumbKey: string | null;
 };
 
 export async function listRows(rawFilter: unknown): Promise<{ rows: RowView[]; total: number; page: number; pageSize: number; settingsVersionId: number }> {
@@ -172,6 +174,19 @@ export async function listRows(rawFilter: unknown): Promise<{ rows: RowView[]; t
     .limit(IMPORT_PAGE_SIZE)
     .offset((f.page - 1) * IMPORT_PAGE_SIZE);
   const loaded = await loadContext(db, f.batchId, rows.map((r) => (r.normalized ?? {}) as NormalizedRow));
+  // First uploaded photo per row, for the review thumbnail (https refs are not fetched until publish).
+  const firstFile = new Map(
+    rows.map((r) => [r.id, splitRefs(((r.normalized ?? {}) as NormalizedRow).image_refs).find((ref) => !ref.includes("://"))?.toLowerCase()]),
+  );
+  const fileKeys = [...new Set([...firstFile.values()].filter((k): k is string => !!k))];
+  const thumbs = new Map<string, string>();
+  if (fileKeys.length) {
+    const found = await db
+      .select({ fileKey: importImages.fileKey, storageKey: importImages.storageKey })
+      .from(importImages)
+      .where(and(eq(importImages.batchId, f.batchId), inArray(importImages.fileKey, fileKeys)));
+    for (const i of found) thumbs.set(i.fileKey, i.storageKey);
+  }
   return {
     rows: rows.map((r) => {
       const normalized = (r.normalized ?? {}) as NormalizedRow;
@@ -184,6 +199,7 @@ export async function listRows(rawFilter: unknown): Promise<{ rows: RowView[]; t
         normalized,
         productId: r.productId,
         preview: validateRow(normalized, loaded.ctx).preview,
+        thumbKey: thumbs.get(firstFile.get(r.id) ?? "") ?? null,
       };
     }),
     total: total?.n ?? 0,

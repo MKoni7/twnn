@@ -13,6 +13,12 @@ function getSql(): Sql {
   return (g.__pgSql ??= postgres(serverEnv().DATABASE_URL, {
     max: 5,
     prepare: false, // compatible with Supabase's transaction-mode pooler
+    // A warm serverless instance can sit idle for many minutes; the network between Vercel and the pooler may
+    // drop an idle connection without telling either side, and a query written to it then waits until the
+    // function is killed (300 s). Close idle connections early and recycle old ones; fail a stuck connect fast.
+    idle_timeout: 20,
+    max_lifetime: 60 * 5,
+    connect_timeout: 10,
     onnotice: () => {},
   }));
 }

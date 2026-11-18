@@ -117,6 +117,7 @@ async function Review({ params, searchParams }: { params: Promise<{ batchId: str
           issues: r.issues,
           normalized: r.normalized,
           productId: r.productId,
+          thumbKey: r.thumbKey,
           preview: r.preview && {
             acquisitionCents: r.preview.acquisitionCents,
             recommendedCents: r.preview.recommendedCents,

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
-import type { ActionResult } from "@/contracts/results";
+import { type ActionResult, fail } from "@/contracts/results";
 import { ResultMessage } from "../action-form";
 import { CheckField, SelectField } from "../fields";
 import { useSelection } from "./selection-context";
@@ -78,6 +78,9 @@ export function PublishPanel({
         setRemaining(s.remaining);
         if (s.done) break;
       }
+    } catch {
+      // The request itself failed (network, or the server timed out). Rows already published stay published.
+      setResult(fail("UNAVAILABLE", "The server did not answer. Nothing was lost: reload the page and publish again to continue."));
     } finally {
       setRunning(false);
       router.refresh();

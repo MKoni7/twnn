@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { publicImageUrl } from "@/lib/client/images";
 import type { ActionResult } from "@/contracts/results";
 import { ResultMessage } from "../action-form";
 import { cad } from "../format";
@@ -20,6 +21,8 @@ export type ReviewRow = {
   issues: Issue[];
   normalized: Record<string, string | undefined>;
   productId: string | null;
+  /** Storage key of the row's first uploaded photo, or null. */
+  thumbKey: string | null;
   preview: {
     acquisitionCents: number;
     recommendedCents: number;
@@ -127,6 +130,9 @@ export function ReviewTable({
               <TableHead className="w-8">Sel</TableHead>
               <TableHead>#</TableHead>
               <TableHead>Status</TableHead>
+              <TableHead>
+                <span className="sr-only">Photo</span>
+              </TableHead>
               <TableHead>Product</TableHead>
               <TableHead>Category</TableHead>
               <TableHead>
@@ -148,7 +154,7 @@ export function ReviewTable({
           <TableBody>
             {rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={13} className="py-8 text-center text-muted-foreground">
+                <TableCell colSpan={14} className="py-8 text-center text-muted-foreground">
                   No rows match.
                 </TableCell>
               </TableRow>
@@ -172,6 +178,22 @@ export function ReviewTable({
                     <TableCell>{r.rowNumber}</TableCell>
                     <TableCell>
                       <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", CHIP[r.status] ?? "bg-muted")}>{r.status}</span>
+                    </TableCell>
+                    <TableCell className="w-16">
+                      {r.thumbKey ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP from our bucket, no optimizer (ARCHITECTURE.md §7)
+                        <img
+                          src={publicImageUrl(r.thumbKey, 400)}
+                          alt=""
+                          width={56}
+                          height={56}
+                          loading="lazy"
+                          decoding="async"
+                          className="size-14 rounded-md border bg-muted object-cover"
+                        />
+                      ) : (
+                        <div className="flex size-14 items-center justify-center rounded-md border bg-muted text-[10px] text-muted-foreground">No photo</div>
+                      )}
                     </TableCell>
                     <TableCell className="min-w-48">
                       <div className="font-medium">{r.normalized.product_name || "(no name)"}</div>
@@ -220,7 +242,7 @@ export function ReviewTable({
                   </TableRow>
                   {editing === r.id ? (
                     <TableRow>
-                      <TableCell colSpan={13} className="bg-muted/30">
+                      <TableCell colSpan={14} className="bg-muted/30">
                         <form
                           className="space-y-3"
                           onSubmit={(e) => {
