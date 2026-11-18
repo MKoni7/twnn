@@ -21,8 +21,8 @@ export type ReviewRow = {
   issues: Issue[];
   normalized: Record<string, string | undefined>;
   productId: string | null;
-  /** Storage key of the row's first uploaded photo, or null. */
-  thumbKey: string | null;
+  /** Storage keys of the row's first uploaded photos (up to 3). */
+  thumbKeys: string[];
   preview: {
     acquisitionCents: number;
     recommendedCents: number;
@@ -179,18 +179,24 @@ export function ReviewTable({
                     <TableCell>
                       <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", CHIP[r.status] ?? "bg-muted")}>{r.status}</span>
                     </TableCell>
-                    <TableCell className="w-16">
-                      {r.thumbKey ? (
-                        // eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP from our bucket, no optimizer (ARCHITECTURE.md §7)
-                        <img
-                          src={publicImageUrl(r.thumbKey, 400)}
-                          alt=""
-                          width={56}
-                          height={56}
-                          loading="lazy"
-                          decoding="async"
-                          className="size-14 rounded-md border bg-muted object-cover"
-                        />
+                    <TableCell>
+                      {r.thumbKeys.length ? (
+                        <div className="flex gap-1">
+                          {r.thumbKeys.map((key) => (
+                            // eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP from our bucket, no optimizer (ARCHITECTURE.md §7)
+                            <img
+                              key={key}
+                              src={publicImageUrl(key, 400)}
+                              alt=""
+                              width={56}
+                              height={56}
+                              loading="lazy"
+                              decoding="async"
+                              // max-w-none: a table squeezes a max-width:100% image to nothing.
+                              className="size-14 max-w-none shrink-0 rounded-md border bg-muted object-cover"
+                            />
+                          ))}
+                        </div>
                       ) : (
                         <div className="flex size-14 items-center justify-center rounded-md border bg-muted text-[10px] text-muted-foreground">No photo</div>
                       )}

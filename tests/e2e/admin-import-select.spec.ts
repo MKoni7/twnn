@@ -104,6 +104,10 @@ test("each row shows its photo, and a selected row publishes as a draft", async 
   const thumb = photoRow.locator("img");
   await expect(thumb).toBeVisible({ timeout: 30_000 });
   await expect.poll(() => thumb.evaluate((i: HTMLImageElement) => i.complete && i.naturalWidth > 0), { timeout: 15_000 }).toBe(true);
+  // A table squeezes an image cell to nothing unless the image keeps its size; check it is really 56 px wide,
+  // also in a narrow window where every column is pushed to its minimum.
+  await page.setViewportSize({ width: 640, height: 900 });
+  expect((await thumb.boundingBox())?.width ?? 0).toBeGreaterThanOrEqual(50);
   await expect(page.getByRole("row").filter({ hasText: `${P} Bare tee` }).getByText("No photo")).toBeVisible();
 
   await page.getByRole("checkbox", { name: "Select row 2" }).check();

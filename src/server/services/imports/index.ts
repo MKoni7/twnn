@@ -158,9 +158,11 @@ export type RowView = {
   normalized: NormalizedRow;
   productId: string | null;
   preview: RowPreview | null;
-  /** Storage key of the row's first uploaded photo (admin thumbnail), or null. */
-  thumbKey: string | null;
+  /** Storage keys of the row's first uploaded photos (admin thumbnails, at most 3). */
+  thumbKeys: string[];
 };
+
+const IMPORT_THUMBS = 3;
 
 export async function listRows(rawFilter: unknown): Promise<{ rows: RowView[]; total: number; page: number; pageSize: number; settingsVersionId: number }> {
   const f = parseInput(RowListFilter, rawFilter);
@@ -174,11 +176,18 @@ export async function listRows(rawFilter: unknown): Promise<{ rows: RowView[]; t
     .limit(IMPORT_PAGE_SIZE)
     .offset((f.page - 1) * IMPORT_PAGE_SIZE);
   const loaded = await loadContext(db, f.batchId, rows.map((r) => (r.normalized ?? {}) as NormalizedRow));
-  // First uploaded photo per row, for the review thumbnail (https refs are not fetched until publish).
-  const firstFile = new Map(
-    rows.map((r) => [r.id, splitRefs(((r.normalized ?? {}) as NormalizedRow).image_refs).find((ref) => !ref.includes("://"))?.toLowerCase()]),
+  // First uploaded photos per row, for the review thumbnails (https refs are not fetched until publish). Several,
+  // because a Yupoo album often starts with a size chart rather than the item itself.
+  const rowFiles = new Map(
+    rows.map((r) => [
+      r.id,
+      splitRefs(((r.normalized ?? {}) as NormalizedRow).image_refs)
+        .filter((ref) => !ref.includes("://"))
+        .slice(0, IMPORT_THUMBS)
+        .map((ref) => ref.toLowerCase()),
+    ]),
   );
-  const fileKeys = [...new Set([...firstFile.values()].filter((k): k is string => !!k))];
+  const fileKeys = [...new Set([...rowFiles.values()].flat())];
   const thumbs = new Map<string, string>();
   if (fileKeys.length) {
     const found = await db
@@ -199,7 +208,7 @@ export async function listRows(rawFilter: unknown): Promise<{ rows: RowView[]; t
         normalized,
         productId: r.productId,
         preview: validateRow(normalized, loaded.ctx).preview,
-        thumbKey: thumbs.get(firstFile.get(r.id) ?? "") ?? null,
+        thumbKeys: (rowFiles.get(r.id) ?? []).flatMap((k) => thumbs.get(k) ?? []),
       };
     }),
     total: total?.n ?? 0,
