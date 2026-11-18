@@ -24,7 +24,7 @@ export function YupooBookmarkletLink() {
         Send to twnn
       </a>
       <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
-        <li>Drag the button above to your bookmarks bar (Ctrl+Shift+B shows the bar in Chrome). One time only.</li>
+        <li>Drag the button above to your bookmarks bar (Ctrl+Shift+B shows the bar in Chrome). Made before 18 Nov 2026? Delete the old one and drag it again: the new one copies more photos.</li>
         <li>Stay logged in here, open a Yupoo album, or a category or store page with many albums, and click the bookmark.</li>
         <li>A twnn tab opens and copies each album&apos;s title, ¥ price, link and first 10 photos (up to 50 albums per click), then shows the review screen.</li>
         <li>If nothing opens, allow pop-ups for the Yupoo site and click again.</li>

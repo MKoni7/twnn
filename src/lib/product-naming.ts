@@ -72,6 +72,60 @@ export function composeName(parts: { fit?: string; detail?: string; type?: strin
     .join(" ");
 }
 
+/**
+ * Typical shipped weight in grams per item type (garment plus polybag; shoes include the box), and the store
+ * category it usually belongs to as [parent, subcategory]. Used only to fill empty fields (D-D36); the admin can
+ * change both on the row, and the actual weight is measured at the warehouse.
+ */
+export const ITEM_DEFAULTS: Record<ItemType, { weightG: number; category: readonly [string, string?] }> = {
+  "T-Shirt": { weightG: 250, category: ["Tops", "T-shirts"] },
+  "Long Sleeve T-Shirt": { weightG: 300, category: ["Tops", "T-shirts"] },
+  "Polo Shirt": { weightG: 280, category: ["Tops"] },
+  Shirt: { weightG: 300, category: ["Tops"] },
+  "Tank Top": { weightG: 180, category: ["Tops"] },
+  Jersey: { weightG: 300, category: ["Tops"] },
+  Hoodie: { weightG: 700, category: ["Tops", "Hoodies"] },
+  Sweatshirt: { weightG: 550, category: ["Tops"] },
+  Sweater: { weightG: 600, category: ["Tops"] },
+  Cardigan: { weightG: 550, category: ["Tops"] },
+  Jacket: { weightG: 900, category: ["Tops"] },
+  "Puffer Jacket": { weightG: 1200, category: ["Tops"] },
+  Coat: { weightG: 1400, category: ["Tops"] },
+  Vest: { weightG: 500, category: ["Tops"] },
+  "Tracksuit Set": { weightG: 1200, category: ["Tops"] },
+  Jeans: { weightG: 750, category: ["Bottoms", "Pants"] },
+  Pants: { weightG: 600, category: ["Bottoms", "Pants"] },
+  Sweatpants: { weightG: 600, category: ["Bottoms", "Sweatpants"] },
+  Shorts: { weightG: 350, category: ["Bottoms"] },
+  Skirt: { weightG: 350, category: ["Bottoms"] },
+  Dress: { weightG: 450, category: ["Tops"] },
+  Sneakers: { weightG: 1300, category: ["Shoes", "Sneakers"] },
+  Boots: { weightG: 1700, category: ["Shoes"] },
+  Slides: { weightG: 600, category: ["Shoes"] },
+  Cap: { weightG: 150, category: ["Accessories", "Hats"] },
+  Beanie: { weightG: 120, category: ["Accessories", "Hats"] },
+  Hat: { weightG: 180, category: ["Accessories", "Hats"] },
+  Belt: { weightG: 300, category: ["Accessories", "Belts"] },
+  Bag: { weightG: 800, category: ["Bags"] },
+  Backpack: { weightG: 1000, category: ["Bags", "Backpacks"] },
+  "Tote Bag": { weightG: 450, category: ["Bags", "Tote bags"] },
+  Wallet: { weightG: 200, category: ["Accessories"] },
+  Scarf: { weightG: 250, category: ["Accessories"] },
+  Socks: { weightG: 100, category: ["Accessories"] },
+};
+
+/** The item type a scheme name ends with ("Oversized Zip-Up Hoodie" -> "Hoodie"), longest match first. */
+export function itemTypeOfName(name: string | undefined): ItemType | null {
+  const n = (name ?? "").trim().toLowerCase();
+  if (!n) return null;
+  let best: ItemType | null = null;
+  for (const t of ITEM_TYPES) {
+    const l = t.toLowerCase();
+    if ((n === l || n.endsWith(` ${l}`)) && (!best || t.length > best.length)) best = t;
+  }
+  return best;
+}
+
 // ── Sizes ────────────────────────────────────────────────────────────────────
 
 export const SIZE_PRESETS: { id: string; label: string; sizes: string[] }[] = [

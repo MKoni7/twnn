@@ -1,4 +1,4 @@
-import { composeName, DETAILS, FITS, ITEM_TYPES, normalizeSizes, uniqueProductKey } from "@/lib/product-naming";
+import { composeName, DETAILS, FITS, ITEM_DEFAULTS, ITEM_TYPES, itemTypeOfName, normalizeSizes, uniqueProductKey } from "@/lib/product-naming";
 import { cleanLine, type NormalizedRow, splitRefs } from "./normalize";
 
 // Pure half of AI suggestions (D-D35): what the model may answer, and how an answer changes a row.
@@ -65,6 +65,39 @@ export function applySuggestion(
   }
 
   set("ai_suggested", "yes");
+  const filled = fillTypeDefaults(out, ctx.categories);
+  return { normalized: filled.normalized, changed: [...changed, ...filled.changed] };
+}
+
+/**
+ * Fills an empty weight and category from the item type the name ends with (D-D36): a typical weight, and the
+ * usual category when it exists in the store (subcategory first, else the parent). Nothing set is overwritten.
+ */
+export function fillTypeDefaults(row: NormalizedRow, categories: readonly CategoryChoice[]): { normalized: NormalizedRow; changed: string[] } {
+  const type = itemTypeOfName(row.product_name);
+  if (!type) return { normalized: row, changed: [] };
+  const out: NormalizedRow = { ...row };
+  const changed: string[] = [];
+  const { weightG, category } = ITEM_DEFAULTS[type];
+  if (!out.weight_g) {
+    out.weight_g = String(weightG);
+    changed.push("weight_g");
+  }
+  if (!out.category) {
+    const [parent, sub] = category;
+    const same = (a: string, b: string) => a.localeCompare(b, undefined, { sensitivity: "base" }) === 0;
+    const pick =
+      (sub && categories.find((c) => same(c.category, parent) && same(c.subcategory, sub))) ||
+      categories.find((c) => same(c.category, parent) && !c.subcategory);
+    if (pick) {
+      out.category = pick.category;
+      changed.push("category");
+      if (pick.subcategory && !out.subcategory) {
+        out.subcategory = pick.subcategory;
+        changed.push("subcategory");
+      }
+    }
+  }
   return { normalized: out, changed };
 }
 

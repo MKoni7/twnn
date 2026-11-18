@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { canonicalSize, composeName, normalizeSizes, parseRowList, SIZE_PRESETS, uniqueProductKey } from "./product-naming";
+import { canonicalSize, composeName, ITEM_DEFAULTS, ITEM_TYPES, itemTypeOfName, normalizeSizes, parseRowList, SIZE_PRESETS, uniqueProductKey } from "./product-naming";
 
 describe("composeName", () => {
   it("joins fit, detail and type in that order", () => {
@@ -53,5 +53,20 @@ describe("parseRowList", () => {
     expect(parseRowList("5-2")).toBeNull();
     expect(parseRowList("0")).toBeNull();
     expect(parseRowList("1-1000")).toBeNull();
+  });
+});
+
+describe("itemTypeOfName", () => {
+  it("finds the item type a scheme name ends with, longest first", () => {
+    expect(itemTypeOfName("Oversized Zip-Up Hoodie")).toBe("Hoodie");
+    expect(itemTypeOfName("Cropped Long Sleeve T-Shirt")).toBe("Long Sleeve T-Shirt");
+    expect(itemTypeOfName("Puffer Jacket")).toBe("Puffer Jacket");
+    expect(itemTypeOfName("tote bag")).toBe("Tote Bag");
+    expect(itemTypeOfName("Hoodie R111")).toBeNull();
+    expect(itemTypeOfName(undefined)).toBeNull();
+  });
+
+  it("has a default for every item type", () => {
+    for (const t of ITEM_TYPES) expect(ITEM_DEFAULTS[t].weightG).toBeGreaterThan(0);
   });
 });
