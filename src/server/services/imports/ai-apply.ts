@@ -15,8 +15,6 @@ export type Suggestion = {
   category: string;
   sizes: string[];
   colours: string[];
-  /** Brand or logo text visible on the product or its tags, as written; "" when none. */
-  visible_brand: string;
 };
 
 /** "Tops / Hoodies" -> category "Tops", subcategory "Hoodies"; "Bags" -> category "Bags". */
@@ -65,10 +63,6 @@ export function applySuggestion(
     // A single colour is not an option to choose from.
     if (colours.length > 1) set("colour_options", colours.join("|"));
   }
-
-  // A visible brand goes into the brand field, which makes the legitimate-goods attestation required before
-  // the product can go live (D-21). The name never carries it.
-  if (!row.brand) set("brand", cleanLine(s.visible_brand, 100));
 
   set("ai_suggested", "yes");
   return { normalized: out, changed };
