@@ -14,7 +14,6 @@ const base: Suggestion = {
   category: "Tops / Hoodies",
   sizes: ["xl", "M", "L", "2XL"],
   colours: ["black", "grey"],
-  visible_brand: "",
 };
 
 const row = {
@@ -51,7 +50,7 @@ describe("applySuggestion", () => {
 
   it("never overwrites what the admin already set", () => {
     const set = { ...row, category: "Bags", size_options: "One Size", colour_options: "Red|Blue", brand: "Acme", product_key: "my-key" };
-    const { normalized } = applySuggestion(set, { ...base, visible_brand: "Other" }, { rowNumber: 3, categories: cats });
+    const { normalized } = applySuggestion(set, base, { rowNumber: 3, categories: cats });
     expect(normalized).toMatchObject({ category: "Bags", size_options: "One Size", colour_options: "Red|Blue", brand: "Acme", product_key: "my-key" });
     expect(normalized.subcategory).toBeUndefined();
   });
@@ -66,10 +65,10 @@ describe("applySuggestion", () => {
     expect(normalized.ai_suggested).toBe("yes");
   });
 
-  it("puts a visible brand into the brand field so attestation is required", () => {
-    const { normalized } = applySuggestion(row, { ...base, visible_brand: "  Acme  " }, { rowNumber: 3, categories: cats });
-    expect(normalized.brand).toBe("Acme");
-    expect(normalized.product_name).toBe("Oversized Zip-Up Hoodie");
+  it("never sets a brand (brand screening is the admin's, D-D35)", () => {
+    const { normalized, changed } = applySuggestion(row, base, { rowNumber: 3, categories: cats });
+    expect(normalized.brand).toBeUndefined();
+    expect(changed).not.toContain("brand");
   });
 });
 
