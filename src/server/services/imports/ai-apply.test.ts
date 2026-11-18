@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applySuggestion, categoryChoices, photoRefs, type Suggestion } from "./ai-apply";
+import { applySuggestion, categoryChoices, fillTypeDefaults, photoRefs, type Suggestion } from "./ai-apply";
 
 const cats = categoryChoices([
   { id: "t", name: "Tops", parentId: null, active: true },
@@ -69,6 +69,30 @@ describe("applySuggestion", () => {
     const { normalized, changed } = applySuggestion(row, base, { rowNumber: 3, categories: cats });
     expect(normalized.brand).toBeUndefined();
     expect(changed).not.toContain("brand");
+  });
+});
+
+describe("fillTypeDefaults (D-D36)", () => {
+  it("gives a typical weight and the usual category from the item type in the name", () => {
+    const { normalized, changed } = fillTypeDefaults({ product_name: "Oversized Zip-Up Hoodie" }, cats);
+    expect(normalized).toMatchObject({ weight_g: "700", category: "Tops", subcategory: "Hoodies" });
+    expect(changed).toEqual(["weight_g", "category", "subcategory"]);
+  });
+
+  it("falls back to the parent category, and files a set under its top", () => {
+    expect(fillTypeDefaults({ product_name: "Zip-Up Tracksuit Set" }, cats).normalized).toMatchObject({ weight_g: "1200", category: "Tops" });
+    expect(fillTypeDefaults({ product_name: "Zip-Up Tracksuit Set" }, cats).normalized.subcategory).toBeUndefined();
+  });
+
+  it("never overwrites, and skips categories the store does not have", () => {
+    expect(fillTypeDefaults({ product_name: "Hoodie", weight_g: "650", category: "Bags" }, cats).changed).toEqual([]);
+    expect(fillTypeDefaults({ product_name: "Sneakers" }, cats).normalized).toEqual({ product_name: "Sneakers", weight_g: "1300" });
+    expect(fillTypeDefaults({ product_name: "R111819-H46" }, cats).changed).toEqual([]);
+  });
+
+  it("runs after a suggestion when the model found no category", () => {
+    const { normalized } = applySuggestion(row, { ...base, item_type: "Tracksuit Set", category: "none" }, { rowNumber: 3, categories: cats });
+    expect(normalized).toMatchObject({ product_name: "Oversized Zip-Up Tracksuit Set", category: "Tops", weight_g: "1200" });
   });
 });
 

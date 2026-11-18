@@ -54,7 +54,7 @@ describe("import quick-fill", () => {
 
     const after = await rowsOf(batchId);
     const [a, b, c] = after;
-    expect(a!.normalized).toMatchObject({ product_name: "Oversized Hoodie", product_key: "oversized-hoodie-11111", size_options: "S|M|L|XL" });
+    expect(a!.normalized).toMatchObject({ product_name: "Oversized Hoodie", product_key: "oversized-hoodie-11111", size_options: "S|M|L|XL", weight_g: "700", category: "Tops" });
     expect(a!.normalized.source_title).toBe(before[0]!.normalized.product_name);
     expect(b!.normalized).toMatchObject({ product_name: "Oversized Hoodie", product_key: "oversized-hoodie-22222" });
     // Same name, separate products: no duplicate-row error.
@@ -85,6 +85,6 @@ describe("import quick-fill", () => {
 
   it("AI suggestions skip a batch with no uploaded photos without calling the API", async () => {
     const batchId = await batch();
-    expect(await imp.suggestChunk(admin, { batchId })).toEqual({ suggested: 0, failed: 0, remaining: 0, done: true });
+    expect(await imp.suggestChunk(admin, { batchId })).toEqual({ suggested: 0, failed: 0, completed: 0, remaining: 0, done: true });
   });
 });

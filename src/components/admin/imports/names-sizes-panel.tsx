@@ -8,7 +8,7 @@ import { composeName, DETAILS, FITS, ITEM_TYPES, parseRowList, SIZE_PRESETS } fr
 import { ResultMessage } from "../action-form";
 
 type Act<T> = (input: unknown) => Promise<ActionResult<T>>;
-type SuggestSummary = { suggested: number; failed: number; remaining: number; done: boolean };
+type SuggestSummary = { suggested: number; failed: number; completed: number; remaining: number; done: boolean };
 
 const field = "rounded-lg border border-input bg-background px-2 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
@@ -26,22 +26,31 @@ export function NamesSizesPanel({
 }) {
   const router = useRouter();
   const [running, setRunning] = useState(false);
-  const [progress, setProgress] = useState<{ suggested: number; failed: number; remaining: number } | null>(null);
+  const [progress, setProgress] = useState<{ suggested: number; failed: number; completed: number; remaining: number } | null>(null);
   const [aiError, setAiError] = useState<ActionResult<unknown> | null>(null);
 
   async function runAi() {
     setRunning(true);
     setAiError(null);
-    const total = { suggested: 0, failed: 0, remaining: 0 };
+    const total = { suggested: 0, failed: 0, completed: 0, remaining: 0 };
+    let misses = 0;
     try {
       for (let i = 0; i < 200; i++) {
-        const res = await suggest({ batchId });
+        // A call that dies on the way (timeout, dropped connection) is retried once; nothing is half-written.
+        const res = await suggest({ batchId }).catch(() => null);
+        if (!res) {
+          if (++misses <= 1) continue;
+          setAiError({ ok: false, error: { code: "INTERNAL", message: "The AI request did not finish. Click the button again to continue where it stopped." } });
+          break;
+        }
+        misses = 0;
         if (!res.ok) {
           setAiError(res);
           break;
         }
         total.suggested += res.data.suggested;
         total.failed += res.data.failed;
+        total.completed += res.data.completed;
         total.remaining = res.data.remaining;
         setProgress({ ...total });
         router.refresh();
@@ -80,7 +89,7 @@ export function NamesSizesPanel({
         {aiEnabled ? (
           <>
             <p className="text-sm text-muted-foreground">
-              Looks at each row&apos;s uploaded photos and suggests a name, category, sizes (from a size chart, when there is one) and colours. Only fills empty fields and
+              Looks at each row&apos;s uploaded photos and suggests a name, category, sizes (from a size chart, when there is one) and colours, plus a typical weight for that kind of item. Only fills empty fields and
               skips rows it already did. About US$0.001 per row. Check every row before publishing.
             </p>
             <div className="flex flex-wrap items-center gap-3">
@@ -90,6 +99,7 @@ export function NamesSizesPanel({
               {progress ? (
                 <span className="text-sm" role="status">
                   {progress.suggested} suggested{progress.failed ? `, ${progress.failed} failed` : ""}
+                  {progress.completed ? `, ${progress.completed} given a weight or category` : ""}
                   {running && progress.remaining ? `, ${progress.remaining} to go` : running ? "" : ". Done."}
                 </span>
               ) : null}

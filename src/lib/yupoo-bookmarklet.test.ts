@@ -15,6 +15,13 @@ describe("yupoo bookmarklet", () => {
     expect(decodeURIComponent(href.slice("javascript:".length))).toBe(yupooBookmarkletSource("https://www.twnn.ca"));
   });
 
+  it("falls back to the big and medium copies when the original cannot be read", () => {
+    const src = yupooBookmarkletSource("https://www.twnn.ca");
+    expect(src).toContain('"/big."+ext');
+    expect(src).toContain('"/medium.$1"');
+    expect(src).toContain('cache:"no-store"');
+  });
+
   it("escapes the origin as a string literal", () => {
     expect(yupooBookmarkletSource('https://x"y')).toContain('var T="https://x\\"y"');
   });

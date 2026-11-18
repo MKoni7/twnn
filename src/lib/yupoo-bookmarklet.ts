@@ -1,7 +1,9 @@
 // "Send to twnn" bookmarklet (D-D32). It runs in the admin's own browser on a Yupoo page they are viewing,
 // reads what that page already shows (album titles and the photo links Yupoo itself serves to it) and hands
 // it to the twnn tab it opens at /admin/imports/yupoo via postMessage, pinned to the twnn origin. Photos are
-// fetched by the Yupoo page, one at a time when the twnn tab asks, and only for links it listed itself.
+// fetched by the Yupoo page, one at a time when the twnn tab asks, and only for links it listed itself. Yupoo's
+// image CDN answers some copies without CORS headers (which ones varies per photo and size), so when the
+// original cannot be read the page tries the same photo's "big" and then "medium" copy (2026-11-18).
 // Kept as plain ES2017 with explicit semicolons and no comments inside: bookmark URLs lose their newlines.
 
 export const YUPOO_RECEIVER_PATH = "/admin/imports/yupoo";
@@ -46,8 +48,11 @@ albums.forEach(function(a){a.photos.forEach(function(p){allowed[p]=1;});});
 post({type:"twnn-yupoo-albums",albums:albums});
 }
 if(d.type==="twnn-yupoo-get"&&typeof d.url==="string"&&allowed[d.url]){
-try{var r=await fetch(d.url);if(!r.ok)throw 0;var b=await r.arrayBuffer();w.postMessage({type:"twnn-yupoo-photo",id:d.id,ok:true,mime:r.headers.get("content-type")||"",buf:b},T,[b]);}
-catch(x){post({type:"twnn-yupoo-photo",id:d.id,ok:false});}
+var big=d.url.replace(/\/[^\/]+\.(\w+)$/,function(all,ext){return "/big."+ext;});
+var tries=[d.url,big,big.replace(/\/big\.(\w+)$/,"/medium.$1")];
+var got=null;
+for(var k=0;k<tries.length&&!got;k++){try{var r=await fetch(tries[k],{cache:"no-store"});var ct=r.headers.get("content-type")||"";if(r.ok&&/^image\//i.test(ct)){got={b:await r.arrayBuffer(),ct:ct};}}catch(x){}}
+if(got){w.postMessage({type:"twnn-yupoo-photo",id:d.id,ok:true,mime:got.ct,buf:got.b},T,[got.b]);}else{post({type:"twnn-yupoo-photo",id:d.id,ok:false});}
 }
 });
 })();`;
