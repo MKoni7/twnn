@@ -36,6 +36,16 @@ export async function publishChunkAction(input: unknown): Promise<ActionResult<s
   return runAdminAction((admin) => svc.publishChunk(admin, input), { ...TAGS, paths: ["/admin/products"] });
 }
 
+/** AI name/size suggestions (D-D35): a few rows per call; the client loops until `done`. */
+export async function suggestChunkAction(input: unknown): Promise<ActionResult<svc.SuggestSummary>> {
+  return runAdminAction((admin) => svc.suggestChunk(admin, input), { paths: ["/admin/imports"] });
+}
+
+/** One name and/or size preset applied to a list of rows. */
+export async function quickFillAction(input: unknown): Promise<ActionResult<{ rows: number }>> {
+  return runAdminAction((admin) => svc.quickFill(admin, input), { paths: ["/admin/imports"] });
+}
+
 /** <form action> variant (useActionState signature): discards the batch and returns to the list. */
 export async function discardBatchAction(_prev: ActionResult<unknown> | null, fd: FormData): Promise<ActionResult<unknown>> {
   const batchId = fd.get("batchId");

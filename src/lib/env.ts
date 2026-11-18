@@ -41,6 +41,8 @@ const ServerEnvSchema = z.object({
   SENTRY_AUTH_TOKEN: optionalStr,
   NEXT_PUBLIC_POSTHOG_KEY: optionalStr,
   NEXT_PUBLIC_POSTHOG_HOST: optionalStr,
+  /** Anthropic API key for AI name/size suggestions on imports (D-D35). Optional: without it the feature is hidden. */
+  ANTHROPIC_API_KEY: optionalStr,
   /** Upstream of the same-origin /ingest proxy: an https origin on posthog.com (default US cloud). */
   POSTHOG_PROXY_TARGET: z
     .string()

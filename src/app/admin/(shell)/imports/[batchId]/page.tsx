@@ -11,16 +11,19 @@ import { ReviewTable } from "@/components/admin/imports/review-table";
 import { SelectionProvider } from "@/components/admin/imports/selection-context";
 import { requireAdminPage } from "@/lib/auth/admin-page";
 import { listCategoriesAdmin } from "@/server/services/categories";
-import { getBatch, IMPORT_PAGE_SIZE, listRows } from "@/server/services/imports";
+import { NamesSizesPanel } from "@/components/admin/imports/names-sizes-panel";
+import { aiSuggestEnabled, getBatch, IMPORT_PAGE_SIZE, listRows } from "@/server/services/imports";
 import { listSuppliers } from "@/server/services/suppliers";
 import {
   discardBatchAction,
   editRowAction,
   mapValueAction,
   publishChunkAction,
+  quickFillAction,
   revalidateBatchAction,
   selectAllValidAction,
   selectRowsAction,
+  suggestChunkAction,
 } from "../actions";
 
 export const metadata: Metadata = { title: "Import review", robots: { index: false, follow: false } };
@@ -97,6 +100,9 @@ async function Review({ params, searchParams }: { params: Promise<{ batchId: str
           />
           <Section title="Images (optional)" description="Rows can reference images by https URL (fetched safely when you publish) or by the name of a file you upload here.">
             <ImageBulkUpload batchId={batchId} revalidate={revalidateBatchAction} existing={imageCount} />
+          </Section>
+          <Section title="Names and sizes" description='Clean product names on one scheme, like "Oversized Zip-Up Hoodie", and size options.'>
+            <NamesSizesPanel batchId={batchId} aiEnabled={aiSuggestEnabled()} suggest={suggestChunkAction} quickFill={quickFillAction} />
           </Section>
         </>
       ) : null}
