@@ -2,6 +2,14 @@
 
 Older session-log entries moved out of PROGRESS.md (newest first).
 
+### 2026-11-10 — overnight: PROGRESS fix, regression, shared-JS trim (D-D33), analytics beacon test
+
+- PROGRESS Current state/Next step rewritten (site live, D-D31/D-D32 done, owner actions). Git check: the rewritten history **is** on origin (main = origin/main = d15a475, tags equal, 0 co-author lines).
+- **Regression on d15a475 (Yupoo code):** lint ok; typecheck ok; unit 44 files / 576 passed; integration 14 files / 196 passed; `pnpm build` ok. First full e2e (8 workers) reached ~240/256 with no failures, then the Docker WSL VM stopped ("WSL update required" recovery loop, likely memory pressure; 16 GB box, another session building) and 9 mobile tests failed with `CONNECT_TIMEOUT 127.0.0.1:54322`; recovered with `docker desktop restart`. Use `--workers=4`. Docker Desktop lives at `%LOCALAPPDATA%\Programs\DockerDesktop\Docker Desktop.exe` (not Program Files).
+- **D-D33 shared JS:** Sentry browser SDK loaded on demand only with a DSN (`src/instrumentation-client.ts`); analytics sanitizer uses zod-free `src/contracts/analytics-keys.ts` (+ test vs schemas); `zod-jitless` sets `globalThis.__zod_globalConfig.jitless` without importing zod (+ test). Measured from prerendered HTML script tags (local `pnpm build`): shared first-load JS on store pages **986 → 647 KiB raw, 309 → 204 KiB gzip**; home 323 → 217 KiB gz, product 327 → 222 KiB gz.
+- **Analytics across full-page GET navigation:** verified working. posthog-js sends queued events with `sendBeacon` on `pagehide`, which Playwright `page.route` never sees (that is why the journey test prevents the submit). New e2e test records beacon bodies in the page and asserts `filter_used` (audience + search, no search text, no leaks) is sent on the real navigation.
+- **Evidence after the changes:** unit 46 files / 579 passed; tsc + lint clean; full e2e (4 workers, build:e2e) 185 passed / 2 failed / 71 skipped, the 2 failures being the first version of the new test (it relied on page.route); the fixed test then passed on desktop + mobile (2 passed). Not pushed: see Next step 2.
+
 ### 2026-10-27 — product metadata in head (D-D30)
 
 Branch `fix/product-metadata`: `generateStaticParams` prerenders the 48 newest products so title/description land in `<head>` (Lighthouse SEO 91 → fix); tests loosen the duplicate-noindex check and add raw-HTML head + admin-rename regressions. Evidence: lint/typecheck/unit 563 ok; build:e2e ok (18 product paths prerendered); full e2e 185 passed / 0 failed / 71 skipped. Fast-forwarded into `main`.
