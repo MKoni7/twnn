@@ -2,6 +2,7 @@ import "server-only";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres, { type Sql } from "postgres";
 import { serverEnv } from "@/lib/env";
+import { createIdleHold } from "./hold-until-idle";
 import * as schema from "./schema";
 
 export type Database = PostgresJsDatabase<typeof schema>;
@@ -9,14 +10,19 @@ export type Database = PostgresJsDatabase<typeof schema>;
 // Lazy singletons: importing this module never connects (or reads env) at build time.
 const g = globalThis as unknown as { __pgSql?: Sql; __drizzleDb?: Database };
 
+const IDLE_TIMEOUT_S = 10;
+// Every database use keeps the Vercel instance up until idle connections have been closed (see hold-until-idle.ts).
+const touch = createIdleHold((IDLE_TIMEOUT_S + 2) * 1000);
+
 function getSql(): Sql {
   return (g.__pgSql ??= postgres(serverEnv().DATABASE_URL, {
     max: 5,
     prepare: false, // compatible with Supabase's transaction-mode pooler
-    // A warm serverless instance can sit idle for many minutes; the network between Vercel and the pooler may
-    // drop an idle connection without telling either side, and a query written to it then waits until the
-    // function is killed (300 s). Close idle connections early and recycle old ones; fail a stuck connect fast.
-    idle_timeout: 20,
+    // The network between Vercel and the pooler may drop an idle connection without telling either side, and a
+    // query written to it then waits until the function is killed (300 s). Close idle connections early (the
+    // instance is held up until they are, so suspension cannot freeze this timer) and recycle old ones; fail a
+    // stuck connect fast.
+    idle_timeout: IDLE_TIMEOUT_S,
     max_lifetime: 60 * 5,
     connect_timeout: 10,
     onnotice: () => {},
@@ -30,11 +36,19 @@ function getDb(): Database {
 function lazy<T extends object>(target: () => T, callable: boolean): T {
   const base = (callable ? function () {} : {}) as unknown as T;
   return new Proxy(base, {
-    apply: (_t, _this, args) => Reflect.apply(target() as unknown as (...a: unknown[]) => unknown, undefined, args),
+    apply: (_t, _this, args) => {
+      touch();
+      return Reflect.apply(target() as unknown as (...a: unknown[]) => unknown, undefined, args);
+    },
     get: (_t, prop) => {
+      touch();
       const real = target();
       const value = Reflect.get(real, prop, real);
-      return typeof value === "function" ? value.bind(real) : value;
+      if (typeof value !== "function") return value;
+      const bound = value.bind(real);
+      // A transaction can run long after the call that started it; restart the hold when it ends.
+      if (prop !== "transaction" && prop !== "begin") return bound;
+      return (...a: unknown[]) => Promise.resolve(bound(...a)).finally(touch);
     },
     has: (_t, prop) => Reflect.has(target(), prop),
   });
