@@ -62,3 +62,9 @@ exports/
 .claude/worktrees/
 # Lock held by the scheduled one-item-per-run session (see scheduled task "csp-next-item")
 .autorun.lock
+
+# portability (2026-11-21)
+.venv/
+venv/
+__pycache__/
+desktop.ini
