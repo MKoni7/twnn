@@ -12,7 +12,17 @@
       "Bash(vercel --prod:*)",
       "Bash(vercel deploy --prod:*)",
       "Bash(supabase db push:*)",
-      "Bash(supabase link:*)"
+      "Bash(supabase link:*)",
+      "PowerShell(git push --force:*)",
+      "PowerShell(git push -f:*)",
+      "PowerShell(vercel --prod:*)",
+      "PowerShell(vercel deploy --prod:*)",
+      "PowerShell(supabase db push:*)",
+      "PowerShell(supabase link:*)"
+    ],
+    "ask": [
+      "Bash(git push:*)",
+      "PowerShell(git push:*)"
     ]
   },
   "hooks": {
