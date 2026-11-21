@@ -5,3 +5,11 @@
 *.webp binary
 *.xlsx binary
 *.ico binary
+
+# portability (2026-11-21)
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.gif binary
+*.pdf binary
+*.zip binary
