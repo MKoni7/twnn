@@ -50,3 +50,39 @@ Docker Desktop is often not running. Run `docker ps` once. If it fails, run only
 ## Code conventions
 Next.js **16.4** (App Router, `cacheComponents` on): APIs differ from older versions — read the relevant guide in `node_modules/next/dist/docs/` before using a Next API (e.g. `src/proxy.ts` replaces `middleware.ts`; request-time data such as `cookies()` must sit under `<Suspense>` or the route must opt out of prerendering; see `01-app/01-getting-started/08-caching.md`).
 TypeScript strict; money as integer cents/fen with `decimal.js` in `src/domain`; Zod for all inputs (`src/contracts`); `import "server-only"` in server code; respect import boundaries (ARCHITECTURE.md §2); match surrounding style and comment density.
+
+## Setup
+Runtimes: Node 24 (`.nvmrc`, `engines`), pnpm 12.14 (`packageManager`; `corepack enable` installs it). Docker Desktop only for the local Supabase stack.
+After a fresh clone on any machine, set the repo-local author first (Vercel Hobby rejects other authors):
+`git config user.email "$(git log -1 --format=%ae)"; git config user.name "$(git log -1 --format=%an)"` (the MKoni7 noreply address).
+Windows (PowerShell):
+```
+corepack enable; pnpm install
+pnpm dev                                        # no DB needed for UI-only work
+# full local stack: start Docker Desktop, then
+pnpm db:start; pnpm env:local; pnpm db:reset; pnpm dev
+```
+macOS:
+```
+brew install node@24 && corepack enable && pnpm install
+pnpm dev
+# full local stack: brew install --cask docker (start it), then
+pnpm db:start && pnpm env:local && pnpm db:reset && pnpm dev
+```
+
+## Env vars
+Names in `.env.example` (copy to `.env.local`; `pnpm env:local` fills the local Supabase values and generates seed admin credentials).
+- Supabase (`DATABASE_URL`, `SUPABASE_*`, `NEXT_PUBLIC_SUPABASE_*`): local from `pnpm db:start`; production from the Supabase dashboard.
+- Cloudflare R2 (`R2_*`, `NEXT_PUBLIC_ASSET_BASE_URL`): Cloudflare dashboard > R2.
+- `ANTHROPIC_API_KEY`: console.anthropic.com. `RESEND_API_KEY`, `EMAIL_FROM`, `EMAIL_REPLY_TO`: Resend dashboard.
+- Turnstile keys: Cloudflare > Turnstile. Sentry / PostHog keys: their dashboards (optional).
+- `CRON_SECRET`, `TOKEN_HASH_PEPPER`, `TOKEN_ENCRYPTION_KEY*`, `SEED_ADMIN_*`: generated secrets; production values live in Vercel env settings.
+Production values are in Vercel (project `twnn`), never in the repo. Copy `.env.local` to the other machine by hand.
+
+## Current state
+_Updated 2026-11-21 (Windows). Full detail: `docs/PROGRESS.md` "Current state" and "Next step"._
+- Live at www.twnn.ca since 2026-11-08; M0–M8 done, now M9 post-launch maintenance on `main`.
+- Latest (2026-11-19): import hang root cause fixed and live (769ae55, `src/db/hold-until-idle.ts`).
+- Open: review page doesn't refresh after publish; CI on `main` fails on 4 mobile shop-filter e2e tests; Dependabot preview builds fail; owner actions in PROGRESS "Next step" 1; test draft "Pullover Tracksuit Set" on production to delete.
+- All 19 old local branches are merged into `main` (several point at pre-rewrite history): never push them.
+- Gotchas: pushing `main` deploys production (ask first). E2E needs `pnpm build:e2e`. Never run two DB test suites at once (`.db-test.lock`).
