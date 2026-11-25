@@ -1,10 +1,26 @@
-import { composeName, DETAILS, FITS, ITEM_DEFAULTS, ITEM_TYPES, itemTypeOfName, normalizeSizes, uniqueProductKey } from "@/lib/product-naming";
+import {
+  composeName,
+  DETAILS,
+  euRangeFromTitle,
+  euShoeSizes,
+  FITS,
+  ITEM_DEFAULTS,
+  ITEM_TYPES,
+  itemTypeOfName,
+  normalizeSizes,
+  SHOE_TYPES,
+  uniqueProductKey,
+} from "@/lib/product-naming";
 import { cleanLine, type NormalizedRow, splitRefs } from "./normalize";
+import { splitTitlePrice } from "./title-price";
 
 // Pure half of AI suggestions (D-D35): what the model may answer, and how an answer changes a row.
 // Kept free of I/O so the merge rules are unit-tested without calling the API.
 
 export const NONE = "none";
+
+/** Shape of keys made by uniqueProductKey ("oversized-hoodie-49219", "hoodie-r12"); a key the admin typed is kept. */
+export const GENERATED_KEY = /^[a-z0-9-]+-(\d{1,5}|r\d+)$/;
 
 /** The fields asked of the model. Enums keep every name on the shared scheme (src/lib/product-naming.ts). */
 export type Suggestion = {
@@ -44,7 +60,7 @@ export function applySuggestion(
     if (name && name !== row.product_name) {
       if (!row.source_title && row.product_name) set("source_title", row.product_name);
       set("product_name", name);
-      if (!row.product_key) set("product_key", uniqueProductKey(name, row.private_source_url, ctx.rowNumber));
+      if (!row.product_key || GENERATED_KEY.test(row.product_key)) set("product_key", uniqueProductKey(name, row.private_source_url, ctx.rowNumber));
     }
   }
 
@@ -56,7 +72,10 @@ export function applySuggestion(
     }
   }
 
-  if (!row.size_options) set("size_options", normalizeSizes(s.sizes).join("|"));
+  if (!row.size_options) {
+    const shoe = s.item_type !== "unknown" && SHOE_TYPES.includes(s.item_type);
+    set("size_options", (shoe ? euShoeSizes(s.sizes) : normalizeSizes(s.sizes)).join("|"));
+  }
 
   if (!row.colour_options) {
     const colours = [...new Set(s.colours.map((c) => titleCase(cleanLine(c, 30))).filter(Boolean))].slice(0, 12);
@@ -65,8 +84,41 @@ export function applySuggestion(
   }
 
   set("ai_suggested", "yes");
-  const filled = fillTypeDefaults(out, ctx.categories);
-  return { normalized: filled.normalized, changed: [...changed, ...filled.changed] };
+  const titled = fillFromTitle(out);
+  const filled = fillTypeDefaults(titled.normalized, ctx.categories);
+  return { normalized: filled.normalized, changed: [...changed, ...titled.changed, ...filled.changed] };
+}
+
+/**
+ * Fills what the supplier's album title already says: an empty cost from a price in it ("430Y …", "￥168 …"),
+ * and, for shoes, EU sizes. A shoe's size list is cut to EU sizes (charts mix US/UK/cm/EU); when fewer than 3 are
+ * left, the title's range ("36-48.5") gives whole sizes. Nothing else the admin set is changed.
+ */
+export function fillFromTitle(row: NormalizedRow): { normalized: NormalizedRow; changed: string[] } {
+  const out: NormalizedRow = { ...row };
+  const changed: string[] = [];
+  const title = row.source_title ?? "";
+  if (!out.cny_cost && title) {
+    const { cny } = splitTitlePrice(title);
+    if (cny) {
+      out.cny_cost = cny;
+      changed.push("cny_cost");
+    }
+  }
+  const type = itemTypeOfName(row.product_name);
+  if (type && SHOE_TYPES.includes(type)) {
+    const current = (out.size_options ?? "").split("|").filter(Boolean);
+    let sizes = euShoeSizes(current);
+    // One or two sizes picked out of a mixed chart are not the size run; the title's range is.
+    if (sizes.length < 3) sizes = euRangeFromTitle(title) ?? sizes;
+    const next = sizes.join("|");
+    if (next !== (out.size_options ?? "")) {
+      if (next) out.size_options = next;
+      else delete out.size_options;
+      changed.push("size_options");
+    }
+  }
+  return { normalized: out, changed };
 }
 
 /**

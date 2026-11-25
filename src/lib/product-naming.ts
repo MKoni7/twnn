@@ -20,6 +20,9 @@ export const DETAILS = [
   "Cargo",
   "Striped",
   "Waterproof",
+  "Low-Top",
+  "Mid-Top",
+  "High-Top",
 ] as const;
 
 export const ITEM_TYPES = [
@@ -188,6 +191,31 @@ export function normalizeSizes(list: readonly string[]): string[] {
     const [gb, vb] = rank(b);
     return ga !== gb ? ga! - gb! : va! - vb!;
   });
+}
+
+// ── Shoes ────────────────────────────────────────────────────────────────────
+
+export const SHOE_TYPES: readonly ItemType[] = ["Sneakers", "Boots", "Slides"];
+
+/** True for a shoe sizing in EU: whole or half numbers from 30 to 50 ("36", "42.5"). */
+const isEuShoeSize = (s: string) => /^\d{2}(\.5)?$/.test(s) && Number(s) >= 30 && Number(s) <= 50;
+
+/**
+ * Shoe sizes kept on one scheme, EU. Size charts list US, UK, cm and EU side by side and a reader picks up a mix
+ * ("9.5, 10.5, 28.5, 44.5"); only the EU column is kept.
+ */
+export function euShoeSizes(list: readonly string[]): string[] {
+  return normalizeSizes(list).filter(isEuShoeSize);
+}
+
+/** "J1 36-48.5 DM7866" -> whole EU sizes 36 to 48. Null when the title has no EU range. */
+export function euRangeFromTitle(title: string | undefined): string[] | null {
+  const m = /(?<![\d.])(\d{2})(?:\.5)?\s*[-~～至到]\s*(\d{2})(?:\.5)?(?![\d.])/.exec(title ?? "");
+  if (!m) return null;
+  const lo = Number(m[1]);
+  const hi = Number(m[2]);
+  if (lo < 30 || hi > 50 || hi <= lo) return null;
+  return Array.from({ length: hi - lo + 1 }, (_, i) => String(lo + i));
 }
 
 // ── Row helpers ──────────────────────────────────────────────────────────────
