@@ -36,6 +36,8 @@ Resume log. Update at the end of every working session: state, evidence, next st
 
 12. **Storefront redesign, mock stage** (2026-11-24, Mac, not on the live site): direction, logos, 3D research and next steps in `docs/design/REDESIGN.md`; mock `docs/design/redesign-mock.html`. Brand brief `PRODUCT.md`.
 
+13. **Clothing-brand ideas** (2026-11-24, Mac, ideas only): matching sets for pairs, log in `docs/BRAND_IDEAS.md`; first mockups (Uzumaki × Hyuga hoodies, Uchiha × Haruno tees, style guide) at https://claude.ai/artifact/BkXsK31YhTPBDBsoDNAM8n.
+
 ## Session log
 ### 2026-11-24 — redesign mock (Mac)
 Shop-first hero, 3D arch piece (three.js) with Anorent-style configurator, logos round 2, 3D-from-photos research. Mock only; no app code changed; no checks run on the app. Details: `docs/design/REDESIGN.md`.
