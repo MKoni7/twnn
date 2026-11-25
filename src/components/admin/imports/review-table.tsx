@@ -5,6 +5,7 @@ import { Fragment, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { publicImageUrl } from "@/lib/client/images";
+import { yupooStoreOf } from "@/lib/yupoo-store";
 import type { ActionResult } from "@/contracts/results";
 import { ResultMessage } from "../action-form";
 import { cad } from "../format";
@@ -214,7 +215,7 @@ export function ReviewTable({
                       {r.normalized.size_options ? <div className="text-xs text-muted-foreground">Sizes: {r.normalized.size_options.split("|").join(", ")}</div> : null}
                       <div className="text-xs text-muted-foreground">
                         {r.normalized.quality_tier ? `${r.normalized.quality_tier} · ` : ""}
-                        {r.normalized.supplier ?? "no supplier"}
+                        {r.normalized.supplier ?? yupooStoreOf(r.normalized.private_source_url) ?? "no supplier"}
                       </div>
                     </TableCell>
                     <TableCell>

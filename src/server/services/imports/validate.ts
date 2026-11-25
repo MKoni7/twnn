@@ -3,6 +3,7 @@ import { AUDIENCE, AVAILABILITY, BULK_CLASS, SUPPLIER_PLATFORM, VALUE_TIER, type
 import { grams } from "@/contracts/money";
 import type { Settings } from "@/contracts/settings";
 import { resolveUnitWeight, standaloneEstimate } from "@/domain";
+import { yupooStoreOf } from "@/lib/yupoo-store";
 import { cadTextToCents, cnyTextToFen } from "../common";
 import { runTierEngine } from "../pricing";
 import { MONEY_RE, type NormalizedRow, normalizeKey, slugify, splitList, splitRefs, tierCodeOf } from "./normalize";
@@ -224,8 +225,14 @@ export function parseValues(n: NormalizedRow, ctx: ValidationContext): { values:
   // Supplier
   let supplierName = n.supplier ?? "";
   let supplierId: string | null = null;
-  const createSupplier = n.create_supplier === "yes";
-  if (!supplierName) {
+  let createSupplier = n.create_supplier === "yes";
+  // No supplier but a Yupoo album link: the store is the supplier, created on first publish (D-D37).
+  const store = supplierName ? null : yupooStoreOf(n.private_source_url);
+  if (store) {
+    supplierName = store;
+    createSupplier = true;
+    platform ??= "yupoo";
+  } else if (!supplierName) {
     supplierName = UNASSIGNED_SUPPLIER;
     warn("supplier", `No supplier given; the source will be attached to "${UNASSIGNED_SUPPLIER}".`);
   } else if (supplierName.length > 120) {
@@ -236,6 +243,8 @@ export function parseValues(n: NormalizedRow, ctx: ValidationContext): { values:
   if (found) {
     supplierId = found.id;
     platform ??= oneOf(found.platform, SUPPLIER_PLATFORM.values);
+  } else if (store) {
+    // New store supplier: created on publish without a warning, so these rows stay "valid".
   } else if (supplierName !== UNASSIGNED_SUPPLIER || n.supplier) {
     if (createSupplier) warn("supplier", `Supplier "${supplierName}" does not exist and will be created.`);
     else err("supplier", `Supplier "${supplierName}" does not exist. Map it to an existing supplier or choose "create new".`);

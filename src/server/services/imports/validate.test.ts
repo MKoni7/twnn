@@ -107,6 +107,22 @@ describe("validateRow", () => {
     expect(fields(none)).toEqual(["supplier:warning"]);
   });
 
+  it("uses the Yupoo store as the supplier when none is given (D-D37)", () => {
+    const base = { product_name: "X", category: "Tops", subcategory: "T-shirts", cny_cost: "5", weight_g: "300" };
+    const yupoo = validateRow(cleanRow({ ...base, private_source_url: "https://huskyreps.x.yupoo.com/albums/123456" }), ctx());
+    expect(yupoo.values).toMatchObject({ supplierName: "huskyreps", supplierId: null, createSupplier: true, platform: "yupoo" });
+    expect(fields(yupoo)).not.toContain("supplier:warning");
+    const existing = validateRow(
+      cleanRow({ ...base, private_source_url: "https://HuskyReps.x.yupoo.com/albums/1" }),
+      ctx({ suppliers: [{ id: "s-h", name: "HuskyReps", platform: "yupoo" }] }),
+    );
+    expect(existing.values.supplierId).toBe("s-h");
+    const named = validateRow(cleanRow({ ...base, supplier: SEED_SUPPLIER, private_source_url: "https://huskyreps.x.yupoo.com/albums/1" }), ctx());
+    expect(named.values.supplierId).toBe("s-a");
+    const other = validateRow(cleanRow({ ...base, private_source_url: "https://example.com/x.yupoo.com" }), ctx());
+    expect(other.values.supplierName).toBe("Unassigned (import)");
+  });
+
   it("warns when the slug already exists", () => {
     const r = validateRow(row({}), ctx({ existingSlugs: new Set(["test-tee"]) }));
     expect(r.issues[0]!.message).toMatch(/already exists/);
