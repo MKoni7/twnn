@@ -2,6 +2,13 @@
 
 Older session-log entries moved out of PROGRESS.md (newest first).
 
+### 2026-11-13 — storefront UI/UX pass (ui-ux-pro-max skill)
+
+- Installed the `ui-ux-pro-max` skill v2.15.0 at user scope (`~/.claude/skills`, logged in `C:\Users\mkoun\tools\INSTALLED.md`). Live audit of www.twnn.ca at 375 px (/, /shop, /request-item, /track): no contrast failures, no unlabeled controls, no horizontal scroll, skip link and reduced-motion CSS present.
+- Branch `m9/ui-ux-pass`: header + mobile menu mark the current section (`aria-current="page"`, terracotta underline; `nav-links.tsx`, `nav-current.ts` + test); product-card names clamp to 2 lines (long Yupoo titles); file-picker buttons 36 → 44 px; `✓` / `›` text glyphs replaced by lucide icons.
+- Evidence: lint ok; typecheck ok; unit 47 files / 582 passed; dev server: nav marker checked on /how-it-works (desktop) and /track (mobile menu). **Not run:** `pnpm build`, e2e, product/shop pages with data: Docker was off and the build needs local Supabase (`ECONNREFUSED 127.0.0.1:54322`).
+- Not done (owner's call, D-O7): the skill's generated palette (green/orange, Rubik) conflicts with D-D7 and was not applied; `.dark` tokens exist but nothing ever enables dark mode.
+
 ### 2026-11-10 — overnight: PROGRESS fix, regression, shared-JS trim (D-D33), analytics beacon test
 
 - PROGRESS Current state/Next step rewritten (site live, D-D31/D-D32 done, owner actions). Git check: the rewritten history **is** on origin (main = origin/main = d15a475, tags equal, 0 co-author lines).
