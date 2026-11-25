@@ -161,8 +161,10 @@ async function publishGroup(
     return { ...none(), skipped: usable.length, failed: checked.length - usable.length };
   }
 
-  // Image refs, in order, de-duplicated across the group's rows.
+  // Image refs, in order, de-duplicated across the group's rows; each remembers the first row that named it, so a
+  // colourway product (D-D38) can tie the photo to that row's tier.
   const refs: ParsedValues["images"] = [];
+  const refRow = new Map<ParsedValues["images"][number], string>();
   const seen = new Set<string>();
   for (const c of usable) {
     for (const ref of c.values.images) {
@@ -170,11 +172,13 @@ async function publishGroup(
       if (!seen.has(k)) {
         seen.add(k);
         refs.push(ref);
+        refRow.set(ref, c.row.id);
       }
     }
   }
   let skipImages = false;
-  if (existing) {
+  // A colourway product may gain colours later: photos of colours that have none yet are still added (D-D38).
+  if (existing && first.values.optionAxis !== "colour") {
     const [n] = await db.select({ n: sql<number>`count(*)::int` }).from(images).where(eq(images.productId, existing.id));
     skipImages = (n?.n ?? 0) > 0; // updates never add images to a product that already has some
   }
@@ -228,6 +232,7 @@ async function publishGroup(
             audience: v0.audience,
             brand: v0.brand,
             isVerifiedQuality: v0.verified,
+            optionAxis: v0.optionAxis,
             status: "draft",
           })
           .returning({ id: products.id });
@@ -254,6 +259,7 @@ async function publishGroup(
             audience: n0.audience ? v0.audience : found.audience,
             brand,
             isVerifiedQuality: n0.verified ? v0.verified : found.isVerifiedQuality,
+            optionAxis: n0.option_axis ? v0.optionAxis : found.optionAxis,
             // A live product whose brand changes loses its attestation and goes back to draft (D-D16).
             ...(brandChanged && brand && found.status === "active" ? { status: "draft" } : {}),
             updatedAt: new Date(),
@@ -280,6 +286,7 @@ async function publishGroup(
         .from(tiers)
         .where(eq(tiers.productId, productId));
       let nextSort = maxSort! + 1;
+      const tierOfRow = new Map<string, string>();
       for (const c of rows) {
         const v = c.values;
         const supplierId = await ensureSupplier(tx, admin, v);
@@ -325,6 +332,7 @@ async function publishGroup(
           await tx.insert(sources).values({ tierId, ...sourceValues });
         }
         await priceTier(tierId, { executor: tx, settings });
+        tierOfRow.set(c.row.id, tierId);
       }
 
       // Variants: size x colour per row, merged; existing combinations are kept.
@@ -352,7 +360,13 @@ async function publishGroup(
       if (!skipImages) {
         const [{ n }] = await tx.select({ n: sql<number>`coalesce(max(${images.sortOrder}), -1) + 1` }).from(images).where(eq(images.productId, productId));
         imageSort = Number(n);
+        // Colourway product: tiers that already have photos keep them (an update never adds to an existing gallery).
+        const tiersWithPhotos = new Set(
+          (await tx.select({ tierId: images.tierId }).from(images).where(eq(images.productId, productId))).map((i) => i.tierId).filter((t): t is string => t !== null),
+        );
         for (const ref of refs) {
+          const ownerTier = tierOfRow.get(refRow.get(ref) ?? "");
+          if (v0.optionAxis === "colour" && (!ownerTier || tiersWithPhotos.has(ownerTier))) continue;
           let stored: { key: string; width: number; height: number } | undefined;
           if (ref.kind === "url") stored = fetched.get(ref.url);
           else {
@@ -365,7 +379,11 @@ async function publishGroup(
             else claimedElsewhere.push(ref.name);
           }
           if (!stored) continue;
-          await tx.insert(images).values({ productId, storageKey: stored.key, alt: v0.name.slice(0, 200), width: stored.width, height: stored.height, sortOrder: imageSort++ });
+          const owner = refRow.get(ref);
+          const tierId = v0.optionAxis === "colour" && owner ? (tierOfRow.get(owner) ?? null) : null;
+          const tierName = tierId ? rows.find((r) => r.row.id === owner)?.values.tierName : undefined;
+          const alt = (tierName ? `${v0.name} – ${tierName}` : v0.name).slice(0, 200);
+          await tx.insert(images).values({ productId, storageKey: stored.key, alt, width: stored.width, height: stored.height, sortOrder: imageSort++, tierId });
           attached.push(stored.key);
         }
       }

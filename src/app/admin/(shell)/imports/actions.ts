@@ -42,6 +42,10 @@ export async function suggestChunkAction(input: unknown): Promise<ActionResult<s
 }
 
 /** One name and/or size preset applied to a list of rows. */
+export async function groupColourwaysAction(input: unknown): Promise<ActionResult<{ rows: number }>> {
+  return runAdminAction((admin) => svc.groupColourways(admin, input), { paths: ["/admin/imports"] });
+}
+
 export async function quickFillAction(input: unknown): Promise<ActionResult<{ rows: number }>> {
   return runAdminAction((admin) => svc.quickFill(admin, input), { paths: ["/admin/imports"] });
 }

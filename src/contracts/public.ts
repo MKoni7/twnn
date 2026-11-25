@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { AUDIENCE, AVAILABILITY, FIT_FEEDBACK, ITEM_FULFILLMENT_STATUS, ORDER_SHIPPING_CLASS, ORDER_STATUS } from "./enums";
+import { AUDIENCE, AVAILABILITY, FIT_FEEDBACK, OPTION_AXIS, ITEM_FULFILLMENT_STATUS, ORDER_SHIPPING_CLASS, ORDER_STATUS } from "./enums";
 import { Cents } from "./money";
 
 // Public DTOs (docs/SECURITY.md §2). Everything that leaves src/server/public is parsed
@@ -69,6 +69,8 @@ export const PublicProduct = z.strictObject({
   category: PublicCategory,
   parentCategory: PublicCategory.nullable(),
   isVerifiedQuality: z.boolean(),
+  /** "colour": each tier is a colourway, picked by thumbnail (D-D38). */
+  optionAxis: OPTION_AXIS.schema,
   tiers: z.array(PublicTier).min(1),
   variants: z.array(PublicVariant),
   images: z.array(PublicImage),

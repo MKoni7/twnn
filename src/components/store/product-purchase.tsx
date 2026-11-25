@@ -73,6 +73,16 @@ export function ProductPurchase({
   }, []);
 
   const tier = tiers.find((t) => t.id === tierId) ?? tiers[0];
+  // Colourway products (D-D38): one swatch per tier, its first own photo as the thumbnail; the price only when they differ.
+  const colourwayOptions = useMemo((): Option[] => {
+    const varied = new Set(tiers.map((t) => t.priceCents)).size > 1;
+    return tiers.map((t) => ({
+      value: t.id,
+      label: t.displayName,
+      note: varied ? formatMoney(t.priceCents) : undefined,
+      image: product.images.find((i) => i.tierId === t.id) ?? null,
+    }));
+  }, [tiers, product.images]);
   const variant = resolveVariant(product.variants, sizes, colours, size, colour);
   const images = useMemo(() => filterImages(product.images, tier.id, colour), [product.images, tier.id, colour]);
   const mainImage = images.find((i) => i.key === imageKey) ?? images[0] ?? null;
@@ -182,7 +192,9 @@ export function ProductPurchase({
           <p className="text-sm text-muted-foreground">Estimated price per item, before logistics. Confirmed in your quote.</p>
         </div>
 
-        {showSelector ? (
+        {showSelector && product.optionAxis === "colour" ? (
+          <OptionGroup legend="Colour" layout="swatches" required value={tier.id} onChange={chooseTier} options={colourwayOptions} />
+        ) : showSelector ? (
           <OptionGroup
             legend="Quality"
             layout="cards"

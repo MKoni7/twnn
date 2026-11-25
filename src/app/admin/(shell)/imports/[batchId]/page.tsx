@@ -11,6 +11,7 @@ import { ReviewTable } from "@/components/admin/imports/review-table";
 import { SelectionProvider } from "@/components/admin/imports/selection-context";
 import { requireAdminPage } from "@/lib/auth/admin-page";
 import { listCategoriesAdmin } from "@/server/services/categories";
+import { ColourwayPanel } from "@/components/admin/imports/colourway-panel";
 import { NamesSizesPanel } from "@/components/admin/imports/names-sizes-panel";
 import { aiSuggestEnabled, getBatch, IMPORT_PAGE_SIZE, listRows } from "@/server/services/imports";
 import { listSuppliers } from "@/server/services/suppliers";
@@ -21,6 +22,7 @@ import {
   publishChunkAction,
   quickFillAction,
   revalidateBatchAction,
+  groupColourwaysAction,
   selectAllValidAction,
   selectRowsAction,
   suggestChunkAction,
@@ -101,6 +103,9 @@ async function Review({ params, searchParams }: { params: Promise<{ batchId: str
           <Section title="Images (optional)" description="Rows can reference images by https URL (fetched safely when you publish) or by the name of a file you upload here.">
             <ImageBulkUpload batchId={batchId} revalidate={revalidateBatchAction} existing={imageCount} />
           </Section>
+          <Section title="One product, several colours" description="When every album is the same item in a different colourway, show them as one product page with colour thumbnails.">
+            <ColourwayPanel batchId={batchId} group={groupColourwaysAction} />
+          </Section>
           <Section title="Names and sizes" description='Clean product names on one scheme, like "Oversized Zip-Up Hoodie", and size options.'>
             <NamesSizesPanel batchId={batchId} aiEnabled={aiSuggestEnabled()} suggest={suggestChunkAction} quickFill={quickFillAction} />
           </Section>
@@ -124,6 +129,7 @@ async function Review({ params, searchParams }: { params: Promise<{ batchId: str
           normalized: r.normalized,
           productId: r.productId,
           thumbKeys: r.thumbKeys,
+          photos: r.photos,
           preview: r.preview && {
             acquisitionCents: r.preview.acquisitionCents,
             recommendedCents: r.preview.recommendedCents,

@@ -18,6 +18,7 @@ const MAX_PHOTOS = 10;
 const PARALLEL = 3;
 
 type Revalidate = (input: unknown) => Promise<ActionResult<{ changed: number }>>;
+type Group = (input: unknown) => Promise<ActionResult<{ rows: number }>>;
 type Album = { url: string; title: string; photos: string[] };
 type Photo = { ok: boolean; mime?: string; buf?: ArrayBuffer };
 
@@ -35,9 +36,13 @@ function parseAlbums(raw: unknown): Album[] | null {
 
 const extOf = (url: string) => (/\.(jpe?g|png|webp)(?:$|[?#])/i.exec(url)?.[1] ?? "jpg").toLowerCase();
 
-export function YupooReceiver({ revalidate }: { revalidate: Revalidate }) {
+export function YupooReceiver({ revalidate, group }: { revalidate: Revalidate; group: Group }) {
   const router = useRouter();
   const [status, setStatus] = useState("Waiting for the Yupoo page…");
+  // Albums received, waiting for the admin to choose "one product in several colours" (D-D38) and start.
+  const [ready, setReady] = useState<{ count: number; start: (groupName: string | null) => void } | null>(null);
+  const [asOne, setAsOne] = useState(false);
+  const [groupName, setGroupName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [noOpener, setNoOpener] = useState(false);
   const pending = useRef(new Map<number, (p: Photo) => void>());
@@ -66,7 +71,7 @@ export function YupooReceiver({ revalidate }: { revalidate: Revalidate }) {
         opener.postMessage({ type: "twnn-yupoo-get", id, url }, source);
       });
 
-    async function run(albums: Album[]) {
+    async function run(albums: Album[], groupName: string | null) {
       setStatus(`Creating the import for ${albums.length} album(s)…`);
       const res = await fetch("/api/imports/yupoo", {
         method: "POST",
@@ -110,6 +115,14 @@ export function YupooReceiver({ revalidate }: { revalidate: Revalidate }) {
       await Promise.all(Array.from({ length: Math.min(PARALLEL, total) }, worker));
       setStatus("Checking the rows…");
       await revalidate({ batchId });
+      if (groupName && albums.length > 1) {
+        setStatus("Making one product with a colour per album…");
+        const grouped = await group({ batchId, name: groupName, rowNumbers: [] });
+        if (!grouped.ok) {
+          setError(`${grouped.error.message} Opening the review screen, where you can group them under "One product, several colours"…`);
+          await new Promise((r) => setTimeout(r, 2500));
+        }
+      }
       if (failed) {
         setError(`${failed} of ${total} photo(s) could not be copied. Opening the review screen, where you can add them…`);
         await new Promise((r) => setTimeout(r, 2500));
@@ -134,7 +147,19 @@ export function YupooReceiver({ revalidate }: { revalidate: Revalidate }) {
           setError("No Yupoo albums were found on that page. Open an album or a category page and click Send to twnn again.");
           return;
         }
-        run(albums).catch(() => setError("Something went wrong. Check your connection and try again."));
+        // One album: nothing to group, start at once as before.
+        if (albums.length === 1) {
+          run(albums, null).catch(() => setError("Something went wrong. Check your connection and try again."));
+          return;
+        }
+        setStatus(`${albums.length} albums found.`);
+        setReady({
+          count: albums.length,
+          start: (name) => {
+            setReady(null);
+            run(albums, name).catch(() => setError("Something went wrong. Check your connection and try again."));
+          },
+        });
       }
     }
 
@@ -142,7 +167,7 @@ export function YupooReceiver({ revalidate }: { revalidate: Revalidate }) {
     // The ready ping carries no data, so any origin may receive it; the bookmarklet checks it came from twnn.
     opener.postMessage({ type: "twnn-yupoo-ready" }, "*");
     return () => window.removeEventListener("message", onMessage);
-  }, [revalidate, router]);
+  }, [revalidate, group, router]);
 
   if (noOpener) {
     return (
@@ -160,6 +185,47 @@ export function YupooReceiver({ revalidate }: { revalidate: Revalidate }) {
       <p role="status" className="text-sm">
         {status}
       </p>
+      {ready ? (
+        <form
+          className="space-y-3 rounded-xl border p-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            ready.start(asOne && groupName.trim().length >= 2 ? groupName.trim() : null);
+          }}
+        >
+          {ready.count > 1 ? (
+            <>
+              <label className="flex items-start gap-2 text-sm">
+                <input type="checkbox" className="mt-1" checked={asOne} onChange={(e) => setAsOne(e.target.checked)} />
+                <span>
+                  These albums are <strong>one product in different colours</strong>
+                  <span className="block text-xs text-muted-foreground">One product page; each album becomes a colour with its own photos and price.</span>
+                </span>
+              </label>
+              {asOne ? (
+                <label className="flex flex-col gap-1 text-sm">
+                  <span className="text-xs font-medium">Product name customers see</span>
+                  <input
+                    className="rounded-lg border border-input bg-background px-2 py-1.5 text-sm"
+                    value={groupName}
+                    maxLength={120}
+                    placeholder="e.g. Low-Top Sneaker"
+                    onChange={(e) => setGroupName(e.target.value)}
+                    autoFocus
+                  />
+                </label>
+              ) : null}
+            </>
+          ) : null}
+          <button
+            type="submit"
+            disabled={asOne && groupName.trim().length < 2}
+            className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-50"
+          >
+            Import {ready.count} album{ready.count === 1 ? "" : "s"}
+          </button>
+        </form>
+      ) : null}
       <p className="text-xs text-muted-foreground">Keep this tab and the Yupoo tab open until the review screen appears.</p>
       {error ? (
         <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">

@@ -71,6 +71,8 @@ export type ParsedValues = {
   bulkClass: "compact" | "normal" | "bulky";
   availability: "available" | "check_availability" | "unavailable";
   images: ImageRef[];
+  /** "colour": this row is one colourway (tier) of a grouped product (D-D38). */
+  optionAxis: "quality" | "colour";
 };
 
 export type RowPreview = {
@@ -196,6 +198,8 @@ export function parseValues(n: NormalizedRow, ctx: ValidationContext): { values:
     if (!tierCode) err("quality_tier", "Quality tier needs letters or numbers.");
     if (tierName.length > 80) err("quality_tier", "Quality tier must be 80 characters or fewer.");
   }
+  const optionAxis = n.option_axis === "colour" ? "colour" : "quality";
+  if (optionAxis === "colour" && !n.quality_tier) err("quality_tier", "Each colourway needs a colour name (quality_tier), e.g. \"Black / Red\".");
 
   // Money
   const money = (field: "cny_cost" | "china_domestic_shipping" | "public_selling_price" | "comparable_retail", currency: "cny" | "cad", required: boolean): number | null => {
@@ -303,6 +307,7 @@ export function parseValues(n: NormalizedRow, ctx: ValidationContext): { values:
       costFen, domesticFen, overrideCents, comparableCents,
       sizes, colours, supplierName, supplierId, createSupplier, platform, sourceUrl,
       weightG, effectiveWeightG, bulkClass, availability, images,
+      optionAxis,
     },
     issues,
   };
@@ -384,7 +389,10 @@ export function validateBatch(rows: RowInput[], ctx: ValidationContext): RowResu
         issues.push({
           field: "quality_tier",
           severity: "error",
-          message: `Duplicate product and tier: same as row ${dup.rowNumber}. Give it a different quality_tier or product_key.`,
+          message:
+            values.optionAxis === "colour"
+              ? `Same colour name as row ${dup.rowNumber} in this product. Give one of them a different colour name.`
+              : `Duplicate product and tier: same as row ${dup.rowNumber}. Give it a different quality_tier or product_key.`,
         });
       } else firstByKeyTier.set(tierKey, row);
 
@@ -397,6 +405,7 @@ export function validateBatch(rows: RowInput[], ctx: ValidationContext): RowResu
           f.categoryId !== values.categoryId && "category",
           f.brand !== values.brand && "brand",
           f.audience !== values.audience && "audience",
+          f.optionAxis !== values.optionAxis && "colourway grouping",
         ].filter(Boolean);
         if (diffs.length) {
           issues.push({

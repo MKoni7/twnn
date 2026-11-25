@@ -2,9 +2,11 @@
 
 import { CheckIcon } from "lucide-react";
 import { useId } from "react";
+import type { PublicImage } from "@/contracts/public";
 import { cn } from "@/lib/utils";
+import { ProductImage } from "./product-image";
 
-export type Option = { value: string; label: string; note?: string; disabled?: boolean; description?: string | null };
+export type Option = { value: string; label: string; note?: string; disabled?: boolean; description?: string | null; image?: PublicImage | null };
 
 /** Accessible single-choice group: native radios (arrow-key navigation, focus ring) styled as chips. */
 export function OptionGroup({
@@ -19,7 +21,8 @@ export function OptionGroup({
   options: Option[];
   value: string | null;
   onChange: (value: string) => void;
-  layout?: "chips" | "cards";
+  /** "swatches": a photo above a short label per option (colourways, D-D38). */
+  layout?: "chips" | "cards" | "swatches";
   required?: boolean;
 }) {
   const name = useId();
@@ -28,8 +31,11 @@ export function OptionGroup({
       <legend className="text-sm font-medium">
         {legend}
         {required ? <span className="sr-only"> (required)</span> : null}
+        {layout === "swatches" && value !== null ? (
+          <span className="ml-1.5 font-normal text-muted-foreground">{options.find((o) => o.value === value)?.label}</span>
+        ) : null}
       </legend>
-      <div className={cn(layout === "chips" ? "flex flex-wrap gap-2" : "grid gap-2")}>
+      <div className={cn(layout === "cards" ? "grid gap-2" : "flex flex-wrap gap-2")}>
         {options.map((o) => {
           const id = `${name}-${o.value}`;
           const selected = value === o.value;
@@ -56,18 +62,21 @@ export function OptionGroup({
                   // Press feedback only on options that can be chosen.
                   !o.disabled && "press",
                   layout === "cards" && "py-2.5 pr-10",
+                  layout === "swatches" && "w-20 justify-start gap-1 overflow-hidden p-1 text-center text-xs sm:w-24",
                 )}
               >
+                {layout === "swatches" ? <ProductImage image={o.image ?? null} sizes="96px" className="rounded-md" /> : null}
                 {layout === "cards" && selected ? (
                   // Mounted on selection, so the pop plays once each time a card becomes selected.
                   <span aria-hidden className="absolute right-3 top-3 inline-flex size-5 items-center justify-center rounded-full bg-foreground text-background">
                     <CheckIcon className="animate-pop size-3.5" strokeWidth={2.5} />
                   </span>
                 ) : null}
-                <span>
+                <span className={cn(layout === "swatches" && "line-clamp-2 leading-tight")}>
                   {o.label}
-                  {o.note ? <span className="ml-1.5 text-xs text-muted-foreground no-underline">{o.note}</span> : null}
+                  {o.note && layout !== "swatches" ? <span className="ml-1.5 text-xs text-muted-foreground no-underline">{o.note}</span> : null}
                 </span>
+                {o.note && layout === "swatches" ? <span className="text-muted-foreground">{o.note}</span> : null}
                 {o.description ? <span className="mt-0.5 text-xs text-muted-foreground">{o.description}</span> : null}
               </label>
             </div>
