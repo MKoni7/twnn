@@ -10,6 +10,25 @@ import { ResultMessage } from "../action-form";
 type Act<T> = (input: unknown) => Promise<ActionResult<T>>;
 type SuggestSummary = { suggested: number; failed: number; completed: number; remaining: number; done: boolean };
 
+/** Longest wait for one call (4 rows, each up to 40 s with one SDK retry, run together); then it counts as failed. */
+const CALL_TIMEOUT_MS = 100_000;
+
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(new Error("timeout")), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e: unknown) => {
+        clearTimeout(t);
+        reject(e instanceof Error ? e : new Error("failed"));
+      },
+    );
+  });
+}
+
 const field = "rounded-lg border border-input bg-background px-2 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50";
 
 /** AI suggestions (D-D35) plus a manual quick-fill that builds names on the same scheme and applies size presets. */
@@ -28,22 +47,26 @@ export function NamesSizesPanel({
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState<{ suggested: number; failed: number; completed: number; remaining: number } | null>(null);
   const [aiError, setAiError] = useState<ActionResult<unknown> | null>(null);
+  const [redo, setRedo] = useState(false);
 
   async function runAi() {
     setRunning(true);
     setAiError(null);
     const total = { suggested: 0, failed: 0, completed: 0, remaining: 0 };
     let misses = 0;
+    let first = true;
     try {
       for (let i = 0; i < 200; i++) {
-        // A call that dies on the way (timeout, dropped connection) is retried once; nothing is half-written.
-        const res = await suggest({ batchId }).catch(() => null);
+        // A call that dies or hangs (timeout, dropped connection, a stuck request) is retried once; nothing is
+        // half-written, and the server skips rows another call already finished.
+        const res = await withTimeout(suggest({ batchId, redo: first && redo }), CALL_TIMEOUT_MS).catch(() => null);
         if (!res) {
           if (++misses <= 1) continue;
           setAiError({ ok: false, error: { code: "INTERNAL", message: "The AI request did not finish. Click the button again to continue where it stopped." } });
           break;
         }
         misses = 0;
+        first = false;
         if (!res.ok) {
           setAiError(res);
           break;
@@ -53,11 +76,13 @@ export function NamesSizesPanel({
         total.completed += res.data.completed;
         total.remaining = res.data.remaining;
         setProgress({ ...total });
-        router.refresh();
         if (res.data.done) break;
       }
     } finally {
       setRunning(false);
+      setRedo(false);
+      // One refresh at the end: refreshing between calls queued them behind a page render and could stall the loop.
+      router.refresh();
     }
   }
 
@@ -90,12 +115,16 @@ export function NamesSizesPanel({
           <>
             <p className="text-sm text-muted-foreground">
               Looks at each row&apos;s uploaded photos and suggests a name, category, sizes (from a size chart, when there is one) and colours, plus a typical weight for that kind of item. Only fills empty fields and
-              skips rows it already did. About US$0.001 per row. Check every row before publishing.
+              skips rows it already did (tick &quot;Redo&quot; to ask again; names are rebuilt, fields you typed stay). About US$0.001 per row. Check every row before publishing.
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <Button type="button" size="sm" onClick={runAi} disabled={running}>
                 {running ? "Suggesting…" : "Suggest names and sizes"}
               </Button>
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" checked={redo} onChange={(e) => setRedo(e.target.checked)} disabled={running} />
+                Redo rows already suggested
+              </label>
               {progress ? (
                 <span className="text-sm" role="status">
                   {progress.suggested} suggested{progress.failed ? `, ${progress.failed} failed` : ""}

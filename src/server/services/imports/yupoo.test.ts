@@ -53,6 +53,15 @@ describe("splitTitlePrice", () => {
     expect(splitTitlePrice("Linen shirt - ¥ 89.50")).toEqual({ name: "Linen shirt", cny: "89.50" });
   });
 
+  it("reads a price written as a number then Y (at the start) or 元", () => {
+    expect(splitTitlePrice("430Y 【Batch】Low Top 40-48.5 AB1234-001")).toEqual({ name: "【Batch】Low Top 40-48.5 AB1234-001", cny: "430" });
+    expect(splitTitlePrice("460Y【版】Runner 36-48.5")).toEqual({ name: "【版】Runner 36-48.5", cny: "460" });
+    expect(splitTitlePrice("Hoodie 199元")).toEqual({ name: "Hoodie", cny: "199" });
+    // "10Y" after the start is a child's size, not a price; "Yellow" is a word.
+    expect(splitTitlePrice("Kids tee 8Y 10Y")).toEqual({ name: "Kids tee 8Y 10Y", cny: null });
+    expect(splitTitlePrice("12 Yellow socks")).toEqual({ name: "12 Yellow socks", cny: null });
+  });
+
   it("reads approximate prices written with a tilde", () => {
     expect(splitTitlePrice("￥~109 CHOOOSELF VEST 55102301 (im 185CM 70KG iwear size M in the photo)")).toEqual({
       name: "CHOOOSELF VEST 55102301 (im 185CM 70KG iwear size M in the photo)",
