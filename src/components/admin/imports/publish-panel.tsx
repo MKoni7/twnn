@@ -12,6 +12,11 @@ type Summary = { created: number; updated: number; draftedInstead: number; skipp
 type Act<T> = (input: unknown) => Promise<ActionResult<T>>;
 
 /** Select all / clear, publish options and the chunked publish loop (<= 50 rows per call) with progress. */
+/** Longest wait for one publish call (up to 50 rows); after it the panel stops waiting instead of showing "Publishing…" forever. */
+const CALL_TIMEOUT_MS = 150_000;
+const TIMED_OUT = Symbol("timed out");
+const timeout = (ms: number) => new Promise<typeof TIMED_OUT>((resolve) => setTimeout(() => resolve(TIMED_OUT), ms));
+
 export function PublishPanel({
   batchId,
   selected,
@@ -61,7 +66,12 @@ export function PublishPanel({
     let guard = 0;
     try {
       while (!stop.current && guard++ < 400) {
-        const res = await publish({ batchId, limit: 50, status, updateExisting });
+        const res = await Promise.race([publish({ batchId, limit: 50, status, updateExisting }), timeout(CALL_TIMEOUT_MS)]);
+        if (res === TIMED_OUT) {
+          // Not retried: the slow call may still be running on the server. The table is refreshed below.
+          setResult(fail("UNAVAILABLE", "Publishing is taking longer than expected. The table now shows what was published; publish again to continue."));
+          break;
+        }
         if (!res.ok) {
           setResult(res);
           break;
