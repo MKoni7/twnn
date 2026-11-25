@@ -217,6 +217,7 @@ export async function getProductBySlug(slug: string): Promise<PublicProduct | nu
       categoryId: products.categoryId,
       standaloneLogisticsCents: products.standaloneLogisticsCents,
       bestValueCombined: products.bestValueCombined,
+      optionAxis: products.optionAxis,
     })
     .from(products)
     .where(and(eq(products.slug, slug), eq(products.status, "active")));
@@ -285,6 +286,7 @@ export async function getProductBySlug(slug: string): Promise<PublicProduct | nu
     category: pub(category),
     parentCategory: parent ? pub(parent) : null,
     isVerifiedQuality: p.isVerifiedQuality,
+    optionAxis: p.optionAxis,
     tiers: pricedTiers.map((t) => ({
       id: t.id,
       code: t.code,

@@ -12,6 +12,8 @@ export const BULK_CLASS = e(["compact", "normal", "bulky"]);
 export const PRODUCT_SHIPPING_CLASS = e(["standard", "priority_only"]);
 export const VALUE_TIER = e(["basic", "standard", "strong_value", "premium_opportunity"]);
 export const AVAILABILITY = e(["available", "check_availability", "unavailable"]);
+/** What a product's tiers mean to the customer (D-D38). */
+export const OPTION_AXIS = e(["quality", "colour"]);
 export const SUPPLIER_PLATFORM = e(["yupoo", "taobao", "weidian", "1688", "direct", "other"]);
 export const SOURCE_ROLE = e(["primary", "backup"]);
 export const SAVINGS_INDICATOR = e(["strong", "moderate", "weak", "unknown"]);

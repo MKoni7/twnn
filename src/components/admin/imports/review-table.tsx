@@ -24,6 +24,8 @@ export type ReviewRow = {
   productId: string | null;
   /** Storage keys of the row's first uploaded photos (up to 3). */
   thumbKeys: string[];
+  /** Every uploaded photo (ref name + storage key) in image_refs order; the first is the cover. */
+  photos: { ref: string; key: string }[];
   preview: {
     acquisitionCents: number;
     recommendedCents: number;
@@ -40,7 +42,7 @@ const EDIT_FIELDS: { key: string; label: string; wide?: boolean }[] = [
   { key: "product_name", label: "Product name", wide: true },
   { key: "category", label: "Category" },
   { key: "subcategory", label: "Subcategory" },
-  { key: "quality_tier", label: "Quality tier" },
+  { key: "quality_tier", label: "Quality tier / colour name" },
   { key: "product_key", label: "Product key" },
   { key: "cny_cost", label: "CNY cost" },
   { key: "china_domestic_shipping", label: "CN domestic shipping" },
@@ -117,6 +119,19 @@ export function ReviewTable({
       const res = await editRow({ rowId: row.id, normalized: changed });
       setResult(res);
       if (res.ok) setEditing(null);
+      router.refresh();
+    });
+  }
+
+  /** Moves one photo to the front of image_refs: it becomes the product's (or colourway's) cover. */
+  function makeCover(row: ReviewRow, ref: string) {
+    const refs = (row.normalized.image_refs ?? "").split("|").filter(Boolean);
+    const at = refs.findIndex((r) => r.toLowerCase() === ref);
+    if (at <= 0) return;
+    const next = [refs[at]!, ...refs.slice(0, at), ...refs.slice(at + 1)].join("|");
+    start(async () => {
+      const res = await editRow({ rowId: row.id, normalized: { image_refs: next } });
+      setResult(res.ok ? null : res);
       router.refresh();
     });
   }
@@ -211,6 +226,11 @@ export function ReviewTable({
                           <span className="ml-1.5 rounded bg-muted px-1 py-0.5 align-middle text-[10px] font-semibold text-muted-foreground">AI failed</span>
                         ) : null}
                       </div>
+                      {r.normalized.option_axis === "colour" ? (
+                        <div className="text-xs">
+                          <span className="rounded bg-sky-500/15 px-1 py-0.5 font-medium text-sky-800 dark:text-sky-300">Colour: {r.normalized.quality_tier ?? "?"}</span>
+                        </div>
+                      ) : null}
                       {r.normalized.source_title ? <div className="text-xs text-muted-foreground">Was: {r.normalized.source_title}</div> : null}
                       {r.normalized.size_options ? <div className="text-xs text-muted-foreground">Sizes: {r.normalized.size_options.split("|").join(", ")}</div> : null}
                       <div className="text-xs text-muted-foreground">
@@ -266,6 +286,27 @@ export function ReviewTable({
                             save(r, e.currentTarget);
                           }}
                         >
+                          {r.photos.length ? (
+                            <div className="space-y-1">
+                              <p className="text-xs font-medium">Photos: click one to make it the cover (shown first, and as the colour thumbnail)</p>
+                              <div className="flex flex-wrap gap-2">
+                                {r.photos.map((p, i) => (
+                                  <button
+                                    key={p.ref}
+                                    type="button"
+                                    disabled={pending || i === 0}
+                                    onClick={() => makeCover(r, p.ref)}
+                                    aria-label={i === 0 ? `Photo ${i + 1}, the cover` : `Make photo ${i + 1} the cover`}
+                                    className={cn("relative rounded-md border-2", i === 0 ? "border-foreground" : "border-transparent hover:border-muted-foreground")}
+                                  >
+                                    {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP from our bucket, no optimizer (ARCHITECTURE.md §7) */}
+                                    <img src={publicImageUrl(p.key, 400)} alt="" width={80} height={80} loading="lazy" className="size-20 max-w-none rounded object-cover" />
+                                    {i === 0 ? <span className="absolute bottom-0.5 left-0.5 rounded bg-foreground px-1 text-[10px] text-background">Cover</span> : null}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          ) : null}
                           <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
                             {EDIT_FIELDS.map((f) => (
                               <label key={f.key} className={cn("flex flex-col gap-1", f.wide && "sm:col-span-2")}>

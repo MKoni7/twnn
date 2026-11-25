@@ -26,6 +26,7 @@ import { effectiveKey, type Issue, type RowPreview, validateBatch, validateRow }
 
 export { publishChunk, type PublishSummary } from "./publish";
 export { aiSuggestEnabled, quickFill, suggestChunk, type SuggestSummary } from "./ai-suggest";
+export { groupColourways } from "./colourway-groups";
 export { buildCsvTemplate, buildXlsxTemplate } from "./template";
 export { COLUMNS } from "./normalize";
 export { IMPORT_PAGE_SIZE } from "./inputs";
@@ -159,6 +160,8 @@ export type RowView = {
   preview: RowPreview | null;
   /** Storage keys of the row's first uploaded photos (admin thumbnails, at most 3). */
   thumbKeys: string[];
+  /** Every uploaded photo of the row in image_refs order (ref name + storage key), for choosing the cover. */
+  photos: { ref: string; key: string }[];
 };
 
 const IMPORT_THUMBS = 3;
@@ -209,6 +212,7 @@ export async function listRows(rawFilter: unknown): Promise<{ rows: RowView[]; t
         preview: validateRow(normalized, loaded.ctx).preview,
         // The first photos that were really uploaded (some Yupoo photos never copy).
         thumbKeys: (rowFiles.get(r.id) ?? []).flatMap((k) => thumbs.get(k) ?? []).slice(0, IMPORT_THUMBS),
+        photos: (rowFiles.get(r.id) ?? []).flatMap((ref) => (thumbs.has(ref) ? [{ ref, key: thumbs.get(ref)! }] : [])),
       };
     }),
     total: total?.n ?? 0,

@@ -12,6 +12,7 @@ import {
   uniqueProductKey,
 } from "@/lib/product-naming";
 import { cleanLine, type NormalizedRow, splitRefs } from "./normalize";
+import { withCover } from "./colourways";
 import { splitTitlePrice } from "./title-price";
 
 // Pure half of AI suggestions (D-D35): what the model may answer, and how an answer changes a row.
@@ -31,6 +32,10 @@ export type Suggestion = {
   category: string;
   sizes: string[];
   colours: string[];
+  /** The main colours of this one item ("Black / Red"): the colour name of a colourway row (D-D38). */
+  colourway?: string;
+  /** 1-based index of the photo that best shows the whole item: it becomes the cover. 0 = no opinion. */
+  cover_photo?: number;
 };
 
 /** "Tops / Hoodies" -> category "Tops", subcategory "Hoodies"; "Bags" -> category "Bags". */
@@ -45,9 +50,11 @@ const titleCase = (s: string) => s.toLowerCase().replace(/(^|[\s-])\p{L}/gu, (m)
 export function applySuggestion(
   row: NormalizedRow,
   s: Suggestion,
-  ctx: { rowNumber: number; categories: readonly CategoryChoice[] },
+  ctx: { rowNumber: number; categories: readonly CategoryChoice[]; asked?: string[] },
 ): { normalized: NormalizedRow; changed: string[] } {
-  const out: NormalizedRow = { ...row };
+  let out: NormalizedRow = { ...row };
+  // A colourway row (D-D38) keeps the group's name and key; the model names its colour instead.
+  const colourway = row.option_axis === "colour";
   const changed: string[] = [];
   const set = (k: keyof NormalizedRow, v: string) => {
     if (!v || out[k] === v) return;
@@ -55,7 +62,15 @@ export function applySuggestion(
     changed.push(k);
   };
 
-  if (s.item_type !== "unknown") {
+  if (colourway) {
+    const name = cleanLine(s.colourway ?? "", 80)
+      .split("/")
+      .map((c) => titleCase(c.trim()))
+      .filter(Boolean)
+      .slice(0, 3)
+      .join(" / ");
+    if (name) set("quality_tier", name);
+  } else if (s.item_type !== "unknown") {
     const name = composeName({ fit: s.fit === NONE ? "" : s.fit, detail: s.detail === NONE ? "" : s.detail, type: s.item_type });
     if (name && name !== row.product_name) {
       if (!row.source_title && row.product_name) set("source_title", row.product_name);
@@ -77,15 +92,23 @@ export function applySuggestion(
     set("size_options", (shoe ? euShoeSizes(s.sizes) : normalizeSizes(s.sizes)).join("|"));
   }
 
-  if (!row.colour_options) {
+  if (!row.colour_options && !colourway) {
     const colours = [...new Set(s.colours.map((c) => titleCase(cleanLine(c, 30))).filter(Boolean))].slice(0, 12);
     // A single colour is not an option to choose from.
     if (colours.length > 1) set("colour_options", colours.join("|"));
   }
 
+  if (s.cover_photo && ctx.asked) {
+    const covered = withCover(out, ctx.asked, s.cover_photo);
+    if (covered.image_refs !== out.image_refs) {
+      out = covered;
+      changed.push("image_refs");
+    }
+  }
+
   set("ai_suggested", "yes");
   const titled = fillFromTitle(out);
-  const filled = fillTypeDefaults(titled.normalized, ctx.categories);
+  const filled = fillTypeDefaults(titled.normalized, ctx.categories, s.item_type === "unknown" ? undefined : s.item_type);
   return { normalized: filled.normalized, changed: [...changed, ...titled.changed, ...filled.changed] };
 }
 
@@ -125,8 +148,13 @@ export function fillFromTitle(row: NormalizedRow): { normalized: NormalizedRow; 
  * Fills an empty weight and category from the item type the name ends with (D-D36): a typical weight, and the
  * usual category when it exists in the store (subcategory first, else the parent, else the fallback). Nothing set is overwritten.
  */
-export function fillTypeDefaults(row: NormalizedRow, categories: readonly CategoryChoice[]): { normalized: NormalizedRow; changed: string[] } {
-  const type = itemTypeOfName(row.product_name);
+export function fillTypeDefaults(
+  row: NormalizedRow,
+  categories: readonly CategoryChoice[],
+  /** Item type seen by the model, for names off the scheme (a colourway product's own name, D-D38). */
+  hint?: (typeof ITEM_TYPES)[number],
+): { normalized: NormalizedRow; changed: string[] } {
+  const type = itemTypeOfName(row.product_name) ?? hint;
   if (!type) return { normalized: row, changed: [] };
   const out: NormalizedRow = { ...row };
   const changed: string[] = [];
