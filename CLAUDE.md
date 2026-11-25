@@ -80,9 +80,12 @@ Names in `.env.example` (copy to `.env.local`; `pnpm env:local` fills the local 
 Production values are in Vercel (project `twnn`), never in the repo. Copy `.env.local` to the other machine by hand.
 
 ## Current state
-_Updated 2026-11-21 (Windows). Full detail: `docs/PROGRESS.md` "Current state" and "Next step"._
+_Updated 2026-11-24 on Moh's MacBook (Mac). Full detail: `docs/PROGRESS.md` "Current state" and "Next step"._
 - Live at www.twnn.ca since 2026-11-08; M0–M8 done, now M9 post-launch maintenance on `main`.
-- Latest (2026-11-19): import hang root cause fixed and live (769ae55, `src/db/hold-until-idle.ts`).
+- Latest live fix (2026-11-19): import hang root cause (769ae55, `src/db/hold-until-idle.ts`).
+- In progress: storefront redesign, **mock only, not live**. Read `docs/design/REDESIGN.md` first; mock `docs/design/redesign-mock.html` (published copy https://claude.ai/artifact/QBcK5GbejLTp5J7RmykSH5); brand brief `PRODUCT.md`; clothing-line ideas `docs/BRAND_IDEAS.md`.
+- Redesign next: owner reviews mock and picks a logo; test one downloadable GLB or Hunyuan3D on 2–3 catalogue photos; then build on `m9/redesign`.
+- Brand rule (owner, 2026-11-24): twnn and the clothing line are separate from Car Cave / Auto Cave; no tie-ins in brand work.
 - Open: review page doesn't refresh after publish; CI on `main` fails on 4 mobile shop-filter e2e tests; Dependabot preview builds fail; owner actions in PROGRESS "Next step" 1; test draft "Pullover Tracksuit Set" on production to delete.
-- All 19 old local branches are merged into `main` (several point at pre-rewrite history): never push them.
+- Branch `m9/mac-setup` holds the Mac setup docs and the redesign docs (not merged into `main`). All 19 old local branches are merged into `main` (several point at pre-rewrite history): never push them.
 - Gotchas: pushing `main` deploys production (ask first). E2E needs `pnpm build:e2e`. Never run two DB test suites at once (`.db-test.lock`).
