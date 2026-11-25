@@ -40,3 +40,6 @@ Hoodies, tees, varsity jackets (matching patches), tracksuits/sweatsuits, caps, 
 
 ## Next
 - Mockups started 2026-11-24 (canvas "Matching Sets Mockups" on claude.ai): Uzumaki × Hyuga hoodies, Uchiha × Haruno tees, style guide.
+
+## Catalogue layout for the line
+Use the saved "Collection" layout (few pieces, category counts, two drifting columns): `docs/design/COLLECTION_TEMPLATE.md`, file `docs/design/templates/collection-catalogue.html`.
