@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { type ActionResult, fail } from "@/contracts/results";
 import { ResultMessage } from "../action-form";
@@ -36,12 +36,35 @@ export function PublishPanel({
   const [, start] = useTransition();
   const selection = useSelection();
   const shownSelected = selection.count(selected, selectable);
-  const [result, setResult] = useState<ActionResult<unknown> | null>(null);
+  const [result, setResultState] = useState<ActionResult<unknown> | null>(null);
+  const resultRef = useRef<ActionResult<unknown> | null>(null);
+  const setResult = (r: ActionResult<unknown> | null) => {
+    resultRef.current = r;
+    setResultState(r);
+  };
   const [running, setRunning] = useState(false);
   const [total, setTotal] = useState(0);
   const [totals, setTotals] = useState<Summary | null>(null);
   const [remaining, setRemaining] = useState<number | null>(null);
   const stop = useRef(false);
+  const savedKey = `twnn-publish-${batchId}`;
+
+  // The summary of a publish that just finished, carried across the reload below.
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(savedKey);
+      if (!raw) return;
+      sessionStorage.removeItem(savedKey);
+      const saved = JSON.parse(raw) as { totals: Summary; result: ActionResult<unknown> | null };
+      // Browser-only storage, so it can only be read after hydration.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setTotals(saved.totals);
+      setRemaining(saved.totals.remaining);
+      setResult(saved.result);
+    } catch {
+      // Storage blocked or bad data: the table still shows what was published.
+    }
+  }, [savedKey]);
 
   function setAll(value: boolean) {
     start(async () => {
@@ -93,7 +116,19 @@ export function PublishPanel({
       setResult(fail("UNAVAILABLE", "The server did not answer. Nothing was lost: reload the page and publish again to continue."));
     } finally {
       setRunning(false);
-      router.refresh();
+      const touched = acc.created + acc.updated + acc.draftedInstead + acc.skipped + acc.failed;
+      if (touched > 0) {
+        // A full reload, not router.refresh(): a refresh that fails is silent and left rows showing "valid" after
+        // they were published (2026-11-26). A failed reload shows the admin error screen, which retries.
+        try {
+          sessionStorage.setItem(savedKey, JSON.stringify({ totals: acc, result: resultRef.current }));
+        } catch {
+          // The summary is lost; the table still shows the published rows.
+        }
+        window.location.reload();
+      } else {
+        router.refresh();
+      }
     }
   }
 
