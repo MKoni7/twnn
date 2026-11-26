@@ -1,6 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { AdminSession } from "@/contracts/admin";
+import type { ValueTier } from "@/contracts/enums";
 import {
   AttestBrandInput,
   GenerateVariantsInput,
@@ -177,6 +178,8 @@ export type AdminTier = {
   tier: typeof tiers.$inferSelect;
   pricing: typeof pricing.$inferSelect;
   sources: AdminSource[];
+  /** Engine acquisition cost from the active primary source (what the live price panel shows); null without one. */
+  acquisitionCents: number | null;
 };
 
 export async function getProductAdmin(id: string) {
@@ -197,16 +200,23 @@ export async function getProductAdmin(id: string) {
         .where(inArray(sources.tierId, tierRows.map((t) => t.tier.id)))
         .orderBy(asc(sources.role), desc(sources.active), asc(sources.createdAt))
     : [];
-  const adminTiers: AdminTier[] = tierRows.map((t) => ({
-    ...t,
-    sources: sourceRows.filter((s) => s.source.tierId === t.tier.id).map((s) => ({ ...s.source, supplierName: s.supplierName })),
-  }));
   const [variantRows, imageRows, issues, settings] = await Promise.all([
     db.select().from(variants).where(eq(variants.productId, id)).orderBy(asc(variants.sortOrder), asc(variants.createdAt)),
     db.select().from(images).where(eq(images.productId, id)).orderBy(asc(images.sortOrder), asc(images.createdAt), asc(images.id)),
     publishIssues(db, id),
     loadSettingsVersion(db),
   ]);
+  const adminTiers: AdminTier[] = tierRows.map((t) => {
+    const tierSources = sourceRows.filter((s) => s.source.tierId === t.tier.id).map((s) => ({ ...s.source, supplierName: s.supplierName }));
+    const primary = tierSources.find((s) => s.role === "primary" && s.active);
+    const acquisitionCents = primary
+      ? (runTierEngine(
+          { valueTier: t.pricing.valueTier as ValueTier, override: t.pricing.manualOverridePriceCents, costFen: primary.costFen, domesticFen: primary.estimatedDomesticFen },
+          settings.data,
+        ).recommended.acquisitionCents as number)
+      : null;
+    return { ...t, sources: tierSources, acquisitionCents };
+  });
   return {
     product,
     internal: internal ?? null,

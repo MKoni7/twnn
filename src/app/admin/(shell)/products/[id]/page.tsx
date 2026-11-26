@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/admin/action-form";
 import { CoverPicker } from "@/components/admin/cover-picker";
+import { LazyDetails } from "@/components/admin/lazy-details";
 import { cad, amountText } from "@/components/admin/format";
 import { CheckField, Section, SelectField, StatusChip, TextField } from "@/components/admin/fields";
 import { ImageUploader } from "@/components/admin/image-uploader";
@@ -63,14 +64,12 @@ async function Editor({ params }: { params: Promise<{ id: string }> }) {
   });
   const allChoices = images.map(pickerImage);
   type TierEntry = (typeof tiers)[number];
-  // Colour rows show the money at a glance. Acquisition = price - margin (the margin is effective price minus
-  // acquisition cost, PRICING_ENGINE), so it matches the live engine panel to the cent without recomputing.
+  // Colour rows show the money at a glance; acquisition comes from the same engine run as the live price panel.
   const costCny = ({ sources }: TierEntry) => {
     const primary = sources.find((s) => s.role === "primary" && s.active);
     return primary ? `¥${amountText(primary.costFen)}` : "—";
   };
-  const acquisitionCad = ({ tier, pricing }: TierEntry) =>
-    tier.currentPriceCents !== null && pricing.expectedMarginCents !== null ? cad(tier.currentPriceCents - pricing.expectedMarginCents) : "—";
+  const acquisitionCad = ({ acquisitionCents }: TierEntry) => (acquisitionCents === null ? "—" : cad(acquisitionCents));
   const tierHeader = ({ tier, pricing }: TierEntry) => (
     <div className="flex flex-wrap items-center gap-2">
       <h3 className="font-semibold">{tier.displayName}</h3>
@@ -278,13 +277,12 @@ async function Editor({ params }: { params: Promise<{ id: string }> }) {
                     )}
                     {!t.tier.active ? <StatusChip value="inactive" label="Inactive" /> : null}
                   </div>
-                  <details className="mt-1">
-                    <summary className="cursor-pointer text-xs text-muted-foreground">Details</summary>
+                  <LazyDetails summary="Details" className="mt-1">
                     <div className="mt-2 space-y-3">
                       {tierHeader(t)}
                       {tierBody(t)}
                     </div>
-                  </details>
+                  </LazyDetails>
                 </li>
               );
             })}
