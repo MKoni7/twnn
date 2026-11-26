@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/admin/action-form";
-import { CoverPicker, type PickerGroup } from "@/components/admin/cover-picker";
+import { CoverPicker } from "@/components/admin/cover-picker";
 import { cad, amountText } from "@/components/admin/format";
 import { CheckField, Section, SelectField, StatusChip, TextField } from "@/components/admin/fields";
 import { ImageUploader } from "@/components/admin/image-uploader";
@@ -50,15 +50,16 @@ async function Editor({ params }: { params: Promise<{ id: string }> }) {
   const { product, internal, tiers, variants, images, publishIssues } = detail;
   const activeCats = categories.filter((c) => c.active || c.id === product.categoryId);
   const live = product.status === "active";
-  // Cover picker: colourway products group photos by colour in tier order (each colour's first photo is its swatch).
+  // Cover picker: click the cover (or a colour's thumbnail) to choose another photo in a pop-up.
   const colourway = product.optionAxis === "colour";
-  const pickerImage = (i: (typeof images)[number]) => ({ id: i.id, url: publicImageUrl(i.storageKey, 400), alt: i.alt });
-  const pickerGroups: PickerGroup[] = colourway
-    ? [
-        ...tiers.map((t) => ({ tierId: t.tier.id, name: t.tier.displayName, images: images.filter((i) => i.tierId === t.tier.id).map(pickerImage) })),
-        { tierId: null, name: "All colours", images: images.filter((i) => i.tierId === null).map(pickerImage) },
-      ]
-    : [{ tierId: null, name: "Photos", images: images.map(pickerImage) }];
+  const tierName = new Map(tiers.map((t) => [t.tier.id, t.tier.displayName]));
+  const pickerImage = (i: (typeof images)[number]) => ({
+    id: i.id,
+    url: publicImageUrl(i.storageKey, 400),
+    alt: i.alt,
+    label: colourway && i.tierId ? tierName.get(i.tierId) : undefined,
+  });
+  const allChoices = images.map(pickerImage);
 
   return (
     <div className="space-y-6">
@@ -133,20 +134,17 @@ async function Editor({ params }: { params: Promise<{ id: string }> }) {
         </Section>
       ) : null}
 
-      {images.length > 1 ? (
-        <Section title="Cover photo" description="Choose the photo customers see first.">
-          <CoverPicker
-            productId={product.id}
-            colourway={colourway}
-            cover={pickerImage(images[0]!)}
-            groups={pickerGroups}
-            setCover={setCoverImageAction}
-          />
-        </Section>
-      ) : null}
-
       <Section title="Images" description="First image is the cover. Customers see re-encoded WebP copies; originals are never stored.">
         {images.length === 0 ? <p className="text-sm text-muted-foreground">No images yet.</p> : null}
+        {images.length > 1 ? (
+          <div className="flex items-center gap-3">
+            <CoverPicker productId={product.id} scope="product" current={allChoices[0]!} choices={allChoices} title="Cover photo" setCover={setCoverImageAction} />
+            <p className="text-sm text-muted-foreground">
+              <span className="font-medium text-foreground">Cover photo</span>: what customers see first. Click it to choose another
+              {colourway ? " (its colour is then shown first)." : "."}
+            </p>
+          </div>
+        ) : null}
         <ul className="grid gap-3 sm:grid-cols-2">
           {images.map((img, idx) => (
             <li key={img.id} className="flex gap-3 rounded-lg border p-2">
@@ -215,9 +213,21 @@ async function Editor({ params }: { params: Promise<{ id: string }> }) {
       <Section title="Quality tiers, sources and pricing" internal description={`FX in use (read-only, from settings v${detail.settingsVersionId}): 1 CNY = ${detail.fxRate} CAD. Prices are CAD; costs are CNY.`}>
         {tiers.map(({ tier, pricing, sources }) => {
           const primary = sources.find((s) => s.role === "primary" && s.active);
+          const tierPhotos = allChoices.filter((_, i) => images[i]!.tierId === tier.id);
           return (
             <div key={tier.id} className="space-y-3 rounded-xl border bg-background p-3">
               <div className="flex flex-wrap items-center gap-2">
+                {colourway && tierPhotos.length > 0 ? (
+                  <CoverPicker
+                    productId={product.id}
+                    scope="tier"
+                    size="sm"
+                    current={tierPhotos[0]!}
+                    choices={tierPhotos}
+                    title={`${tier.displayName} thumbnail`}
+                    setCover={setCoverImageAction}
+                  />
+                ) : null}
                 <h3 className="font-semibold">{tier.displayName}</h3>
                 {tier.isCustomerFacing ? null : <StatusChip value="draft" label="Hidden default" />}
                 {!tier.active ? <StatusChip value="inactive" label="Inactive" /> : null}
