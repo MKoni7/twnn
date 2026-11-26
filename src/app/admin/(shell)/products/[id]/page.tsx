@@ -60,6 +60,10 @@ async function Editor({ params }: { params: Promise<{ id: string }> }) {
     label: colourway && i.tierId ? tierName.get(i.tierId) : undefined,
   });
   const allChoices = images.map(pickerImage);
+  const colourCards = tiers
+    .map((t) => ({ tierId: t.tier.id, name: t.tier.displayName, photos: allChoices.filter((_, i) => images[i]!.tierId === t.tier.id) }))
+    .filter((c) => c.photos.length > 0)
+    .map((c) => ({ ...c, isCover: images[0]?.tierId === c.tierId }));
 
   return (
     <div className="space-y-6">
@@ -136,16 +140,44 @@ async function Editor({ params }: { params: Promise<{ id: string }> }) {
 
       <Section title="Images" description="First image is the cover. Customers see re-encoded WebP copies; originals are never stored.">
         {images.length === 0 ? <p className="text-sm text-muted-foreground">No images yet.</p> : null}
-        {images.length > 1 ? (
-          <div className="flex items-center gap-3">
-            <CoverPicker productId={product.id} scope="product" current={allChoices[0]!} choices={allChoices} title="Cover photo" setCover={setCoverImageAction} />
+        {colourway && images.length > 1 ? (
+          <>
             <p className="text-sm text-muted-foreground">
-              <span className="font-medium text-foreground">Cover photo</span>: what customers see first. Click it to choose another
-              {colourway ? " (its colour is then shown first)." : "."}
+              One photo per colour: the photo customers see for that colour. Click a photo to choose another one. The colour marked Cover is shown first.
+            </p>
+            <ul className="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-6">
+              {colourCards.map((c) => (
+                <li key={c.tierId} className="space-y-1">
+                  <CoverPicker
+                    productId={product.id}
+                    scope="tier"
+                    current={c.photos[0]!}
+                    choices={c.photos}
+                    title={c.name}
+                    leadImageId={c.isCover ? undefined : c.photos[0]!.id}
+                    setCover={setCoverImageAction}
+                  />
+                  <p className="text-xs leading-tight">
+                    {c.isCover ? <span className="mr-1 rounded bg-primary px-1 py-0.5 text-[10px] font-medium text-primary-foreground">Cover</span> : null}
+                    {c.name}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : images.length > 1 ? (
+          <div className="flex items-center gap-3">
+            <div className="w-16">
+              <CoverPicker productId={product.id} scope="product" current={allChoices[0]!} choices={allChoices} title="Cover photo" setCover={setCoverImageAction} />
+            </div>
+            <p className="text-sm text-muted-foreground">
+              <span className="font-medium text-foreground">Cover photo</span>: what customers see first. Click it to choose another.
             </p>
           </div>
         ) : null}
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <details open={images.length <= 12} className="rounded-lg border p-2">
+        <summary className="cursor-pointer text-sm font-medium">All photos ({images.length}): alt text, order, delete</summary>
+        <ul className="mt-2 grid gap-3 sm:grid-cols-2">
           {images.map((img, idx) => (
             <li key={img.id} className="flex gap-3 rounded-lg border p-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -176,6 +208,7 @@ async function Editor({ params }: { params: Promise<{ id: string }> }) {
             </li>
           ))}
         </ul>
+        </details>
         <ImageUploader productId={product.id} attach={attachImageAction} tiers={tiers.map((t) => ({ id: t.tier.id, name: t.tier.displayName }))} />
       </Section>
 
@@ -213,21 +246,9 @@ async function Editor({ params }: { params: Promise<{ id: string }> }) {
       <Section title="Quality tiers, sources and pricing" internal description={`FX in use (read-only, from settings v${detail.settingsVersionId}): 1 CNY = ${detail.fxRate} CAD. Prices are CAD; costs are CNY.`}>
         {tiers.map(({ tier, pricing, sources }) => {
           const primary = sources.find((s) => s.role === "primary" && s.active);
-          const tierPhotos = allChoices.filter((_, i) => images[i]!.tierId === tier.id);
           return (
             <div key={tier.id} className="space-y-3 rounded-xl border bg-background p-3">
               <div className="flex flex-wrap items-center gap-2">
-                {colourway && tierPhotos.length > 0 ? (
-                  <CoverPicker
-                    productId={product.id}
-                    scope="tier"
-                    size="sm"
-                    current={tierPhotos[0]!}
-                    choices={tierPhotos}
-                    title={`${tier.displayName} thumbnail`}
-                    setCover={setCoverImageAction}
-                  />
-                ) : null}
                 <h3 className="font-semibold">{tier.displayName}</h3>
                 {tier.isCustomerFacing ? null : <StatusChip value="draft" label="Hidden default" />}
                 {!tier.active ? <StatusChip value="inactive" label="Inactive" /> : null}
