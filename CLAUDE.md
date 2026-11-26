@@ -80,9 +80,10 @@ Names in `.env.example` (copy to `.env.local`; `pnpm env:local` fills the local 
 Production values are in Vercel (project `twnn`), never in the repo. Copy `.env.local` to the other machine by hand.
 
 ## Current state
-_Updated 2026-11-21 (Windows). Full detail: `docs/PROGRESS.md` "Current state" and "Next step"._
-- Live at www.twnn.ca since 2026-11-08; M0–M8 done, now M9 post-launch maintenance on `main`.
-- Latest (2026-11-19): import hang root cause fixed and live (769ae55, `src/db/hold-until-idle.ts`).
-- Open: review page doesn't refresh after publish; CI on `main` fails on 4 mobile shop-filter e2e tests; Dependabot preview builds fail; owner actions in PROGRESS "Next step" 1; test draft "Pullover Tracksuit Set" on production to delete.
-- All 19 old local branches are merged into `main` (several point at pre-rewrite history): never push them.
-- Gotchas: pushing `main` deploys production (ask first). E2E needs `pnpm build:e2e`. Never run two DB test suites at once (`.db-test.lock`).
+_Updated 2026-11-26 (Mac, Moh's MacBook). Full detail: `docs/PROGRESS.md` "Current state" and "Next step" (items 14-16)._
+- Live at www.twnn.ca; M9 post-launch maintenance on `main`. Latest push b9deb5c (all green on Vercel).
+- Done today: colourway products (D-D38, migration 0012 applied by hand in Supabase); admin hang fixes (`createStaleGuard` replaces idle DB pools, `query-watchdog.ts` fails queries stuck >25 s, admin `error.tsx` retries once); import review reloads after publish; admin product page has compact "Colours (N)" rows (photo pop-up, inline name, price/cost/acquisition/margin, Show first, Details load on open).
+- Batch 9be029ad published as one draft colourway product (23 colourways): owner to publish after the brand attestation check (lawful-goods rule).
+- Open: CI on `main` fails on 4 mobile shop-filter e2e tests; Dependabot preview builds fail; AI collar height unreliable; test draft "Pullover Tracksuit Set" to delete; owner actions in PROGRESS "Next step" 1.
+- Design changes: preview on localhost first, then push (owner prefers this). Local preview product: reset DB, then a scratchpad script turns a seeded sneaker into a colourway product; local admin is `admin@example.test`, password in `.env.local`.
+- Gotchas: pushing `main` deploys production (ask first). E2E needs `pnpm build:e2e`. Never run two DB test suites at once (`.db-test.lock`). Old local branches point at pre-rewrite history: never push them. Keep twnn separate from Car Cave / Auto Cave (owner rule).
