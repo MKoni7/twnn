@@ -23,6 +23,7 @@ export function CoverPicker({
   title,
   setCover,
   size = "md",
+  leadImageId,
 }: {
   productId: string;
   scope: "product" | "tier";
@@ -31,16 +32,18 @@ export function CoverPicker({
   title: string;
   setCover: SetCover;
   size?: "sm" | "md";
+  /** Colourway card: offers "Show this colour first" in the pop-up (makes this image the product cover). */
+  leadImageId?: string;
 }) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const [pending, start] = useTransition();
   const [result, setResult] = useState<ActionResult<unknown> | null>(null);
 
-  function choose(imageId: string) {
-    if (imageId === current.id) return dialog.current?.close();
+  function choose(imageId: string, chosenScope: "product" | "tier" = scope) {
+    if (imageId === current.id && chosenScope === scope) return dialog.current?.close();
     start(async () => {
-      const res = await setCover({ productId, imageId, scope });
+      const res = await setCover({ productId, imageId, scope: chosenScope });
       setResult(res.ok ? null : res);
       if (res.ok) dialog.current?.close();
       router.refresh();
@@ -54,10 +57,10 @@ export function CoverPicker({
         onClick={() => dialog.current?.showModal()}
         title={`${title}: click to change`}
         aria-label={`${title}: change photo`}
-        className="group relative shrink-0 overflow-hidden rounded-md border hover:ring-2 hover:ring-ring/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="group relative block w-full shrink-0 overflow-hidden rounded-md border hover:ring-2 hover:ring-ring/50 focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={current.url} alt={current.alt} width={64} height={80} className={cn("object-cover", size === "sm" ? "h-12 w-10" : "h-20 w-16")} />
+        <img src={current.url} alt={current.alt} width={96} height={120} className={cn("object-cover", size === "sm" ? "h-20 w-16" : "aspect-[4/5] w-full")} />
         <span className="absolute inset-x-0 bottom-0 bg-black/60 text-center text-[10px] text-white opacity-0 group-hover:opacity-100">Change</span>
       </button>
       <dialog
@@ -70,9 +73,21 @@ export function CoverPicker({
             {title}
             <span className="ml-2 font-normal text-muted-foreground">{pending ? "Saving…" : "Click a photo to use it"}</span>
           </p>
-          <button type="button" onClick={() => dialog.current?.close()} aria-label="Close" className="rounded-md p-1 hover:bg-muted">
-            <XIcon className="size-4" />
-          </button>
+          <div className="flex items-center gap-2">
+            {leadImageId ? (
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => choose(leadImageId, "product")}
+                className="rounded-md border px-2 py-1 text-xs font-medium hover:bg-muted disabled:opacity-50"
+              >
+                Show this colour first
+              </button>
+            ) : null}
+            <button type="button" onClick={() => dialog.current?.close()} aria-label="Close" className="rounded-md p-1 hover:bg-muted">
+              <XIcon className="size-4" />
+            </button>
+          </div>
         </div>
         <ul className="grid grid-cols-4 gap-2 p-4 sm:grid-cols-6">
           {choices.map((img) => (
