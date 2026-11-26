@@ -42,3 +42,21 @@ export function createIdleHold(holdMs: number, getContext: () => RequestContext 
     ctx.waitUntil(held);
   };
 }
+
+/**
+ * Second line of defence (seen again on production 2026-11-26: an action and a page load 20 s after the previous
+ * request both hung to 300 s). The hold above is restarted when a query starts, not when its connection goes idle,
+ * so a slower query can still leave an idle connection open across a suspension. The wall clock keeps running while
+ * the instance is suspended (timers do not), so a gap longer than the idle timeout since the last database use means
+ * the pooled connections may be stale: the caller then replaces the pool instead of reusing them.
+ * Returns a function to call on every database use; it answers true when the pool should be replaced first.
+ */
+export function createStaleGuard(maxIdleMs: number, now: () => number = Date.now): () => boolean {
+  let last: number | null = null;
+  return function used() {
+    const t = now();
+    const stale = last !== null && t - last > maxIdleMs;
+    last = t;
+    return stale;
+  };
+}

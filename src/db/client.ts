@@ -2,7 +2,7 @@ import "server-only";
 import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres, { type Sql } from "postgres";
 import { serverEnv } from "@/lib/env";
-import { createIdleHold } from "./hold-until-idle";
+import { createIdleHold, createStaleGuard } from "./hold-until-idle";
 import * as schema from "./schema";
 
 export type Database = PostgresJsDatabase<typeof schema>;
@@ -12,7 +12,20 @@ const g = globalThis as unknown as { __pgSql?: Sql; __drizzleDb?: Database };
 
 const IDLE_TIMEOUT_S = 10;
 // Every database use keeps the Vercel instance up until idle connections have been closed (see hold-until-idle.ts).
-const touch = createIdleHold((IDLE_TIMEOUT_S + 2) * 1000);
+const hold = createIdleHold((IDLE_TIMEOUT_S + 2) * 1000);
+// And a pool unused for longer than the idle timeout is replaced, not reused (see createStaleGuard).
+const used = createStaleGuard(IDLE_TIMEOUT_S * 1000);
+
+function touch() {
+  if (used() && g.__pgSql) {
+    const old = g.__pgSql;
+    g.__pgSql = undefined;
+    g.__drizzleDb = undefined;
+    // Gentle close: a query still running on the old pool may finish (it is not reused for anything new).
+    void old.end({ timeout: 30 }).catch(() => {});
+  }
+  hold();
+}
 
 function getSql(): Sql {
   return (g.__pgSql ??= postgres(serverEnv().DATABASE_URL, {
@@ -46,9 +59,14 @@ function lazy<T extends object>(target: () => T, callable: boolean): T {
       const value = Reflect.get(real, prop, real);
       if (typeof value !== "function") return value;
       const bound = value.bind(real);
-      // A transaction can run long after the call that started it; restart the hold when it ends.
+      // A transaction can run long after the call that started it; restart the hold when it ends (and count it
+      // as use, without replacing the pool its own end just used).
       if (prop !== "transaction" && prop !== "begin") return bound;
-      return (...a: unknown[]) => Promise.resolve(bound(...a)).finally(touch);
+      return (...a: unknown[]) =>
+        Promise.resolve(bound(...a)).finally(() => {
+          used();
+          hold();
+        });
     },
     has: (_t, prop) => Reflect.has(target(), prop),
   });

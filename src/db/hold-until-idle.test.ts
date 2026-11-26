@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createIdleHold } from "./hold-until-idle";
+import { createIdleHold, createStaleGuard } from "./hold-until-idle";
 
 describe("createIdleHold", () => {
   beforeEach(() => vi.useFakeTimers());
@@ -40,5 +40,27 @@ describe("createIdleHold", () => {
     await vi.advanceTimersByTimeAsync(1);
     expect(state[1]).toBe(true);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("createStaleGuard", () => {
+  it("is fresh on first use and while uses are close together", () => {
+    let t = 0;
+    const used = createStaleGuard(10_000, () => t);
+    expect(used()).toBe(false);
+    t = 9_000;
+    expect(used()).toBe(false);
+    t = 19_000;
+    expect(used()).toBe(false);
+  });
+
+  it("reports stale after a gap longer than the idle timeout, then counts from that use", () => {
+    let t = 0;
+    const used = createStaleGuard(10_000, () => t);
+    used();
+    t = 20_000; // e.g. a suspended instance: timers froze, the clock did not
+    expect(used()).toBe(true);
+    t = 21_000;
+    expect(used()).toBe(false);
   });
 });
