@@ -1,115 +1,104 @@
 "use client";
 
+import { XIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
-import { Button } from "@/components/ui/button";
+import { useRef, useState, useTransition } from "react";
 import type { ActionResult } from "@/contracts/results";
 import { cn } from "@/lib/utils";
 import { ResultMessage } from "./action-form";
 
-export type PickerImage = { id: string; url: string; alt: string };
-export type PickerGroup = { tierId: string | null; name: string; images: PickerImage[] };
+export type PickerImage = { id: string; url: string; alt: string; label?: string };
 type SetCover = (input: { productId: string; imageId: string; scope: "product" | "tier" }) => Promise<ActionResult<unknown>>;
 
 /**
- * What customers see first, chosen by clicking a photo. Plain products: the clicked photo becomes the cover.
- * Colourway products (D-D38): a click makes the photo that colour's thumbnail; "Lead with this colour" makes the
- * colour's thumbnail the product cover and opens the product page on that colour.
+ * One small photo (the current cover, or a colour's thumbnail). Clicking it opens a pop-up with the photos to choose
+ * from; choosing one saves it and closes the pop-up. scope "product": the product cover (on colourway products its
+ * colour also moves first); "tier": that colour's thumbnail (D-D38).
  */
 export function CoverPicker({
   productId,
-  colourway,
-  cover,
-  groups,
+  scope,
+  current,
+  choices,
+  title,
   setCover,
+  size = "md",
 }: {
   productId: string;
-  colourway: boolean;
-  /** The product's first photo overall (the shop card). */
-  cover: PickerImage | null;
-  groups: PickerGroup[];
+  scope: "product" | "tier";
+  current: PickerImage;
+  choices: PickerImage[];
+  title: string;
   setCover: SetCover;
+  size?: "sm" | "md";
 }) {
   const router = useRouter();
+  const dialog = useRef<HTMLDialogElement>(null);
   const [pending, start] = useTransition();
-  const [busy, setBusy] = useState<string | null>(null);
   const [result, setResult] = useState<ActionResult<unknown> | null>(null);
 
-  function choose(imageId: string, scope: "product" | "tier") {
-    setBusy(imageId);
+  function choose(imageId: string) {
+    if (imageId === current.id) return dialog.current?.close();
     start(async () => {
       const res = await setCover({ productId, imageId, scope });
       setResult(res.ok ? null : res);
+      if (res.ok) dialog.current?.close();
       router.refresh();
-      setBusy(null);
     });
   }
 
-  if (!cover) return null;
-
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-4">
+    <>
+      <button
+        type="button"
+        onClick={() => dialog.current?.showModal()}
+        title={`${title}: click to change`}
+        aria-label={`${title}: change photo`}
+        className="group relative shrink-0 overflow-hidden rounded-md border hover:ring-2 hover:ring-ring/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={cover.url} alt={cover.alt} width={112} height={140} className="h-36 w-28 rounded-lg border object-cover" />
-        <div className="space-y-1 text-sm">
-          <p className="font-medium">Cover photo</p>
-          <p className="text-muted-foreground">
-            What customers see first: the shop card and the first photo on the product page.
-            {colourway ? " It is the thumbnail of the first colour below." : " Click any photo below to use it instead."}
+        <img src={current.url} alt={current.alt} width={64} height={80} className={cn("object-cover", size === "sm" ? "h-12 w-10" : "h-20 w-16")} />
+        <span className="absolute inset-x-0 bottom-0 bg-black/60 text-center text-[10px] text-white opacity-0 group-hover:opacity-100">Change</span>
+      </button>
+      <dialog
+        ref={dialog}
+        onClick={(e) => e.target === dialog.current && dialog.current?.close()}
+        className="m-auto max-h-[85vh] w-[min(92vw,720px)] rounded-xl border bg-background p-0 text-foreground backdrop:bg-black/50"
+      >
+        <div className="sticky top-0 flex items-center justify-between gap-2 border-b bg-background px-4 py-3">
+          <p className="text-sm font-medium">
+            {title}
+            <span className="ml-2 font-normal text-muted-foreground">{pending ? "Saving…" : "Click a photo to use it"}</span>
           </p>
-          {pending ? <p className="text-xs text-muted-foreground">Saving…</p> : null}
+          <button type="button" onClick={() => dialog.current?.close()} aria-label="Close" className="rounded-md p-1 hover:bg-muted">
+            <XIcon className="size-4" />
+          </button>
         </div>
-      </div>
-
-      {groups.map((g, gi) =>
-        g.images.length === 0 ? null : (
-          <div key={g.tierId ?? "none"} className="space-y-2">
-            {colourway ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <p className="text-sm font-medium">{g.name}</p>
-                {gi === 0 ? (
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs">Shown first</span>
-                ) : g.tierId ? (
-                  <Button type="button" size="xs" variant="outline" disabled={pending} onClick={() => choose(g.images[0]!.id, "product")}>
-                    Lead with this colour
-                  </Button>
-                ) : null}
-              </div>
-            ) : null}
-            <ul className="flex gap-2 overflow-x-auto pb-1">
-              {g.images.map((img, i) => {
-                const isFirst = i === 0;
-                return (
-                  <li key={img.id} className="shrink-0">
-                    <button
-                      type="button"
-                      disabled={pending || isFirst}
-                      onClick={() => choose(img.id, colourway && g.tierId ? "tier" : "product")}
-                      title={isFirst ? (colourway && g.tierId ? "This colour's thumbnail" : "Cover") : colourway && g.tierId ? "Use as this colour's thumbnail" : "Use as cover"}
-                      className={cn(
-                        "relative block overflow-hidden rounded-md border-2 transition-opacity",
-                        isFirst ? "border-primary" : "border-transparent hover:border-muted-foreground/50",
-                        busy === img.id && "opacity-50",
-                      )}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={img.url} alt={img.alt} width={64} height={80} loading="lazy" className="h-20 w-16 object-cover" />
-                      {isFirst ? (
-                        <span className="absolute inset-x-0 bottom-0 bg-primary/90 text-center text-[10px] font-medium text-primary-foreground">
-                          {colourway && g.tierId ? "Thumbnail" : "Cover"}
-                        </span>
-                      ) : null}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+        <ul className="grid grid-cols-4 gap-2 p-4 sm:grid-cols-6">
+          {choices.map((img) => (
+            <li key={img.id}>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => choose(img.id)}
+                className={cn(
+                  "block w-full overflow-hidden rounded-md border-2",
+                  img.id === current.id ? "border-primary" : "border-transparent hover:border-muted-foreground/50",
+                )}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={img.url} alt={img.alt} width={96} height={120} loading="lazy" className="aspect-[4/5] w-full object-cover" />
+                {img.label ? <span className="block truncate px-1 py-0.5 text-[10px] text-muted-foreground">{img.label}</span> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {result ? (
+          <div className="px-4 pb-4">
+            <ResultMessage result={result} />
           </div>
-        ),
-      )}
-      {colourway ? <p className="text-xs text-muted-foreground">Click a photo to make it that colour&apos;s thumbnail.</p> : null}
-      <ResultMessage result={result} />
-    </div>
+        ) : null}
+      </dialog>
+    </>
   );
 }
