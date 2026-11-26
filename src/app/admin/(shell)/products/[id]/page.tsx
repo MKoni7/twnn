@@ -63,6 +63,14 @@ async function Editor({ params }: { params: Promise<{ id: string }> }) {
   });
   const allChoices = images.map(pickerImage);
   type TierEntry = (typeof tiers)[number];
+  // Colour rows show the money at a glance. Acquisition = price - margin (the margin is effective price minus
+  // acquisition cost, PRICING_ENGINE), so it matches the live engine panel to the cent without recomputing.
+  const costCny = ({ sources }: TierEntry) => {
+    const primary = sources.find((s) => s.role === "primary" && s.active);
+    return primary ? `¥${amountText(primary.costFen)}` : "—";
+  };
+  const acquisitionCad = ({ tier, pricing }: TierEntry) =>
+    tier.currentPriceCents !== null && pricing.expectedMarginCents !== null ? cad(tier.currentPriceCents - pricing.expectedMarginCents) : "—";
   const tierHeader = ({ tier, pricing }: TierEntry) => (
     <div className="flex flex-wrap items-center gap-2">
       <h3 className="font-semibold">{tier.displayName}</h3>
@@ -239,7 +247,24 @@ async function Editor({ params }: { params: Promise<{ id: string }> }) {
                         className="min-w-0 flex-1 rounded-lg border border-input bg-background px-2 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                       />
                     </ActionForm>
-                    <span className="w-16 text-sm tabular-nums">{cad(t.tier.currentPriceCents)}</span>
+                    <dl className="flex flex-wrap gap-x-4 gap-y-0.5 text-xs tabular-nums">
+                      <div>
+                        <dt className="text-muted-foreground">Price</dt>
+                        <dd className="text-sm font-medium">{cad(t.tier.currentPriceCents)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">Cost</dt>
+                        <dd className="text-sm">{costCny(t)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">Acquisition</dt>
+                        <dd className="text-sm">{acquisitionCad(t)}</dd>
+                      </div>
+                      <div>
+                        <dt className="text-muted-foreground">Margin</dt>
+                        <dd className="text-sm">{cad(t.pricing.expectedMarginCents)}</dd>
+                      </div>
+                    </dl>
                     {idx === 0 ? (
                       <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">Shown first</span>
                     ) : (
