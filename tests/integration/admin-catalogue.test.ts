@@ -291,6 +291,20 @@ describe("admin catalogue workflow", () => {
     }
   });
 
+  it("colour rows: rename a tier, and show a tier first (moves it first and makes its first photo the cover)", async () => {
+    const before = (await products.getProductAdmin(productId))!;
+    const last = before.tiers[before.tiers.length - 1]!.tier;
+    await products.renameTier(admin, { productId, tierId: last.id, displayName: "Renamed colour" });
+    await products.showTierFirst(admin, { productId, tierId: last.id });
+    const d = (await products.getProductAdmin(productId))!;
+    expect(d.tiers[0]!.tier.id).toBe(last.id);
+    expect(d.tiers[0]!.tier.displayName).toBe("Renamed colour");
+    const ownFirst = d.images.find((i) => i.tierId === last.id);
+    if (ownFirst) expect(d.images[0]!.id).toBe(ownFirst.id);
+    expect(await code(products.renameTier(admin, { productId, tierId: randomUUID(), displayName: "x" }))).toBe("NOT_FOUND");
+    await products.renameTier(admin, { productId, tierId: last.id, displayName: last.displayName });
+  });
+
   it("expired and unknown uploads cannot be attached", async () => {
     const u = await storePendingImage(admin, await png());
     await sql`update pending_uploads set expires_at = now() - interval '1 minute' where id = ${u.uploadId}`;

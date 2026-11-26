@@ -23,6 +23,8 @@ import {
   ImageDeleteInput,
   CoverImageInput,
   ImageReorderInput,
+  TierLeadInput,
+  TierRenameInput,
   ProductListFilter,
 } from "./catalogue-inputs";
 import { coverOrder, leadTierOrder } from "./cover-order";
@@ -754,3 +756,37 @@ export async function previewEngine(admin: AdminSession, raw: unknown) {
   };
 }
 export type EnginePanel = Awaited<ReturnType<typeof previewEngine>>;
+
+/** Renames one tier (a colour on colourway products) without touching its pricing or sources. */
+export async function renameTier(admin: AdminSession, raw: unknown): Promise<void> {
+  const input = parseInput(TierRenameInput, raw);
+  await db.transaction(async (tx) => {
+    await assertActiveAdmin(tx, admin);
+    const res = await tx
+      .update(tiers)
+      .set({ displayName: input.displayName })
+      .where(and(eq(tiers.id, input.tierId), eq(tiers.productId, input.productId)))
+      .returning({ id: tiers.id });
+    if (res.length === 0) throw new DomainError("NOT_FOUND", "Colour not found.");
+    await writeAudit(tx, admin, { action: "tier.rename", entityType: "product", entityId: input.productId, after: { tierId: input.tierId, displayName: input.displayName } });
+  });
+}
+
+/** The product page opens on this tier: it moves first, and its first photo (if any) becomes the product cover. */
+export async function showTierFirst(admin: AdminSession, raw: unknown): Promise<void> {
+  const input = parseInput(TierLeadInput, raw);
+  await db.transaction(async (tx) => {
+    await assertActiveAdmin(tx, admin);
+    const tierRows = await tx.select({ id: tiers.id }).from(tiers).where(eq(tiers.productId, input.productId)).orderBy(asc(tiers.sortOrder), asc(tiers.createdAt));
+    if (!tierRows.some((t) => t.id === input.tierId)) throw new DomainError("NOT_FOUND", "Colour not found.");
+    await writeSortOrder(tx, "product_quality_tiers", leadTierOrder(tierRows.map((t) => t.id), input.tierId));
+    const current = await tx
+      .select({ id: images.id, tierId: images.tierId })
+      .from(images)
+      .where(eq(images.productId, input.productId))
+      .orderBy(asc(images.sortOrder), asc(images.createdAt), asc(images.id));
+    const first = current.find((i) => i.tierId === input.tierId);
+    if (first) await writeSortOrder(tx, "product_images", coverOrder(current, first.id, "product"));
+    await writeAudit(tx, admin, { action: "tier.lead", entityType: "product", entityId: input.productId, after: { tierId: input.tierId, coverImageId: first?.id ?? null } });
+  });
+}

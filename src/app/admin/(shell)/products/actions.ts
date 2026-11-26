@@ -193,3 +193,16 @@ export async function previewEngineAction(input: unknown): Promise<ActionResult<
 export async function setCoverImageAction(input: { productId: string; imageId: string; scope: "product" | "tier" }): Promise<ActionResult<unknown>> {
   return runAdminAction((admin) => svc.setCoverImage(admin, input), { ...TAGS, paths: [`/admin/products/${input.productId}`] });
 }
+
+export async function renameTierAction(_prev: Prev, fd: FormData): Promise<ActionResult<unknown>> {
+  const productId = str(fd, "productId");
+  return runAdminAction((admin) => svc.renameTier(admin, { productId, tierId: str(fd, "tierId"), displayName: str(fd, "displayName") }), {
+    ...TAGS,
+    paths: [`/admin/products/${productId}`],
+  });
+}
+
+export async function showTierFirstAction(_prev: Prev, fd: FormData): Promise<ActionResult<unknown>> {
+  const productId = str(fd, "productId");
+  return runAdminAction((admin) => svc.showTierFirst(admin, { productId, tierId: str(fd, "tierId") }), { ...TAGS, paths: [`/admin/products/${productId}`] });
+}

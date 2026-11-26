@@ -42,3 +42,7 @@ export type EnginePreviewInput = z.infer<typeof EnginePreviewInput>;
 
 /** Cover picker: "product" puts the photo first overall (and its colour first on colourway products); "tier" makes it its colour's thumbnail. */
 export const CoverImageInput = z.strictObject({ productId: z.uuid(), imageId: z.uuid(), scope: z.enum(["product", "tier"]) });
+
+/** Compact colour rows (D-D38): rename a colour, or show it first (its first photo becomes the product cover). */
+export const TierRenameInput = z.strictObject({ productId: z.uuid(), tierId: z.uuid(), displayName: z.string().trim().min(1).max(80) });
+export const TierLeadInput = z.strictObject({ productId: z.uuid(), tierId: z.uuid() });
