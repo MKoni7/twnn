@@ -23,6 +23,8 @@ import {
   deleteImageAction,
   generateVariantsAction,
   moveImageAction,
+  renameTierAction,
+  showTierFirstAction,
   setCoverImageAction,
   previewEngineAction,
   saveProductAction,
@@ -60,10 +62,82 @@ async function Editor({ params }: { params: Promise<{ id: string }> }) {
     label: colourway && i.tierId ? tierName.get(i.tierId) : undefined,
   });
   const allChoices = images.map(pickerImage);
-  const colourCards = tiers
-    .map((t) => ({ tierId: t.tier.id, name: t.tier.displayName, photos: allChoices.filter((_, i) => images[i]!.tierId === t.tier.id) }))
-    .filter((c) => c.photos.length > 0)
-    .map((c) => ({ ...c, isCover: images[0]?.tierId === c.tierId }));
+  type TierEntry = (typeof tiers)[number];
+  const tierHeader = ({ tier, pricing }: TierEntry) => (
+    <div className="flex flex-wrap items-center gap-2">
+      <h3 className="font-semibold">{tier.displayName}</h3>
+      {tier.isCustomerFacing ? null : <StatusChip value="draft" label="Hidden default" />}
+      {!tier.active ? <StatusChip value="inactive" label="Inactive" /> : null}
+      <span className="text-sm text-muted-foreground">
+        Current {cad(tier.currentPriceCents)} · recommended {cad(pricing.recommendedPriceCents)} · margin {cad(pricing.expectedMarginCents)}
+      </span>
+    </div>
+  );
+  const tierBody = ({ tier, pricing, sources }: TierEntry) => {
+    const primary = sources.find((s) => s.role === "primary" && s.active);
+    return (
+      <>
+    <TierForm
+      save={saveTierAction}
+      preview={previewEngineAction}
+      values={{
+        id: tier.id,
+        productId: product.id,
+        code: tier.code,
+        displayName: tier.displayName,
+        description: tier.description,
+        isCustomerFacing: tier.isCustomerFacing,
+        sortOrder: tier.sortOrder,
+        active: tier.active,
+        valueTier: pricing.valueTier,
+        comparableRetail: amountText(pricing.comparableRetailCents),
+        manualOverridePrice: amountText(pricing.manualOverridePriceCents),
+        overrideReason: pricing.overrideReason ?? "",
+        primaryCostCny: primary ? amountText(primary.costFen) : null,
+        primaryDomesticCny: primary ? amountText(primary.estimatedDomesticFen) : null,
+        categoryId: product.categoryId,
+        estimatedWeightG: internal?.estimatedWeightG ?? null,
+      }}
+    />
+    <div className="space-y-2">
+      <h4 className="text-sm font-semibold">Sources</h4>
+      {sources.map((s) => (
+        <div key={s.id}>
+          <p className="mb-1 text-xs text-muted-foreground">
+            {s.supplierName} · {s.role}
+            {s.active ? "" : " · inactive"}
+          </p>
+          <SourceForm
+            tierId={tier.id}
+            productId={product.id}
+            suppliers={suppliers}
+            save={saveSourceAction}
+            deactivate={deactivateSourceAction}
+            values={{
+              id: s.id,
+              supplierId: s.supplierId,
+              role: s.role,
+              platform: s.platform ?? "other",
+              sourceUrl: s.sourceUrl ?? "",
+              costFen: s.costFen,
+              estimatedDomesticFen: s.estimatedDomesticFen,
+              notes: s.notes ?? "",
+              active: s.active,
+            }}
+          />
+        </div>
+      ))}
+      <details className="rounded-lg border p-2">
+        <summary className="cursor-pointer text-sm font-medium">Add source</summary>
+        <div className="mt-2">
+          <SourceForm tierId={tier.id} productId={product.id} suppliers={suppliers} save={saveSourceAction} />
+        </div>
+      </details>
+    </div>
+      </>
+    );
+  };
+
 
   return (
     <div className="space-y-6">
@@ -138,34 +212,90 @@ async function Editor({ params }: { params: Promise<{ id: string }> }) {
         </Section>
       ) : null}
 
+      {colourway ? (
+        <Section title={`Colours (${tiers.length})`} internal description="Click a photo to choose the one customers see for that colour. Show first: the colour the product page opens on (its photo is the cover).">
+          <ul className="divide-y rounded-xl border bg-background">
+            {tiers.map((t, idx) => {
+              const photos = allChoices.filter((_, i) => images[i]!.tierId === t.tier.id);
+              return (
+                <li key={t.tier.id} className="p-2">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <div className="w-12 shrink-0">
+                      {photos.length > 0 ? (
+                        <CoverPicker productId={product.id} scope="tier" size="sm" current={photos[0]!} choices={photos} title={t.tier.displayName} setCover={setCoverImageAction} />
+                      ) : (
+                        <div className="flex h-15 w-12 items-center justify-center rounded-md border text-[10px] text-muted-foreground">No photo</div>
+                      )}
+                    </div>
+                    <ActionForm action={renameTierAction} submitLabel="Save" success="Saved." className="flex min-w-56 flex-1 items-center gap-2">
+                      <input type="hidden" name="productId" value={product.id} />
+                      <input type="hidden" name="tierId" value={t.tier.id} />
+                      <input
+                        name="displayName"
+                        defaultValue={t.tier.displayName}
+                        required
+                        maxLength={80}
+                        aria-label="Colour name"
+                        className="min-w-0 flex-1 rounded-lg border border-input bg-background px-2 py-1.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                      />
+                    </ActionForm>
+                    <span className="w-16 text-sm tabular-nums">{cad(t.tier.currentPriceCents)}</span>
+                    {idx === 0 ? (
+                      <span className="rounded-full bg-primary px-2 py-0.5 text-xs font-medium text-primary-foreground">Shown first</span>
+                    ) : (
+                      <ActionForm action={showTierFirstAction} hideSubmit className="inline">
+                        <input type="hidden" name="productId" value={product.id} />
+                        <input type="hidden" name="tierId" value={t.tier.id} />
+                        <Button type="submit" size="xs" variant="outline">
+                          Show first
+                        </Button>
+                      </ActionForm>
+                    )}
+                    {!t.tier.active ? <StatusChip value="inactive" label="Inactive" /> : null}
+                  </div>
+                  <details className="mt-1">
+                    <summary className="cursor-pointer text-xs text-muted-foreground">Details</summary>
+                    <div className="mt-2 space-y-3">
+                      {tierHeader(t)}
+                      {tierBody(t)}
+                    </div>
+                  </details>
+                </li>
+              );
+            })}
+          </ul>
+        <details className="rounded-xl border p-3">
+          <summary className="cursor-pointer text-sm font-semibold">Add quality tier</summary>
+          <div className="mt-3">
+            <TierForm
+              save={saveTierAction}
+              preview={previewEngineAction}
+              values={{
+                productId: product.id,
+                code: "",
+                displayName: "",
+                description: "",
+                isCustomerFacing: true,
+                sortOrder: tiers.length,
+                active: true,
+                valueTier: "standard",
+                comparableRetail: "",
+                manualOverridePrice: "",
+                overrideReason: "",
+                primaryCostCny: null,
+                primaryDomesticCny: null,
+                categoryId: product.categoryId,
+                estimatedWeightG: internal?.estimatedWeightG ?? null,
+              }}
+            />
+          </div>
+        </details>
+        </Section>
+      ) : null}
+
       <Section title="Images" description="First image is the cover. Customers see re-encoded WebP copies; originals are never stored.">
         {images.length === 0 ? <p className="text-sm text-muted-foreground">No images yet.</p> : null}
-        {colourway && images.length > 1 ? (
-          <>
-            <p className="text-sm text-muted-foreground">
-              One photo per colour: the photo customers see for that colour. Click a photo to choose another one. The colour marked Cover is shown first.
-            </p>
-            <ul className="grid grid-cols-3 gap-3 sm:grid-cols-5 lg:grid-cols-6">
-              {colourCards.map((c) => (
-                <li key={c.tierId} className="space-y-1">
-                  <CoverPicker
-                    productId={product.id}
-                    scope="tier"
-                    current={c.photos[0]!}
-                    choices={c.photos}
-                    title={c.name}
-                    leadImageId={c.isCover ? undefined : c.photos[0]!.id}
-                    setCover={setCoverImageAction}
-                  />
-                  <p className="text-xs leading-tight">
-                    {c.isCover ? <span className="mr-1 rounded bg-primary px-1 py-0.5 text-[10px] font-medium text-primary-foreground">Cover</span> : null}
-                    {c.name}
-                  </p>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : images.length > 1 ? (
+        {!colourway && images.length > 1 ? (
           <div className="flex items-center gap-3">
             <div className="w-16">
               <CoverPicker productId={product.id} scope="product" current={allChoices[0]!} choices={allChoices} title="Cover photo" setCover={setCoverImageAction} />
@@ -243,80 +373,14 @@ async function Editor({ params }: { params: Promise<{ id: string }> }) {
         )}
       </Section>
 
+      {colourway ? null : (
       <Section title="Quality tiers, sources and pricing" internal description={`FX in use (read-only, from settings v${detail.settingsVersionId}): 1 CNY = ${detail.fxRate} CAD. Prices are CAD; costs are CNY.`}>
-        {tiers.map(({ tier, pricing, sources }) => {
-          const primary = sources.find((s) => s.role === "primary" && s.active);
-          return (
-            <div key={tier.id} className="space-y-3 rounded-xl border bg-background p-3">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-semibold">{tier.displayName}</h3>
-                {tier.isCustomerFacing ? null : <StatusChip value="draft" label="Hidden default" />}
-                {!tier.active ? <StatusChip value="inactive" label="Inactive" /> : null}
-                <span className="text-sm text-muted-foreground">
-                  Current {cad(tier.currentPriceCents)} · recommended {cad(pricing.recommendedPriceCents)} · margin {cad(pricing.expectedMarginCents)}
-                </span>
-              </div>
-              <TierForm
-                save={saveTierAction}
-                preview={previewEngineAction}
-                values={{
-                  id: tier.id,
-                  productId: product.id,
-                  code: tier.code,
-                  displayName: tier.displayName,
-                  description: tier.description,
-                  isCustomerFacing: tier.isCustomerFacing,
-                  sortOrder: tier.sortOrder,
-                  active: tier.active,
-                  valueTier: pricing.valueTier,
-                  comparableRetail: amountText(pricing.comparableRetailCents),
-                  manualOverridePrice: amountText(pricing.manualOverridePriceCents),
-                  overrideReason: pricing.overrideReason ?? "",
-                  primaryCostCny: primary ? amountText(primary.costFen) : null,
-                  primaryDomesticCny: primary ? amountText(primary.estimatedDomesticFen) : null,
-                  categoryId: product.categoryId,
-                  estimatedWeightG: internal?.estimatedWeightG ?? null,
-                }}
-              />
-              <div className="space-y-2">
-                <h4 className="text-sm font-semibold">Sources</h4>
-                {sources.map((s) => (
-                  <div key={s.id}>
-                    <p className="mb-1 text-xs text-muted-foreground">
-                      {s.supplierName} · {s.role}
-                      {s.active ? "" : " · inactive"}
-                    </p>
-                    <SourceForm
-                      tierId={tier.id}
-                      productId={product.id}
-                      suppliers={suppliers}
-                      save={saveSourceAction}
-                      deactivate={deactivateSourceAction}
-                      values={{
-                        id: s.id,
-                        supplierId: s.supplierId,
-                        role: s.role,
-                        platform: s.platform ?? "other",
-                        sourceUrl: s.sourceUrl ?? "",
-                        costFen: s.costFen,
-                        estimatedDomesticFen: s.estimatedDomesticFen,
-                        notes: s.notes ?? "",
-                        active: s.active,
-                      }}
-                    />
-                  </div>
-                ))}
-                <details className="rounded-lg border p-2">
-                  <summary className="cursor-pointer text-sm font-medium">Add source</summary>
-                  <div className="mt-2">
-                    <SourceForm tierId={tier.id} productId={product.id} suppliers={suppliers} save={saveSourceAction} />
-                  </div>
-                </details>
-              </div>
-            </div>
-          );
-        })}
-
+        {tiers.map((t) => (
+          <div key={t.tier.id} className="space-y-3 rounded-xl border bg-background p-3">
+            {tierHeader(t)}
+            {tierBody(t)}
+          </div>
+        ))}
         <details className="rounded-xl border p-3">
           <summary className="cursor-pointer text-sm font-semibold">Add quality tier</summary>
           <div className="mt-3">
@@ -344,6 +408,7 @@ async function Editor({ params }: { params: Promise<{ id: string }> }) {
           </div>
         </details>
       </Section>
+      )}
     </div>
   );
 }
