@@ -2,7 +2,7 @@
 
 import { XIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useTransition } from "react";
+import { useOptimistic, useRef, useState, useTransition } from "react";
 import type { ActionResult } from "@/contracts/results";
 import { cn } from "@/lib/utils";
 import { ResultMessage } from "./action-form";
@@ -39,14 +39,22 @@ export function CoverPicker({
   const dialog = useRef<HTMLDialogElement>(null);
   const [pending, start] = useTransition();
   const [result, setResult] = useState<ActionResult<unknown> | null>(null);
+  // Optimistic: the chosen photo shows at once and the pop-up closes. When the save ends, `current` (re-rendered by
+  // the action's revalidation) takes over again, or the old photo comes back if the save failed.
+  const [display, setDisplay] = useOptimistic(current);
 
   function choose(imageId: string, chosenScope: "product" | "tier" = scope) {
-    if (imageId === current.id && chosenScope === scope) return dialog.current?.close();
+    if (imageId === display.id && chosenScope === scope) return dialog.current?.close();
+    const picked = choices.find((c) => c.id === imageId);
+    setResult(null);
+    dialog.current?.close();
     start(async () => {
+      if (picked && chosenScope === scope) setDisplay(picked);
       const res = await setCover({ productId, imageId, scope: chosenScope });
-      setResult(res.ok ? null : res);
-      if (res.ok) dialog.current?.close();
-      router.refresh();
+      if (!res.ok) {
+        setResult(res);
+        router.refresh();
+      }
     });
   }
 
@@ -60,7 +68,7 @@ export function CoverPicker({
         className="group relative block w-full shrink-0 overflow-hidden rounded-md border hover:ring-2 hover:ring-ring/50 focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={current.url} alt={current.alt} width={96} height={120} className={cn("object-cover", size === "sm" ? "h-20 w-16" : "aspect-[4/5] w-full")} />
+        <img src={display.url} alt={display.alt} width={96} height={120} className={cn("object-cover", size === "sm" ? "h-20 w-16" : "aspect-[4/5] w-full")} />
         <span className="absolute inset-x-0 bottom-0 bg-black/60 text-center text-[10px] text-white opacity-0 group-hover:opacity-100">Change</span>
       </button>
       <dialog
@@ -98,7 +106,7 @@ export function CoverPicker({
                 onClick={() => choose(img.id)}
                 className={cn(
                   "block w-full overflow-hidden rounded-md border-2",
-                  img.id === current.id ? "border-primary" : "border-transparent hover:border-muted-foreground/50",
+                  img.id === display.id ? "border-primary" : "border-transparent hover:border-muted-foreground/50",
                 )}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -108,12 +116,8 @@ export function CoverPicker({
             </li>
           ))}
         </ul>
-        {result ? (
-          <div className="px-4 pb-4">
-            <ResultMessage result={result} />
-          </div>
-        ) : null}
       </dialog>
+      {result ? <ResultMessage result={result} /> : null}
     </>
   );
 }
