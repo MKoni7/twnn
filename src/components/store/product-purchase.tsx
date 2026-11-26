@@ -155,7 +155,9 @@ export function ProductPurchase({
     <div className="grid gap-8 pb-20 md:pb-0 lg:grid-cols-2 lg:gap-14">
       {/* The gallery is the shorter column, so it stays under the sticky header (h-16) while the purchase panel scrolls. */}
       <div className="space-y-3 lg:sticky lg:top-20 lg:self-start">
-        <div className="overflow-hidden rounded-md bg-muted">
+        {/* 4:5 photo sized to the screen: its height never exceeds the viewport minus the header and the photo strip
+            (width = height x 0.8), so the whole photo is visible without scrolling. */}
+        <div className="w-[min(100%,calc((100svh-15rem)*0.8))] overflow-hidden rounded-md bg-muted">
           {/* Keyed: a new photo remounts and crossfades in over the muted frame. */}
           <ProductImage key={mainImage?.key ?? "none"} image={mainImage} priority sizes="(min-width: 1024px) 50vw, 100vw" className="animate-fade-in" />
         </div>
@@ -172,7 +174,7 @@ export function ProductPurchase({
                     aria-current={current}
                     className="press block overflow-hidden rounded-md opacity-75 ring-offset-2 ring-offset-background outline-none hover:opacity-100 focus-visible:ring-3 focus-visible:ring-ring/60 aria-[current=true]:opacity-100 aria-[current=true]:ring-2 aria-[current=true]:ring-foreground"
                   >
-                    <ProductImage image={img} sizes="64px" className="w-16" />
+                    <ProductImage image={img} sizes="56px" className="w-14" />
                   </button>
                 </li>
               );

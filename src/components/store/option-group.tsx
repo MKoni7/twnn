@@ -62,10 +62,10 @@ export function OptionGroup({
                   // Press feedback only on options that can be chosen.
                   !o.disabled && "press",
                   layout === "cards" && "py-2.5 pr-10",
-                  layout === "swatches" && "w-20 justify-start gap-1 overflow-hidden p-1 text-center text-xs sm:w-24",
+                  layout === "swatches" && "w-14 justify-start gap-1 overflow-hidden p-0.5 text-center text-[10px] sm:w-16",
                 )}
               >
-                {layout === "swatches" ? <ProductImage image={o.image ?? null} sizes="96px" className="rounded-md" /> : null}
+                {layout === "swatches" ? <ProductImage image={o.image ?? null} sizes="64px" className="rounded-md" /> : null}
                 {layout === "cards" && selected ? (
                   // Mounted on selection, so the pop plays once each time a card becomes selected.
                   <span aria-hidden className="absolute right-3 top-3 inline-flex size-5 items-center justify-center rounded-full bg-foreground text-background">
