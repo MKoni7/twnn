@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { ActionResult } from "@/contracts/results";
 import { fitForUpload } from "./fit-for-upload";
@@ -37,7 +36,6 @@ function parseAlbums(raw: unknown): Album[] | null {
 const extOf = (url: string) => (/\.(jpe?g|png|webp)(?:$|[?#])/i.exec(url)?.[1] ?? "jpg").toLowerCase();
 
 export function YupooReceiver({ revalidate, group }: { revalidate: Revalidate; group: Group }) {
-  const router = useRouter();
   const [status, setStatus] = useState("Waiting for the Yupoo page…");
   // Albums received, waiting for the admin to choose "one product in several colours" (D-D38) and start.
   const [ready, setReady] = useState<{ count: number; start: (groupName: string | null) => void } | null>(null);
@@ -127,7 +125,9 @@ export function YupooReceiver({ revalidate, group }: { revalidate: Revalidate; g
         setError(`${failed} of ${total} photo(s) could not be copied. Opening the review screen, where you can add them…`);
         await new Promise((r) => setTimeout(r, 2500));
       }
-      router.push(`/admin/imports/${batchId}`);
+      // A full page load, not a client navigation: a dropped RSC stream after the long copy left a blank error screen.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- deliberate full load (see above)
+      window.location.assign(`/admin/imports/${batchId}`);
     }
 
     function onMessage(e: MessageEvent) {
@@ -167,7 +167,7 @@ export function YupooReceiver({ revalidate, group }: { revalidate: Revalidate; g
     // The ready ping carries no data, so any origin may receive it; the bookmarklet checks it came from twnn.
     opener.postMessage({ type: "twnn-yupoo-ready" }, "*");
     return () => window.removeEventListener("message", onMessage);
-  }, [revalidate, group, router]);
+  }, [revalidate, group]);
 
   if (noOpener) {
     return (
