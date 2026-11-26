@@ -3,6 +3,7 @@ import { drizzle, type PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import postgres, { type Sql } from "postgres";
 import { serverEnv } from "@/lib/env";
 import { createIdleHold, createStaleGuard } from "./hold-until-idle";
+import { watchQueries } from "./query-watchdog";
 import * as schema from "./schema";
 
 export type Database = PostgresJsDatabase<typeof schema>;
@@ -16,14 +17,20 @@ const hold = createIdleHold((IDLE_TIMEOUT_S + 2) * 1000);
 // And a pool unused for longer than the idle timeout is replaced, not reused (see createStaleGuard).
 const used = createStaleGuard(IDLE_TIMEOUT_S * 1000);
 
+/** Stops using `pool` (if it is still current); the next database use opens a new one. */
+function retire(pool: Sql, closeAfterS: number) {
+  if (g.__pgSql !== pool) return;
+  g.__pgSql = undefined;
+  g.__drizzleDb = undefined;
+  void pool.end({ timeout: closeAfterS }).catch(() => {});
+}
+
+// No single query of ours takes this long; one that does is waiting on a dead connection (see query-watchdog.ts).
+const QUERY_LIMIT_MS = 25_000;
+
 function touch() {
-  if (used() && g.__pgSql) {
-    const old = g.__pgSql;
-    g.__pgSql = undefined;
-    g.__drizzleDb = undefined;
-    // Gentle close: a query still running on the old pool may finish (it is not reused for anything new).
-    void old.end({ timeout: 30 }).catch(() => {});
-  }
+  // Gentle close: a query still running on the old pool may finish (it is not reused for anything new).
+  if (used() && g.__pgSql) retire(g.__pgSql, 30);
   hold();
 }
 
@@ -43,7 +50,10 @@ function getSql(): Sql {
 }
 
 function getDb(): Database {
-  return (g.__drizzleDb ??= drizzle(getSql(), { schema }));
+  if (g.__drizzleDb) return g.__drizzleDb;
+  const pool = getSql();
+  // A stuck query closes its pool at once (destroying the dead socket fails the query) so a retry gets fresh ones.
+  return (g.__drizzleDb = drizzle(watchQueries(pool, QUERY_LIMIT_MS, () => retire(pool, 0)), { schema }));
 }
 
 function lazy<T extends object>(target: () => T, callable: boolean): T {
