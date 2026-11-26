@@ -5,7 +5,7 @@ import { z } from "zod";
 
 export const ImageAltInput = z.strictObject({ imageId: z.uuid(), alt: z.string().trim().min(1).max(200) });
 export const ImageDeleteInput = z.strictObject({ imageId: z.uuid() });
-export const ImageReorderInput = z.strictObject({ productId: z.uuid(), orderedImageIds: z.array(z.uuid()).min(1).max(30) });
+export const ImageReorderInput = z.strictObject({ productId: z.uuid(), orderedImageIds: z.array(z.uuid()).min(1).max(500) });
 
 export const BulkStatusInput = z.strictObject({
   productIds: z.array(z.uuid()).min(1).max(200),
@@ -39,3 +39,6 @@ export const EnginePreviewInput = z.strictObject({
   estimatedWeightG: z.coerce.number().int().min(1).max(50000).nullable(),
 });
 export type EnginePreviewInput = z.infer<typeof EnginePreviewInput>;
+
+/** Cover picker: "product" puts the photo first overall (and its colour first on colourway products); "tier" makes it its colour's thumbnail. */
+export const CoverImageInput = z.strictObject({ productId: z.uuid(), imageId: z.uuid(), scope: z.enum(["product", "tier"]) });

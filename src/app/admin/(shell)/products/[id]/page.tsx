@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { ActionForm } from "@/components/admin/action-form";
+import { CoverPicker, type PickerGroup } from "@/components/admin/cover-picker";
 import { cad, amountText } from "@/components/admin/format";
 import { CheckField, Section, SelectField, StatusChip, TextField } from "@/components/admin/fields";
 import { ImageUploader } from "@/components/admin/image-uploader";
@@ -22,6 +23,7 @@ import {
   deleteImageAction,
   generateVariantsAction,
   moveImageAction,
+  setCoverImageAction,
   previewEngineAction,
   saveProductAction,
   saveSourceAction,
@@ -48,6 +50,15 @@ async function Editor({ params }: { params: Promise<{ id: string }> }) {
   const { product, internal, tiers, variants, images, publishIssues } = detail;
   const activeCats = categories.filter((c) => c.active || c.id === product.categoryId);
   const live = product.status === "active";
+  // Cover picker: colourway products group photos by colour in tier order (each colour's first photo is its swatch).
+  const colourway = product.optionAxis === "colour";
+  const pickerImage = (i: (typeof images)[number]) => ({ id: i.id, url: publicImageUrl(i.storageKey, 400), alt: i.alt });
+  const pickerGroups: PickerGroup[] = colourway
+    ? [
+        ...tiers.map((t) => ({ tierId: t.tier.id, name: t.tier.displayName, images: images.filter((i) => i.tierId === t.tier.id).map(pickerImage) })),
+        { tierId: null, name: "All colours", images: images.filter((i) => i.tierId === null).map(pickerImage) },
+      ]
+    : [{ tierId: null, name: "Photos", images: images.map(pickerImage) }];
 
   return (
     <div className="space-y-6">
@@ -119,6 +130,18 @@ async function Editor({ params }: { params: Promise<{ id: string }> }) {
               <CheckField label={`I confirm “${product.brand}” goods sold here are genuine or authorized, not counterfeit.`} name="confirm" required />
             </ActionForm>
           )}
+        </Section>
+      ) : null}
+
+      {images.length > 1 ? (
+        <Section title="Cover photo" description="Choose the photo customers see first.">
+          <CoverPicker
+            productId={product.id}
+            colourway={colourway}
+            cover={pickerImage(images[0]!)}
+            groups={pickerGroups}
+            setCover={setCoverImageAction}
+          />
         </Section>
       ) : null}
 

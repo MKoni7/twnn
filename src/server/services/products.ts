@@ -21,9 +21,11 @@ import {
   EnginePreviewInput,
   ImageAltInput,
   ImageDeleteInput,
+  CoverImageInput,
   ImageReorderInput,
   ProductListFilter,
 } from "./catalogue-inputs";
+import { coverOrder, leadTierOrder } from "./cover-order";
 import {
   assertActiveAdmin,
   cadTextToCents,
@@ -626,8 +628,49 @@ export async function reorderImages(admin: AdminSession, raw: unknown): Promise<
     if (input.orderedImageIds.length !== ids.size || !input.orderedImageIds.every((i) => ids.has(i))) {
       throw new DomainError("CONFLICT", "The image list changed; reload and try again.");
     }
-    for (const [i, id] of input.orderedImageIds.entries()) await tx.update(images).set({ sortOrder: i }).where(eq(images.id, id));
+    await writeSortOrder(tx, "product_images", input.orderedImageIds);
     await writeAudit(tx, admin, { action: "image.reorder", entityType: "product", entityId: input.productId, after: { order: input.orderedImageIds } });
+  });
+}
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+/** sort_order = position, for every id, in one statement (a colourway product can have hundreds of photos). */
+async function writeSortOrder(tx: Tx, table: "product_images" | "product_quality_tiers", ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const values = sql.join(
+    ids.map((id, i) => sql`(${id}::uuid, ${i}::int)`),
+    sql`, `,
+  );
+  await tx.execute(sql`update ${sql.identifier(table)} as t set sort_order = v.ord from (values ${values}) as v(id, ord) where t.id = v.id`);
+}
+
+/**
+ * Cover picker (admin product page). "product": the photo becomes the product's first photo (shop card) and, on a
+ * colourway product, its colour moves first so the product page opens on it. "tier": the photo becomes its colour's
+ * thumbnail (first photo of that colour).
+ */
+export async function setCoverImage(admin: AdminSession, raw: unknown): Promise<void> {
+  const input = parseInput(CoverImageInput, raw);
+  await db.transaction(async (tx) => {
+    await assertActiveAdmin(tx, admin);
+    const [product] = await tx.select({ optionAxis: products.optionAxis }).from(products).where(eq(products.id, input.productId)).limit(1);
+    if (!product) throw new DomainError("NOT_FOUND", "Product not found.");
+    const current = await tx
+      .select({ id: images.id, tierId: images.tierId })
+      .from(images)
+      .where(eq(images.productId, input.productId))
+      .orderBy(asc(images.sortOrder), asc(images.createdAt), asc(images.id));
+    const img = current.find((i) => i.id === input.imageId);
+    if (!img) throw new DomainError("NOT_FOUND", "Image not found.");
+    await writeSortOrder(tx, "product_images", coverOrder(current, input.imageId, input.scope));
+    let leadTier: string | null = null;
+    if (input.scope === "product" && product.optionAxis === "colour" && img.tierId) {
+      const tierRows = await tx.select({ id: tiers.id }).from(tiers).where(eq(tiers.productId, input.productId)).orderBy(asc(tiers.sortOrder), asc(tiers.createdAt));
+      await writeSortOrder(tx, "product_quality_tiers", leadTierOrder(tierRows.map((t) => t.id), img.tierId));
+      leadTier = img.tierId;
+    }
+    await writeAudit(tx, admin, { action: "image.cover", entityType: "product", entityId: input.productId, after: { imageId: input.imageId, scope: input.scope, leadTier } });
   });
 }
 

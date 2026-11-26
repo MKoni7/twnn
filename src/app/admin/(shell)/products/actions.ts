@@ -188,3 +188,8 @@ export async function deleteImageAction(_prev: Prev, fd: FormData): Promise<Acti
 export async function previewEngineAction(input: unknown): Promise<ActionResult<svc.EnginePanel>> {
   return runAdminAction((admin) => svc.previewEngine(admin, input));
 }
+
+/** Cover picker: called directly from the client with { productId, imageId, scope }. */
+export async function setCoverImageAction(input: { productId: string; imageId: string; scope: "product" | "tier" }): Promise<ActionResult<unknown>> {
+  return runAdminAction((admin) => svc.setCoverImage(admin, input), { ...TAGS, paths: [`/admin/products/${input.productId}`] });
+}

@@ -258,6 +258,39 @@ describe("admin catalogue workflow", () => {
     expect(await code(products.deleteImage(admin, { imageId: left[0]!.id }))).toBe("CONFLICT");
   });
 
+  it("cover picker: a colour's photo can lead the product (colour first) or become that colour's thumbnail", async () => {
+    const before = (await products.getProductAdmin(productId))!;
+    const [t0, t1] = [before.tiers[0]!.tier.id, before.tiers[1]!.tier.id];
+    await sql`update products set option_axis = 'colour' where id = ${productId}`;
+    try {
+      const attach = async (alt: string, tierId: string) => {
+        const u = await storePendingImage(admin, await png());
+        await products.attachImage(admin, { productId, uploadId: u.uploadId, alt, tierId });
+      };
+      await attach("T1 side", t1);
+      await attach("T1 top", t1);
+      const imgs = (await products.getProductAdmin(productId))!.images;
+      const top = imgs.find((i) => i.alt === "T1 top")!;
+      const side = imgs.find((i) => i.alt === "T1 side")!;
+
+      await products.setCoverImage(admin, { productId, imageId: top.id, scope: "tier" });
+      let d = (await products.getProductAdmin(productId))!;
+      const t1Photos = d.images.filter((i) => i.tierId === t1).map((i) => i.alt);
+      expect(t1Photos[0]).toBe("T1 top");
+      expect(d.images[0]!.alt).not.toBe("T1 top"); // overall cover unchanged
+      expect(d.tiers[0]!.tier.id).toBe(t0);
+
+      await products.setCoverImage(admin, { productId, imageId: side.id, scope: "product" });
+      d = (await products.getProductAdmin(productId))!;
+      expect(d.images[0]!.alt).toBe("T1 side");
+      expect(d.tiers[0]!.tier.id).toBe(t1); // the product page opens on that colour
+      expect(d.images.map((i) => i.id).sort()).toEqual(imgs.map((i) => i.id).sort()); // nothing lost
+      expect(await code(products.setCoverImage(admin, { productId, imageId: randomUUID(), scope: "product" }))).toBe("NOT_FOUND");
+    } finally {
+      await sql`update products set option_axis = 'quality' where id = ${productId}`;
+    }
+  });
+
   it("expired and unknown uploads cannot be attached", async () => {
     const u = await storePendingImage(admin, await png());
     await sql`update pending_uploads set expires_at = now() - interval '1 minute' where id = ${u.uploadId}`;
