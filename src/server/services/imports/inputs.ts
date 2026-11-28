@@ -5,6 +5,7 @@ import { z } from "zod";
 // ImportRowEditInput / ImportSelectInput / ImportPublishInput come from src/contracts/inputs.ts.
 
 export const BatchIdInput = z.strictObject({ batchId: z.uuid() });
+export const ImportRowDeleteInput = z.strictObject({ batchId: z.uuid(), rowId: z.uuid() });
 
 export const SelectAllValidInput = z.strictObject({ batchId: z.uuid(), selected: z.boolean() });
 

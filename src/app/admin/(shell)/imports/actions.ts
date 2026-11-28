@@ -60,3 +60,12 @@ export async function discardBatchAction(_prev: ActionResult<unknown> | null, fd
   if (result.ok) redirect("/admin/imports");
   return result;
 }
+
+export async function deleteRowAction(input: unknown): Promise<ActionResult<void>> {
+  return runAdminAction((admin) => svc.deleteRow(admin, input), { paths: ["/admin/imports"] });
+}
+
+/** Trash button in the imports list (bound to the batch on the server); stays on the list. */
+export async function discardBatchFromListAction(batchId: string): Promise<ActionResult<void>> {
+  return runAdminAction((admin) => svc.discardBatch(admin, { batchId }), { paths: ["/admin/imports"] });
+}

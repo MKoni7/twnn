@@ -16,6 +16,7 @@ import { NamesSizesPanel } from "@/components/admin/imports/names-sizes-panel";
 import { aiSuggestEnabled, getBatch, IMPORT_PAGE_SIZE, listRows } from "@/server/services/imports";
 import { listSuppliers } from "@/server/services/suppliers";
 import {
+  deleteRowAction,
   discardBatchAction,
   editRowAction,
   mapValueAction,
@@ -120,6 +121,7 @@ async function Review({ params, searchParams }: { params: Promise<{ batchId: str
         open={open}
         editRow={editRowAction}
         selectRows={selectRowsAction}
+        deleteRow={deleteRowAction}
         rows={list.rows.map((r) => ({
           id: r.id,
           rowNumber: r.rowNumber,

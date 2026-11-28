@@ -12,6 +12,7 @@ import { loadContext } from "./context";
 import { deleteStoredImage, storeProcessedImage } from "./images";
 import {
   BatchIdInput,
+  ImportRowDeleteInput,
   IMPORT_FILE_NAME_MAX,
   IMPORT_MAX_IMAGES_PER_BATCH,
   IMPORT_PAGE_SIZE,
@@ -369,6 +370,44 @@ export async function storeImportImage(admin: AdminSession, input: { batchId: st
 // ── Discard ──────────────────────────────────────────────────────────────────
 
 /** Deletes a batch, its rows, its unclaimed bulk images (and files) and the raw upload. Published products are untouched. */
+/**
+ * Removes one unpublished row from an open import. Its uploaded photos go too, unless another row of the batch
+ * names the same file; the rest of the batch is re-validated (colourway groups and duplicates span rows).
+ */
+export async function deleteRow(admin: AdminSession, raw: unknown): Promise<void> {
+  const input = parseInput(ImportRowDeleteInput, raw);
+  const orphanKeys = await db.transaction(async (tx) => {
+    await assertActiveAdmin(tx, admin);
+    const [row] = await tx.select().from(importRows).where(eq(importRows.id, input.rowId)).for("update");
+    if (!row || row.batchId !== input.batchId) throw new DomainError("NOT_FOUND", "Row not found.");
+    const batch = await requireOpenBatch(tx, row.batchId);
+    if (batch.status === "publishing") throw new DomainError("CONFLICT", "Finish or pause publishing before deleting rows.");
+    if (row.productId || row.status === "published") throw new DomainError("CONFLICT", "That row was already published. Delete or archive the product instead.");
+    const refsOf = (n: unknown) => splitRefs(String((n as NormalizedRow | null)?.image_refs ?? "")).map((r) => r.toLowerCase());
+    const mine = refsOf(row.normalized);
+    const others = await tx.select({ normalized: importRows.normalized }).from(importRows).where(and(eq(importRows.batchId, row.batchId), sql`${importRows.id} <> ${row.id}`));
+    const used = new Set(others.flatMap((o) => refsOf(o.normalized)));
+    const drop = mine.filter((r) => !used.has(r));
+    const imgs = drop.length
+      ? await tx
+          .delete(importImages)
+          .where(and(eq(importImages.batchId, row.batchId), inArray(importImages.fileKey, drop), sql`${importImages.productId} is null`))
+          .returning({ key: importImages.storageKey })
+      : [];
+    await tx.delete(importRows).where(eq(importRows.id, row.id));
+    await tx.update(importBatches).set({ rowCount: sql`greatest(${importBatches.rowCount} - 1, 0)` }).where(eq(importBatches.id, row.batchId));
+    await revalidate(tx, row.batchId);
+    await writeAudit(tx, admin, {
+      action: "import.row_delete",
+      entityType: "import_batch",
+      entityId: row.batchId,
+      before: { row: row.rowNumber, name: (row.normalized as NormalizedRow | null)?.product_name ?? null, images: imgs.length },
+    });
+    return imgs.map((i) => i.key);
+  });
+  await Promise.allSettled(orphanKeys.map((k) => deleteStoredImage(k)));
+}
+
 export async function discardBatch(admin: AdminSession, raw: unknown): Promise<void> {
   const { batchId } = parseInput(BatchIdInput, raw);
   const { fileKey, orphanKeys } = await db.transaction(async (tx) => {

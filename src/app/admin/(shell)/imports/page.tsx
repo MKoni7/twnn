@@ -6,10 +6,11 @@ import { Section, StatusChip } from "@/components/admin/fields";
 import { ImportUploadForm } from "@/components/admin/imports/upload-form";
 import { YupooBookmarkletLink } from "@/components/admin/imports/yupoo-bookmarklet-link";
 import { YupooImportForm } from "@/components/admin/imports/yupoo-form";
+import { TrashButton } from "@/components/admin/trash-button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { requireAdminPage } from "@/lib/auth/admin-page";
 import { listBatches } from "@/server/services/imports";
-import { revalidateBatchAction } from "./actions";
+import { discardBatchFromListAction, revalidateBatchAction } from "./actions";
 
 export const metadata: Metadata = { title: "Catalogue imports", robots: { index: false, follow: false } };
 
@@ -65,12 +66,15 @@ async function Imports() {
                 <TableHead>Errors</TableHead>
                 <TableHead>Published</TableHead>
                 <TableHead>Uploaded</TableHead>
+                <TableHead className="w-10">
+                  <span className="sr-only">Delete</span>
+                </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {batches.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
+                  <TableCell colSpan={9} className="py-8 text-center text-muted-foreground">
                     No imports yet.
                   </TableCell>
                 </TableRow>
@@ -91,6 +95,15 @@ async function Imports() {
                   <TableCell>{b.counts.error ?? 0}</TableCell>
                   <TableCell>{b.counts.published ?? 0}</TableCell>
                   <TableCell className="whitespace-nowrap text-xs">{dateTime(b.createdAt)}</TableCell>
+                  <TableCell>
+                    {b.status === "publishing" ? null : (
+                      <TrashButton
+                        action={discardBatchFromListAction.bind(null, b.id)}
+                        label={`Delete import ${b.fileName}`}
+                        confirmText={`Delete the import "${b.fileName}"? Its rows and unpublished photos are removed; products already published from it stay. This cannot be undone.`}
+                      />
+                    )}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

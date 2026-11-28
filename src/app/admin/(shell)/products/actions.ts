@@ -206,3 +206,8 @@ export async function showTierFirstAction(_prev: Prev, fd: FormData): Promise<Ac
   const productId = str(fd, "productId");
   return runAdminAction((admin) => svc.showTierFirst(admin, { productId, tierId: str(fd, "tierId") }), { ...TAGS, paths: [`/admin/products/${productId}`] });
 }
+
+/** Trash button on a colour row (bound to the product and tier on the server). */
+export async function deleteTierAction(productId: string, tierId: string): Promise<ActionResult<{ deleted: boolean }>> {
+  return runAdminAction((admin) => svc.deleteTier(admin, { productId, tierId }), { ...TAGS, paths: [`/admin/products/${productId}`] });
+}
