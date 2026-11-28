@@ -5,20 +5,22 @@ import { useEffect, useRef, useState } from "react";
 import type { ActionResult } from "@/contracts/results";
 import { fitForUpload } from "./fit-for-upload";
 
-// Receiving end of the "Send to twnn" bookmarklet (D-D32). Opened by the bookmarklet from a Yupoo page; only
-// messages from that opener on a *.x.yupoo.com origin are accepted. Creates one import row per album (title
-// read by the bookmarklet), then asks the Yupoo page for each photo and uploads it under the server-assigned
-// name, re-checks the rows and opens the review screen. Nothing is published from here.
+// Receiving end of the "Send to twnn" bookmarklet (D-D32, D-D39). Opened by the bookmarklet from a Yupoo, Taobao,
+// Tmall or Weidian page; only messages from that opener on one of those sites' origins are accepted. Creates one
+// import row per album or product (title, price and store read by the bookmarklet), then asks the source page for
+// each photo and uploads it under the server-assigned name, re-checks the rows and opens the review screen. Nothing
+// is published from here.
 
-const STORE_ORIGIN = /^https:\/\/[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.x\.yupoo\.com$/;
-const PHOTO = /^https:\/\/photo\.yupoo\.com\/[^\s]{1,400}$/;
+const STORE_ORIGIN = /^https:\/\/(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.x\.yupoo\.com|(?:[a-z0-9-]{1,63}\.){0,3}(?:taobao\.com|tmall\.com|tmall\.hk|weidian\.com))$/;
+const PHOTO = /^https:\/\/(?:photo\.yupoo\.com|[a-z0-9-]{1,63}\.alicdn\.com|si\.geilicdn\.com)\/[^\s]{1,400}$/;
+const CNY = /^\d{1,7}(?:\.\d{1,2})?$/;
 const MAX_ALBUMS = 50;
 const MAX_PHOTOS = 10;
 const PARALLEL = 3;
 
 type Revalidate = (input: unknown) => Promise<ActionResult<{ changed: number }>>;
 type Group = (input: unknown) => Promise<ActionResult<{ rows: number }>>;
-type Album = { url: string; title: string; photos: string[] };
+type Album = { url: string; title: string; photos: string[]; cny?: string; store?: string };
 type Photo = { ok: boolean; mime?: string; buf?: ArrayBuffer };
 
 function parseAlbums(raw: unknown): Album[] | null {
@@ -28,7 +30,9 @@ function parseAlbums(raw: unknown): Album[] | null {
     if (!a || typeof a.url !== "string" || a.url.length > 500) continue;
     const title = typeof a.title === "string" ? a.title.slice(0, 300) : "";
     const photos = Array.isArray(a.photos) ? a.photos.filter((p: unknown): p is string => typeof p === "string" && PHOTO.test(p)).slice(0, MAX_PHOTOS) : [];
-    out.push({ url: a.url, title, photos });
+    const cny = typeof a.cny === "string" && CNY.test(a.cny) ? a.cny : undefined;
+    const store = typeof a.store === "string" && a.store.trim() ? a.store.trim().slice(0, 120) : undefined;
+    out.push({ url: a.url, title, photos, cny, store });
   }
   return out.length ? out : null;
 }
@@ -36,7 +40,7 @@ function parseAlbums(raw: unknown): Album[] | null {
 const extOf = (url: string) => (/\.(jpe?g|png|webp)(?:$|[?#])/i.exec(url)?.[1] ?? "jpg").toLowerCase();
 
 export function YupooReceiver({ revalidate, group }: { revalidate: Revalidate; group: Group }) {
-  const [status, setStatus] = useState("Waiting for the Yupoo page…");
+  const [status, setStatus] = useState("Waiting for the source page…");
   // Albums received, waiting for the admin to choose "one product in several colours" (D-D38) and start.
   const [ready, setReady] = useState<{ count: number; start: (groupName: string | null) => void } | null>(null);
   const [asOne, setAsOne] = useState(false);
@@ -70,11 +74,13 @@ export function YupooReceiver({ revalidate, group }: { revalidate: Revalidate; g
       });
 
     async function run(albums: Album[], groupName: string | null) {
-      setStatus(`Creating the import for ${albums.length} album(s)…`);
+      setStatus(`Creating the import for ${albums.length} product(s)…`);
       const res = await fetch("/api/imports/yupoo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ albums: albums.map((a) => ({ url: a.url, title: a.title || undefined, photos: a.photos.map(extOf) })) }),
+        body: JSON.stringify({
+          albums: albums.map((a) => ({ url: a.url, title: a.title || undefined, cny: a.cny, store: a.store, photos: a.photos.map(extOf) })),
+        }),
       });
       const json = (await res.json().catch(() => null)) as { batchId?: string; albums?: { fileNames: string[] }[]; error?: string } | null;
       if (!res.ok || !json?.batchId || !json.albums) {
@@ -144,7 +150,7 @@ export function YupooReceiver({ revalidate, group }: { revalidate: Revalidate; g
         source = e.origin;
         const albums = parseAlbums(d.albums);
         if (!albums) {
-          setError("No Yupoo albums were found on that page. Open an album or a category page and click Send to twnn again.");
+          setError("No products were found on that page. Open a product, album, category or store page and click Send to twnn again.");
           return;
         }
         // One album: nothing to group, start at once as before.
@@ -152,7 +158,7 @@ export function YupooReceiver({ revalidate, group }: { revalidate: Revalidate; g
           run(albums, null).catch(() => setError("Something went wrong. Check your connection and try again."));
           return;
         }
-        setStatus(`${albums.length} albums found.`);
+        setStatus(`${albums.length} products found.`);
         setReady({
           count: albums.length,
           start: (name) => {
@@ -172,7 +178,7 @@ export function YupooReceiver({ revalidate, group }: { revalidate: Revalidate; g
   if (noOpener) {
     return (
       <p className="text-sm text-muted-foreground">
-        This page is opened by the <strong>Send to twnn</strong> bookmark from a Yupoo page. Set it up on{" "}
+        This page is opened by the <strong>Send to twnn</strong> bookmark from a Yupoo, Taobao or Weidian page. Set it up on{" "}
         <Link href="/admin/imports" className="underline underline-offset-4">
           Imports
         </Link>
@@ -198,8 +204,8 @@ export function YupooReceiver({ revalidate, group }: { revalidate: Revalidate; g
               <label className="flex items-start gap-2 text-sm">
                 <input type="checkbox" className="mt-1" checked={asOne} onChange={(e) => setAsOne(e.target.checked)} />
                 <span>
-                  These albums are <strong>one product in different colours</strong>
-                  <span className="block text-xs text-muted-foreground">One product page; each album becomes a colour with its own photos and price.</span>
+                  These are <strong>one product in different colours</strong>
+                  <span className="block text-xs text-muted-foreground">One product page; each album or listing becomes a colour with its own photos and price.</span>
                 </span>
               </label>
               {asOne ? (
@@ -222,11 +228,11 @@ export function YupooReceiver({ revalidate, group }: { revalidate: Revalidate; g
             disabled={asOne && groupName.trim().length < 2}
             className="rounded-lg bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-50"
           >
-            Import {ready.count} album{ready.count === 1 ? "" : "s"}
+            Import {ready.count} product{ready.count === 1 ? "" : "s"}
           </button>
         </form>
       ) : null}
-      <p className="text-xs text-muted-foreground">Keep this tab and the Yupoo tab open until the review screen appears.</p>
+      <p className="text-xs text-muted-foreground">Keep this tab and the source tab open until the review screen appears.</p>
       {error ? (
         <p role="alert" className="rounded-lg border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive">
           {error}

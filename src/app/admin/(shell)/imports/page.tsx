@@ -39,8 +39,8 @@ async function Imports() {
       </Section>
 
       <Section
-        title="Or import from Yupoo in one click"
-        description="A bookmark that copies the albums you are looking at on Yupoo (title, ¥ price, link and photos) into a new import. One product row per album."
+        title="Or import from Yupoo, Taobao or Weidian in one click"
+        description="A bookmark that copies the product, album or store page you are looking at (title, ¥ price, link and photos) into a new import. One product row per album or listing."
       >
         <YupooBookmarkletLink />
       </Section>

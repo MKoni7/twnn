@@ -75,6 +75,43 @@ export function extractYupooTitle(html: string): string | null {
 
 export { type SetPart, splitTitlePrice } from "./title-price";
 
+export type SourceItemRef = { platform: "yupoo" | "taobao" | "weidian"; label: string; key: string; url: string; store: string | null };
+
+/**
+ * A product link the "Send to twnn" bookmarklet may hand over (D-D39): a Yupoo album, a Taobao or Tmall item, or a
+ * Weidian item, canonicalized. `key` names the uploaded photos and detects duplicates.
+ */
+export function parseSourceItemUrl(input: string): SourceItemRef | null {
+  const yupoo = parseYupooAlbumUrl(input);
+  if (yupoo) return { platform: "yupoo", label: "Yupoo", key: `yupoo-${yupoo.store}-${yupoo.albumId}`, url: yupoo.url, store: yupoo.store };
+  let url: URL;
+  try {
+    url = new URL(input.trim());
+  } catch {
+    return null;
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+  if (url.username || url.password || (url.port && url.port !== "443" && url.port !== "80")) return null;
+  const host = url.hostname.toLowerCase();
+  const id = (name: string) => {
+    const v = url.searchParams.get(name);
+    return v && /^\d{1,20}$/.test(v) ? v : null;
+  };
+  if ((host === "item.taobao.com" || host === "world.taobao.com") && url.pathname === "/item.htm") {
+    const n = id("id");
+    return n ? { platform: "taobao", label: "Taobao", key: `taobao-${n}`, url: `https://item.taobao.com/item.htm?id=${n}`, store: null } : null;
+  }
+  if ((host === "detail.tmall.com" || host === "detail.tmall.hk") && url.pathname === "/item.htm") {
+    const n = id("id");
+    return n ? { platform: "taobao", label: "Taobao", key: `tmall-${n}`, url: `https://${host}/item.htm?id=${n}`, store: null } : null;
+  }
+  if (/^(?:www\.|shop\d{0,12}\.)?weidian\.com$/.test(host) && url.pathname === "/item.html") {
+    const n = id("itemID") ?? id("itemId") ?? id("itemid");
+    return n ? { platform: "weidian", label: "Weidian", key: `weidian-${n}`, url: `https://weidian.com/item.html?itemID=${n}`, store: null } : null;
+  }
+  return null;
+}
+
 const PHOTO_EXT = /\.(jpe?g|png|webp)$/i;
 
 export const YupooBatchInput = z.strictObject({
@@ -84,6 +121,10 @@ export const YupooBatchInput = z.strictObject({
         url: z.string().trim().min(1).max(500),
         /** Album title read by the bookmarklet in the admin's browser; when absent the server reads the page. */
         title: z.string().trim().max(300).optional(),
+        /** Yuan price the Taobao/Weidian page showed (D-D39); a Yupoo price is read from the title instead. */
+        cny: z.string().trim().regex(/^\d{1,7}(?:\.\d{1,2})?$/).optional(),
+        /** Store name the page showed; becomes the supplier, created on first publish (D-D39). */
+        store: z.string().trim().max(120).optional(),
         /** File extensions of the photos the admin will upload for this album, in order. */
         photos: z.array(z.string().regex(/^(jpg|jpeg|png|webp)$/i)).max(YUPOO_MAX_PHOTOS),
       }),
@@ -92,7 +133,16 @@ export const YupooBatchInput = z.strictObject({
     .max(YUPOO_MAX_ALBUMS),
 });
 
-export type YupooAlbumResult = { albumId: string; url: string; name: string; cny: string | null; fileNames: string[]; note: string | null };
+export type YupooAlbumResult = {
+  albumId: string;
+  url: string;
+  name: string;
+  cny: string | null;
+  fileNames: string[];
+  note: string | null;
+  platform: string;
+  store: string | null;
+};
 
 function csvCell(v: string): string {
   return /[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
@@ -121,31 +171,44 @@ export async function createYupooBatch(
   await assertActiveAdmin(db, admin);
   const input = parseInput(YupooBatchInput, raw);
   const refs = input.albums.map((a, i) => {
-    const ref = parseYupooAlbumUrl(a.url);
-    if (!ref) throw new InputError("Use Yupoo album links like https://store.x.yupoo.com/albums/123456789.", { [`albums.${i}.url`]: ["Not a Yupoo album link."] });
+    const ref = parseSourceItemUrl(a.url);
+    if (!ref)
+      throw new InputError("Use Yupoo album, Taobao, Tmall or Weidian product links (e.g. https://store.x.yupoo.com/albums/123456789).", {
+        [`albums.${i}.url`]: ["Not a Yupoo album or Taobao/Tmall/Weidian product link."],
+      });
     return ref;
   });
-  if (new Set(refs.map((r) => `${r.store}/${r.albumId}`)).size !== refs.length) throw new InputError("The same album is listed twice.");
+  if (new Set(refs.map((r) => r.key)).size !== refs.length) throw new InputError("The same product is listed twice.");
 
   const pages = await Promise.all(
     refs.map((r, i) => {
       const given = input.albums[i]!.title ? clean(input.albums[i]!.title!).slice(0, 300) : "";
-      return given ? { title: given, note: null } : readAlbum(r, fetchOptions);
+      if (given) return { title: given, note: null };
+      // Only Yupoo album pages are read by the server (D-D31); other platforms need the bookmarklet's title.
+      if (r.platform !== "yupoo") return { title: null, note: "No product title was sent; fill in the product name." };
+      return readAlbum(parseYupooAlbumUrl(r.url)!, fetchOptions);
     }),
   );
   const albums: YupooAlbumResult[] = refs.map((ref, i) => {
-    const { name, cny } = splitTitlePrice(pages[i]!.title ?? "");
-    const fileNames = input.albums[i]!.photos.map((ext, n) => `yupoo-${ref.store}-${ref.albumId}-${n + 1}.${ext.toLowerCase()}`);
+    const given = input.albums[i]!;
+    const split = splitTitlePrice(pages[i]!.title ?? "");
+    const name = ref.platform === "yupoo" ? split.name : (pages[i]!.title ?? "");
+    const cny = given.cny ?? (ref.platform === "yupoo" ? split.cny : null);
+    const fileNames = given.photos.map((ext, n) => `${ref.key}-${n + 1}.${ext.toLowerCase()}`);
     if (!fileNames.every((f) => PHOTO_EXT.test(f))) throw new InputError("Photos must be JPEG, PNG or WebP.");
-    return { albumId: ref.albumId, url: ref.url, name: name || `Yupoo album ${ref.albumId}`, cny, fileNames, note: pages[i]!.note };
+    const id = ref.key.slice(ref.key.lastIndexOf("-") + 1);
+    const store = ref.platform === "yupoo" ? null : given.store ? clean(given.store).slice(0, 120) || null : null;
+    return { albumId: id, url: ref.url, name: name || `${ref.label} item ${id}`, cny, fileNames, note: pages[i]!.note, platform: ref.label, store };
   });
 
-  const header = ["product_name", "category", "cny_cost", "platform", "supplier", "private_source_url", "image_refs"];
+  const header = ["product_name", "category", "cny_cost", "platform", "supplier", "create_supplier", "private_source_url", "image_refs"];
   const lines = [header.join(",")];
   for (const a of albums) {
-    lines.push([a.name, "", a.cny ?? "", "Yupoo", "", a.url, a.fileNames.join("|")].map(csvCell).join(","));
+    // A Yupoo row leaves supplier empty: the store in the album link becomes the supplier (D-D37).
+    lines.push([a.name, "", a.cny ?? "", a.platform, a.store ?? "", a.store ? "yes" : "", a.url, a.fileNames.join("|")].map(csvCell).join(","));
   }
   const stamp = new Date().toISOString().slice(0, 16).replace("T", " ");
-  const { batchId } = await createImportBatch(admin, { fileName: `Yupoo albums ${stamp}.csv`, bytes: new TextEncoder().encode(lines.join("\r\n") + "\r\n") });
+  const labels = [...new Set(albums.map((a) => a.platform))].join(" + ");
+  const { batchId } = await createImportBatch(admin, { fileName: `${labels === "Yupoo" ? "Yupoo albums" : `${labels} items`} ${stamp}.csv`, bytes: new TextEncoder().encode(lines.join("\r\n") + "\r\n") });
   return { batchId, albums };
 }

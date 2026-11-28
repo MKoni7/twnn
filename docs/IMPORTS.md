@@ -1,6 +1,6 @@
 # IMPORTS — CSV / Excel catalogue import
 
-Handoff §4, §14. V1 requirement (LOCKED): manual one-by-one entry cannot be the only ingestion method. Scraping is **not** foundational. A Yupoo assist exists: album links + the admin's own saved photos (D-D31), or the "Send to twnn" bookmarklet that copies titles and photos from the Yupoo page the admin is viewing (D-D32) → one import row per album, then the normal review flow below.
+Handoff §4, §14. V1 requirement (LOCKED): manual one-by-one entry cannot be the only ingestion method. Scraping is **not** foundational. A Yupoo assist exists: album links + the admin's own saved photos (D-D31), or the "Send to twnn" bookmarklet that copies titles, prices and photos from the Yupoo, Taobao, Tmall or Weidian product or store page the admin is viewing (D-D32, D-D39) → one import row per album or product, then the normal review flow below.
 
 ## Flow (LOCKED)
 

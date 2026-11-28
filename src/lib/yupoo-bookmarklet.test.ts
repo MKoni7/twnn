@@ -25,4 +25,14 @@ describe("yupoo bookmarklet", () => {
   it("escapes the origin as a string literal", () => {
     expect(yupooBookmarkletSource('https://x"y')).toContain('var T="https://x\\"y"');
   });
+
+  it("runs on Yupoo, Taobao, Tmall and Weidian pages and lists their photo hosts", () => {
+    const src = yupooBookmarkletSource("https://www.twnn.ca");
+    expect(src).toContain("x\\.yupoo\\.com");
+    expect(src).toContain("taobao\\.com|tmall\\.com|tmall\\.hk");
+    expect(src).toContain("weidian\\.com");
+    expect(src).toContain("alicdn\\.com");
+    expect(src).toContain("si\\.geilicdn\\.com");
+    expect(src).toContain("MAX=50");
+  });
 });
