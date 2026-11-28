@@ -54,7 +54,7 @@ try{var r=await fetch(u);var a=yRead(new DOMParser().parseFromString(await r.tex
 return out;
 };
 var src=function(i){return i.getAttribute("data-src")||i.getAttribute("data-ks-lazyload")||i.getAttribute("src")||"";};
-var ali=function(u){u=abs(u).split("?")[0];if(!/^https:\/\/[a-z0-9-]+\.alicdn\.com\/.*\/(imgextra|bao\/uploaded)\//.test(u))return "";var m=u.match(/^(.*?\.(?:jpe?g|png|webp))(?:_.*)?$/i);return m?m[1]:"";};
+var ali=function(u){u=abs(u).split("?")[0];if(!/^https:\/\/[a-z0-9-]+\.alicdn\.com\/(?:.*\/)?(imgextra|bao\/uploaded)\//.test(u)||/-tps-\d+-\d+\./.test(u))return "";var m=u.match(/^(.*?\.(?:jpe?g|png|webp))(?:_.*)?$/i);return m?m[1]:"";};
 var tbRef=function(h){var m=String(h||"").match(/^https?:\/\/(item\.taobao\.com|world\.taobao\.com|detail\.tmall\.com|detail\.tmall\.hk)\/item\.htm\?(?:[^#]*&)?id=(\d+)/);return m?{url:"https://"+(m[1]==="world.taobao.com"?"item.taobao.com":m[1])+"/item.htm?id="+m[2],key:m[2]}:null;};
 var wdRef=function(h){var m=String(h||"").match(/^https?:\/\/(?:[a-z0-9-]+\.)*weidian\.com\/[^#]*[?&]itemI[dD]=(\d+)/);return m?{url:"https://weidian.com/item.html?itemID="+m[1],key:m[1]}:null;};
 var card=function(a,key,ref){var c=a;for(var k=0;k<6&&c.parentElement;k++){if(c.querySelector("img")&&yuan(txt(c)))break;var p=c.parentElement;if(each("a[href]",p).some(function(x){var r=ref(x.href);return r&&r.key!==key;}))break;c=p;}return c;};
@@ -159,6 +159,13 @@ if(got){w.postMessage({type:"twnn-yupoo-photo",id:d.id,ok:true,mime:got.ct,buf:g
 }
 });
 })();`;
+
+/** The Taobao photo filter, exported for tests: a product photo on alicdn without its size suffix, or "". */
+export function taobaoPhotoForTest(url: string): string {
+  const m = /var ali=(function\(u\)\{[^]*?\});\s*var tbRef/.exec(SOURCE);
+  const abs = (u: string) => (u.indexOf("//") === 0 ? "https:" + u : u);
+  return (new Function("abs", "return " + m![1])(abs) as (u: string) => string)(url);
+}
 
 /** The bookmarklet's JavaScript for this twnn origin (no "javascript:" prefix). */
 export function yupooBookmarkletSource(origin: string): string {
