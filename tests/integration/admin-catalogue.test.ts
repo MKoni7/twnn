@@ -305,6 +305,22 @@ describe("admin catalogue workflow", () => {
     await products.renameTier(admin, { productId, tierId: last.id, displayName: last.displayName });
   });
 
+  it("colour rows: the trash button deletes a never-ordered colour with its own photos", async () => {
+    const [extra] = await sql<{ id: string }[]>`
+      insert into product_quality_tiers (product_id, code, display_name, sort_order)
+      values (${productId}, ${"trash-" + randomUUID().slice(0, 8)}, 'Trash me', 99) returning id`;
+    const key = `products/test-trash-${randomUUID()}`;
+    await sql`insert into product_images (product_id, storage_key, alt, sort_order, tier_id) values (${productId}, ${key}, 'trash photo', 99, ${extra!.id})`;
+    const count = async () => (await sql`select count(*)::int as n from product_quality_tiers where product_id = ${productId}`)[0]!.n as number;
+    const before = await count();
+    expect((await products.deleteTier(admin, { productId, tierId: extra!.id })).deleted).toBe(true);
+    expect(await count()).toBe(before - 1);
+    expect((await sql`select count(*)::int as n from product_quality_tiers where id = ${extra!.id}`)[0]!.n).toBe(0);
+    expect((await sql`select count(*)::int as n from product_images where storage_key = ${key}`)[0]!.n).toBe(0);
+    expect((await sql`select count(*)::int as n from audit_logs where action = 'tier.delete' and entity_id = ${productId}`)[0]!.n).toBeGreaterThan(0);
+    expect(await code(products.deleteTier(admin, { productId, tierId: randomUUID() }))).toBe("NOT_FOUND");
+  });
+
   it("expired and unknown uploads cannot be attached", async () => {
     const u = await storePendingImage(admin, await png());
     await sql`update pending_uploads set expires_at = now() - interval '1 minute' where id = ${u.uploadId}`;

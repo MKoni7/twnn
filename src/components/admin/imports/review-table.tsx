@@ -10,6 +10,7 @@ import type { ActionResult } from "@/contracts/results";
 import { ResultMessage } from "../action-form";
 import { cad } from "../format";
 import { InternalBadge } from "../fields";
+import { TrashButton } from "../trash-button";
 import { cn } from "@/lib/utils";
 import { useSelection } from "./selection-context";
 
@@ -80,6 +81,7 @@ export function ReviewTable({
   open,
   editRow,
   selectRows,
+  deleteRow,
 }: {
   batchId: string;
   rows: ReviewRow[];
@@ -87,6 +89,7 @@ export function ReviewTable({
   open: boolean;
   editRow: Act<{ status: string }>;
   selectRows: Act<{ changed: number }>;
+  deleteRow: Act<void>;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -269,10 +272,19 @@ export function ReviewTable({
                         <a className="text-sm underline-offset-4 hover:underline" href={`/admin/products/${r.productId}`}>
                           Open
                         </a>
-                      ) : open && r.status !== "skipped" ? (
-                        <Button type="button" size="sm" variant="outline" onClick={() => setEditing(editing === r.id ? null : r.id)}>
-                          {editing === r.id ? "Close" : "Edit"}
-                        </Button>
+                      ) : open ? (
+                        <span className="inline-flex items-center gap-1">
+                          {r.status !== "skipped" ? (
+                            <Button type="button" size="sm" variant="outline" onClick={() => setEditing(editing === r.id ? null : r.id)}>
+                              {editing === r.id ? "Close" : "Edit"}
+                            </Button>
+                          ) : null}
+                          <TrashButton
+                            action={() => deleteRow({ batchId, rowId: r.id })}
+                            label={`Delete row ${r.rowNumber}`}
+                            confirmText={`Delete row ${r.rowNumber}${r.normalized.product_name ? ` "${r.normalized.product_name}"` : ""} and its photos from this import? This cannot be undone.`}
+                          />
+                        </span>
                       ) : null}
                     </TableCell>
                   </TableRow>

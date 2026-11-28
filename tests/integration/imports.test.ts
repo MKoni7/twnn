@@ -319,3 +319,22 @@ describe("rows with no category (Yupoo imports)", () => {
     expect(after!.counts.error ?? 0).toBe(0);
   });
 });
+
+describe("deleting one import row", () => {
+  it("removes the row and its own photos, keeps photos another row uses, and re-counts the batch", async () => {
+    const head = "product_name,category,cny_cost,supplier,weight_g,image_refs";
+    const body = [`${P} Del A,tote-bags,30,${SEED_SUPPLIER},250,del-a.png|del-shared.png`, `${P} Del B,tote-bags,30,${SEED_SUPPLIER},250,del-b.png|del-shared.png`].join("\n");
+    const res = await imp.createImportBatch(admin, { fileName: "delete-row.csv", bytes: enc(`${head}\n${body}`) });
+    batches.push(res.batchId);
+    for (const f of ["del-a.png", "del-b.png", "del-shared.png"]) await imp.storeImportImage(admin, { batchId: res.batchId, fileName: f, bytes: new Uint8Array(await png("#888")) });
+    const [a, b] = await rowsOf(res.batchId);
+    expect(await code(imp.deleteRow(admin, { batchId: randomUUID(), rowId: a!.id }))).toBe("NOT_FOUND");
+    await imp.deleteRow(admin, { batchId: res.batchId, rowId: a!.id });
+    const left = await rowsOf(res.batchId);
+    expect(left.map((r) => r.id)).toEqual([b!.id]);
+    const files = (await sql<{ file_key: string }[]>`select file_key from import_images where batch_id = ${res.batchId} order by file_key`).map((r) => r.file_key);
+    expect(files).toEqual(["del-b.png", "del-shared.png"]);
+    expect((await sql`select row_count from import_batches where id = ${res.batchId}`)[0]!.row_count).toBe(1);
+    expect(await code(imp.deleteRow(admin, { batchId: res.batchId, rowId: a!.id }))).toBe("NOT_FOUND");
+  });
+});

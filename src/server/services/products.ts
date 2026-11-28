@@ -57,6 +57,7 @@ const {
   productVariants: variants,
   productImages: images,
   categories,
+  orderItems,
 } = schema;
 
 export const ADMIN_PAGE_SIZE = 50;
@@ -780,6 +781,52 @@ export async function renameTier(admin: AdminSession, raw: unknown): Promise<voi
     if (res.length === 0) throw new DomainError("NOT_FOUND", "Colour not found.");
     await writeAudit(tx, admin, { action: "tier.rename", entityType: "product", entityId: input.productId, after: { tierId: input.tierId, displayName: input.displayName } });
   });
+}
+
+/**
+ * Deletes a colour (tier) from the admin product page. A tier that was ever ordered stays for order history and is
+ * only switched off (hidden from the shop); otherwise it goes with its pricing, sources and its own photos. The last
+ * tier cannot go, and a live product keeps at least one active tier and one photo.
+ */
+export async function deleteTier(admin: AdminSession, raw: unknown): Promise<{ deleted: boolean }> {
+  const input = parseInput(TierLeadInput, raw);
+  const outcome = await db.transaction(async (tx) => {
+    await assertActiveAdmin(tx, admin);
+    const [product] = await tx.select({ status: products.status }).from(products).where(eq(products.id, input.productId)).for("update");
+    if (!product) throw new DomainError("NOT_FOUND", "Product not found.");
+    const all = await tx.select({ id: tiers.id, active: tiers.active, displayName: tiers.displayName }).from(tiers).where(eq(tiers.productId, input.productId));
+    const tier = all.find((t) => t.id === input.tierId);
+    if (!tier) throw new DomainError("NOT_FOUND", "Colour not found.");
+    if (all.length <= 1) throw new DomainError("CONFLICT", "A product needs at least one colour. Archive the product instead.");
+    const live = product.status === "active";
+    if (live && tier.active && !all.some((t) => t.id !== tier.id && t.active)) {
+      throw new DomainError("CONFLICT", "This is the last colour customers can buy. Unpublish the product first.");
+    }
+    const [ordered] = await tx.select({ id: orderItems.id }).from(orderItems).where(eq(orderItems.tierId, tier.id)).limit(1);
+    if (ordered) {
+      await tx.update(tiers).set({ active: false }).where(eq(tiers.id, tier.id));
+      await writeAudit(tx, admin, { action: "tier.deactivate", entityType: "product", entityId: input.productId, before: { tierId: tier.id, displayName: tier.displayName } });
+      return { deleted: false, keys: [] as string[] };
+    }
+    const own = await tx.select({ id: images.id, key: images.storageKey }).from(images).where(and(eq(images.productId, input.productId), eq(images.tierId, tier.id)));
+    if (live && own.length > 0) {
+      const [{ n }] = await tx.select({ n: sql<number>`count(*)::int` }).from(images).where(eq(images.productId, input.productId));
+      if (n - own.length < 1) throw new DomainError("CONFLICT", "A live product needs at least one image. Add another first, or unpublish the product.");
+    }
+    if (own.length) await tx.delete(images).where(inArray(images.id, own.map((i) => i.id)));
+    // Pricing and sources cascade with the tier.
+    await tx.delete(tiers).where(eq(tiers.id, tier.id));
+    await writeAudit(tx, admin, {
+      action: "tier.delete",
+      entityType: "product",
+      entityId: input.productId,
+      before: { tierId: tier.id, displayName: tier.displayName, images: own.map((i) => i.key) },
+    });
+    return { deleted: true, keys: own.map((i) => i.key) };
+  });
+  // Files go after the commit; a failure here only leaves orphaned objects.
+  await Promise.allSettled(outcome.keys.map((k) => deleteProductImageFiles(k)));
+  return { deleted: outcome.deleted };
 }
 
 /** The product page opens on this tier: it moves first, and its first photo (if any) becomes the product cover. */
