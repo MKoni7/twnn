@@ -100,7 +100,6 @@ async function Imports() {
                       <TrashButton
                         action={discardBatchFromListAction.bind(null, b.id)}
                         label={`Delete import ${b.fileName}`}
-                        confirmText={`Delete the import "${b.fileName}"? Its rows and unpublished photos are removed; products already published from it stay. This cannot be undone.`}
                       />
                     )}
                   </TableCell>

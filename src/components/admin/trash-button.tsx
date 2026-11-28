@@ -2,28 +2,52 @@
 
 import { Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import type { ActionResult } from "@/contracts/results";
+import { cn } from "@/lib/utils";
 
-/** Trash-can button for admin lists: asks first, runs the bound delete action, refreshes the page, shows an error inline. */
-export function TrashButton({ action, label, confirmText }: { action: () => Promise<ActionResult<unknown>>; label: string; confirmText: string }) {
+/**
+ * Trash-can button for admin lists. The first click arms it (it turns red); a second click within 3 s runs the bound
+ * delete action and refreshes the page. No dialog. An error shows as the button's tooltip and a small line under it.
+ */
+export function TrashButton({ action, label }: { action: () => Promise<ActionResult<unknown>>; label: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const [armed, setArmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+
+  const disarm = () => {
+    if (timer.current) clearTimeout(timer.current);
+    setArmed(false);
+  };
+
   return (
-    <span className="inline-flex items-center gap-2">
+    <span className="relative inline-flex">
       <Button
         type="button"
         size="icon-sm"
         variant="ghost"
-        aria-label={label}
-        title={label}
+        aria-label={armed ? `Click again to confirm: ${label}` : label}
+        title={error ?? (armed ? "Click again to delete" : label)}
         disabled={pending}
-        className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+        onBlur={disarm}
+        className={cn(
+          "text-muted-foreground hover:bg-destructive/10 hover:text-destructive",
+          armed && "bg-destructive text-white hover:bg-destructive/90 hover:text-white",
+        )}
         onClick={() => {
-          if (!window.confirm(confirmText)) return;
-          setError(null);
+          if (!armed) {
+            setError(null);
+            setArmed(true);
+            timer.current = setTimeout(() => setArmed(false), 3000);
+            return;
+          }
+          disarm();
           start(async () => {
             const res = await action().catch(() => null);
             if (!res || !res.ok) setError(res ? res.error.message : "Could not delete. Check your connection and try again.");
@@ -34,7 +58,7 @@ export function TrashButton({ action, label, confirmText }: { action: () => Prom
         <Trash2 className={pending ? "animate-pulse" : undefined} aria-hidden />
       </Button>
       {error ? (
-        <span role="alert" className="max-w-64 text-xs text-destructive">
+        <span role="alert" className="absolute top-full right-0 z-10 mt-1 w-56 rounded-md border border-destructive/40 bg-background p-2 text-xs text-destructive shadow-sm">
           {error}
         </span>
       ) : null}
