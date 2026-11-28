@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { YUPOO_RECEIVER_PATH, yupooBookmarkletHref, yupooBookmarkletSource } from "./yupoo-bookmarklet";
+import { taobaoPhotoForTest, YUPOO_RECEIVER_PATH, yupooBookmarkletHref, yupooBookmarkletSource } from "./yupoo-bookmarklet";
 
 describe("yupoo bookmarklet", () => {
   it("is a single line of valid JavaScript pinned to the given origin", () => {
@@ -34,5 +34,15 @@ describe("yupoo bookmarklet", () => {
     expect(src).toContain("alicdn\\.com");
     expect(src).toContain("si\\.geilicdn\\.com");
     expect(src).toContain("MAX=50");
+  });
+
+  it("keeps Taobao product photos at full size and drops site icons", () => {
+    expect(taobaoPhotoForTest("https://img.alicdn.com/bao/uploaded/i2/43261303/O1CN017TJtOE1LUp5wrlufv_!!43261303.jpg_460x460q90.jpg_.webp")).toBe(
+      "https://img.alicdn.com/bao/uploaded/i2/43261303/O1CN017TJtOE1LUp5wrlufv_!!43261303.jpg",
+    );
+    expect(taobaoPhotoForTest("//img.alicdn.com/imgextra/i1/2206/O1CN01abc_!!2206.png_60x60.jpg?x=1")).toBe("https://img.alicdn.com/imgextra/i1/2206/O1CN01abc_!!2206.png");
+    expect(taobaoPhotoForTest("https://img.alicdn.com/imgextra/i3/O1CN01x0jfWh9kO_!!6000000001989-2-tps-48-48.png")).toBe("");
+    expect(taobaoPhotoForTest("https://img.alicdn.com/tfs/TB1_uT8a5ERMeJjSspiXXbZLFXa-143-59.png")).toBe("");
+    expect(taobaoPhotoForTest("https://evil.example/bao/uploaded/x.jpg")).toBe("");
   });
 });
