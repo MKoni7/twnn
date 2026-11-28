@@ -282,7 +282,6 @@ export function ReviewTable({
                           <TrashButton
                             action={() => deleteRow({ batchId, rowId: r.id })}
                             label={`Delete row ${r.rowNumber}`}
-                            confirmText={`Delete row ${r.rowNumber}${r.normalized.product_name ? ` "${r.normalized.product_name}"` : ""} and its photos from this import? This cannot be undone.`}
                           />
                         </span>
                       ) : null}

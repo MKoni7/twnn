@@ -278,13 +278,7 @@ async function Editor({ params }: { params: Promise<{ id: string }> }) {
                       </ActionForm>
                     )}
                     {!t.tier.active ? <StatusChip value="inactive" label="Inactive" /> : null}
-                    <span className="ml-auto">
-                      <TrashButton
-                        action={deleteTierAction.bind(null, product.id, t.tier.id)}
-                        label={`Delete colour ${t.tier.displayName}`}
-                        confirmText={`Delete the colour "${t.tier.displayName}" and its photos? This cannot be undone. (A colour that was already ordered is hidden from the shop instead, to keep order history.)`}
-                      />
-                    </span>
+                    <TrashButton action={deleteTierAction.bind(null, product.id, t.tier.id)} label={`Delete colour ${t.tier.displayName}`} />
                   </div>
                   <LazyDetails summary="Details" className="mt-1">
                     <div className="mt-2 space-y-3">
