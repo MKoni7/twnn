@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractYupooTitle, parseYupooAlbumUrl, splitTitlePrice, YupooBatchInput } from "./yupoo";
+import { extractYupooTitle, parseSourceItemUrl, parseYupooAlbumUrl, splitTitlePrice, YupooBatchInput } from "./yupoo";
 
 describe("parseYupooAlbumUrl", () => {
   it("accepts album links and canonicalizes to https with uid=1", () => {
@@ -117,5 +117,58 @@ describe("YupooBatchInput", () => {
     expect(YupooBatchInput.safeParse({ albums: Array(51).fill(ok.albums[0]) }).success).toBe(false);
     expect(YupooBatchInput.safeParse({ albums: [{ ...ok.albums[0], title: "￥99 Scarf" }] }).success).toBe(true);
     expect(YupooBatchInput.safeParse({ albums: [{ ...ok.albums[0], title: "x".repeat(301) }] }).success).toBe(false);
+  });
+});
+
+describe("parseSourceItemUrl", () => {
+  it("canonicalizes Taobao, Tmall and Weidian product links and keeps Yupoo albums", () => {
+    expect(parseSourceItemUrl("https://item.taobao.com/item.htm?spm=a1z10&id=712345678901&ns=1")).toEqual({
+      platform: "taobao",
+      label: "Taobao",
+      key: "taobao-712345678901",
+      url: "https://item.taobao.com/item.htm?id=712345678901",
+      store: null,
+    });
+    expect(parseSourceItemUrl("https://detail.tmall.com/item.htm?id=600000000001&skuId=5")?.url).toBe("https://detail.tmall.com/item.htm?id=600000000001");
+    expect(parseSourceItemUrl("https://detail.tmall.com/item.htm?id=600000000001")?.key).toBe("tmall-600000000001");
+    expect(parseSourceItemUrl("https://weidian.com/item.html?itemID=2737781578&wfr=c")).toMatchObject({
+      platform: "weidian",
+      key: "weidian-2737781578",
+      url: "https://weidian.com/item.html?itemID=2737781578",
+    });
+    expect(parseSourceItemUrl("https://shop1234.weidian.com/item.html?itemId=55555")?.url).toBe("https://weidian.com/item.html?itemID=55555");
+    expect(parseSourceItemUrl("https://s.x.yupoo.com/albums/123")).toMatchObject({ platform: "yupoo", key: "yupoo-s-123", store: "s" });
+  });
+
+  it("rejects other hosts, paths and ids", () => {
+    for (const bad of [
+      "https://item.taobao.com.evil.example/item.htm?id=1",
+      "https://evil.example/item.htm?id=1",
+      "https://item.taobao.com/item.htm",
+      "https://item.taobao.com/item.htm?id=abc",
+      "https://item.taobao.com/other.htm?id=1",
+      "https://shop123.taobao.com/",
+      "https://weidian.com/?userid=925264982",
+      "https://weidian.com/item.html?itemID=1x",
+      "https://user:pw@item.taobao.com/item.htm?id=1",
+      "https://item.taobao.com:8443/item.htm?id=1",
+      "javascript:alert(1)",
+    ]) {
+      expect(parseSourceItemUrl(bad), bad).toBeNull();
+    }
+  });
+});
+
+describe("YupooBatchInput price and store", () => {
+  const item = { url: "https://weidian.com/item.html?itemID=1", photos: ["jpg"] };
+  it("accepts a yuan price and a store name", () => {
+    expect(YupooBatchInput.safeParse({ albums: [{ ...item, cny: "82", store: "Shop" }] }).success).toBe(true);
+    expect(YupooBatchInput.safeParse({ albums: [{ ...item, cny: "82.5" }] }).success).toBe(true);
+  });
+  it("rejects malformed prices and long store names", () => {
+    expect(YupooBatchInput.safeParse({ albums: [{ ...item, cny: "-1" }] }).success).toBe(false);
+    expect(YupooBatchInput.safeParse({ albums: [{ ...item, cny: "1.234" }] }).success).toBe(false);
+    expect(YupooBatchInput.safeParse({ albums: [{ ...item, cny: "abc" }] }).success).toBe(false);
+    expect(YupooBatchInput.safeParse({ albums: [{ ...item, store: "x".repeat(121) }] }).success).toBe(false);
   });
 });
