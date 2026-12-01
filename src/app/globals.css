@@ -405,3 +405,40 @@
     }
   }
 }
+
+/* Brand mark (BrandLogo): cream emboss on a beige plate, the colours of the source artwork. */
+.logo-plate {
+  --logo-face: oklch(0.915 0.018 80);
+  --logo-rim: oklch(0.99 0.008 85);
+  --logo-shade: oklch(0.45 0.04 60 / 0.55);
+  background: linear-gradient(160deg, oklch(0.86 0.034 76), oklch(0.8 0.04 70));
+  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.35), inset 0 -1px 0 oklch(0.45 0.04 60 / 0.25);
+}
+
+/* Home hero arch: a warm foil rim around the sneaker stage. */
+.hero-arch {
+  background: conic-gradient(from 210deg, oklch(0.82 0.06 75), oklch(0.68 0.1 55), oklch(0.9 0.04 85), oklch(0.6 0.11 45), oklch(0.82 0.06 75));
+  box-shadow: 0 30px 60px -30px oklch(0.35 0.05 50 / 0.45);
+}
+
+/* Home band: the quote promises scrolling past; static (and wrapped) under reduced motion. */
+.home-band-track {
+  animation: home-band 38s linear infinite;
+}
+@keyframes home-band {
+  to {
+    translate: -50% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-band-track {
+    animation: none;
+  }
+}
+.hero-arch-fill {
+  --logo-face: oklch(0.93 0.016 82);
+  --logo-rim: oklch(0.99 0.008 85);
+  --logo-shade: oklch(0.45 0.04 60 / 0.5);
+  background: radial-gradient(120% 85% at 50% 25%, oklch(0.9 0.026 80), oklch(0.8 0.04 70));
+}
+

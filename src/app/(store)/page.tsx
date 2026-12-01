@@ -1,11 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight, ArrowUpRight, PackageSearch } from "lucide-react";
-import { buttonVariants } from "@/components/ui/button";
-import { ContentCta } from "@/components/store/content-cta";
 import { BRAND_TEXT } from "@/components/store/content-tokens";
 import { EmptyState } from "@/components/store/empty-state";
-import { HomeRequestFlow } from "@/components/store/home-request-flow";
+import { HomeBand, HomeHero } from "@/components/store/home/home-hero";
 import { ProductGrid } from "@/components/store/product-card";
 import { ProductGridSkeleton, Skeleton } from "@/components/store/skeleton";
 import { cn } from "@/lib/utils";
@@ -13,9 +11,14 @@ import { listCategories, listFeaturedProducts } from "@/server/public";
 
 const STEPS = [
   { title: "Choose", text: "Pick items from the catalogue, or ask us to find something that isn't listed." },
-  { title: "Send a request", text: "Add items to your request and send it. Nothing is charged at this point." },
-  { title: "Confirm your quote", text: "We check availability and send a confirmed quote. You decide whether to accept it." },
-  { title: "Pay and track", text: "Pay by Interac e-Transfer or cash, then follow your order with a private tracking link." },
+  { title: "Request", text: "Add items to your request and send it. Nothing is charged at this point." },
+  { title: "Confirm", text: "We check availability and send a confirmed quote. You decide whether to accept it." },
+  { title: "Pay & track", text: "Pay by Interac e-Transfer or cash, then follow your order with a private tracking link." },
+] as const;
+
+const DOORS = [
+  { href: "/shop", title: "Shop the catalogue", text: "Browse what we can source now, each piece with an estimated price in CAD.", cta: "Go to the shop" },
+  { href: "/request-item", title: "Can't find something?", text: "Send a photo or a link and we will look for it and quote it. Nothing is charged until you accept.", cta: "Request an item" },
 ] as const;
 
 /** Vertical rhythm between home sections (also used by the loading skeletons so nothing jumps). */
@@ -138,36 +141,8 @@ function FeaturedSkeleton() {
 export default function Page() {
   return (
     <>
-      <div className="pt-2 sm:pt-8 lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-center lg:gap-16 lg:pt-12">
-        <section aria-labelledby="hero-heading" className="stagger max-w-4xl">
-          <p className="animate-enter flex items-center gap-2 text-sm font-medium text-muted-foreground">
-            <span aria-hidden className="size-1.5 rounded-full bg-brand" />
-            Request and quote sourcing
-          </p>
-          <h1
-            id="hero-heading"
-            className="animate-enter mt-3 text-4xl font-semibold leading-[1.05] tracking-tight text-balance sm:text-6xl"
-          >
-            Find it. Request it. Pay only once your quote is confirmed.
-          </h1>
-          <p className="animate-enter mt-6 max-w-xl text-lg text-pretty text-muted-foreground">
-            We source lawful goods from China for customers in Canada. Browse the catalogue or tell us what you are looking for. You send a request,
-            we confirm a quote, and you only pay after you accept it.
-          </p>
-          <div className="animate-enter mt-8 flex flex-wrap gap-3">
-            <Link href="/request-item" className={cn(buttonVariants({ size: "lg" }), "h-11 px-6 text-base")}>
-              Request an Item
-            </Link>
-            <Link href="/shop" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-11 px-6 text-base")}>
-              Browse the shop
-            </Link>
-            <Link href="/under-50" className={cn(buttonVariants({ variant: "ghost", size: "lg" }), "h-11 px-4 text-base")}>
-              Under $50
-            </Link>
-          </div>
-        </section>
-        <HomeRequestFlow steps={STEPS.map((s) => s.title)} className="hidden lg:block" />
-      </div>
+      <HomeHero />
+      <HomeBand />
 
       <Suspense fallback={<CategoriesSkeleton />}>
         <Categories />
@@ -179,7 +154,7 @@ export default function Page() {
       <section aria-labelledby="how-heading" className={SECTION}>
         <div className="flex items-end justify-between gap-4">
           <h2 id="how-heading" className="text-2xl font-semibold tracking-tight text-balance">
-            How it works
+            From your idea to your door.
           </h2>
           <SectionLink href="/how-it-works">Full details</SectionLink>
         </div>
@@ -203,7 +178,36 @@ export default function Page() {
         </p>
       </section>
 
-      <ContentCta className={SECTION} />
+      <section aria-label="Where to start" className={cn(SECTION, "grid gap-3 sm:grid-cols-2")}>
+        {DOORS.map((d) => (
+          <Link
+            key={d.href}
+            href={d.href}
+            className="reveal group press flex min-h-48 flex-col justify-between gap-8 rounded-xl bg-foreground p-6 text-background outline-none focus-visible:ring-3 focus-visible:ring-ring/60 sm:p-8"
+          >
+            <span>
+              <span className="block text-2xl font-semibold tracking-tight text-balance">{d.title}</span>
+              <span className="mt-2 block max-w-sm text-pretty text-background/75">{d.text}</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-sm font-medium">
+              {d.cta}
+              <ArrowRight aria-hidden className="size-4 transition-transform duration-(--motion-base) group-hover:translate-x-0.5" />
+            </span>
+          </Link>
+        ))}
+      </section>
+
+      <p className="mt-10 text-xs text-muted-foreground">
+        3D sneaker:{" "}
+        <a href="https://sketchfab.com/3d-models/air-jordan-1-og-high-dior-73513cef1958404fbab49fc36e7c8905" className="underline underline-offset-2" rel="noopener noreferrer" target="_blank">
+          “Air Jordan 1 OG High Dior”
+        </a>{" "}
+        by SRUSH651,{" "}
+        <a href="https://creativecommons.org/licenses/by/4.0/" className="underline underline-offset-2" rel="noopener noreferrer license" target="_blank">
+          CC BY 4.0
+        </a>
+        , trimmed to one shoe.
+      </p>
     </>
   );
 }
