@@ -89,20 +89,67 @@ export function PieceArch({ stageId }: { stageId: string }) {
 
   return (
     <div className="relative mx-auto w-full max-w-[18rem] sm:max-w-[22rem] lg:max-w-none">
-      <div className="hero-arch relative aspect-[4/5.2] rounded-t-full rounded-b-3xl p-[3px]">
-        <div className="relative size-full overflow-hidden rounded-t-full rounded-b-[calc(1.5rem-3px)] hero-arch-fill">
-          {/* Niche details: two inner arch lines, the floor's contact shadow. */}
-          <svg aria-hidden viewBox="0 0 100 130" preserveAspectRatio="none" className="absolute inset-0 size-full">
-            <path d="M7 130V57a43 43 0 0 1 86 0v73" fill="none" stroke="var(--niche-line)" strokeWidth="0.35" vectorEffect="non-scaling-stroke" />
-            <path d="M13 130V57a37 37 0 0 1 74 0v73" fill="none" stroke="var(--niche-line)" strokeWidth="0.35" strokeDasharray="1 2.2" vectorEffect="non-scaling-stroke" />
-          </svg>
-          <div aria-hidden className="hero-arch-floor absolute top-[76.5%] left-1/2 h-[9%] w-[70%] -translate-x-1/2" />
-          <BrandLogo id="arch-logo" title={null} className="absolute top-[14%] left-1/2 w-[46%] -translate-x-1/2" />
-          <span aria-hidden className="absolute inset-x-6 bottom-6 flex items-baseline justify-between font-mono text-[0.65rem] tracking-[0.18em] text-[oklch(0.4_0.03_55)] uppercase">
-            <span>{piece.category} · est. CAD</span>
-            <span>No. {pad(index + 1)}</span>
-          </span>
+      {/* The stage has no box: an arch drawn in hairlines over a tinted wash that fades into the page, a keystone,
+          and a round plinth with rings spreading over the floor. The piece stands on the plinth. */}
+      <div className="hero-stage relative aspect-[4/5.2]">
+        <svg aria-hidden viewBox="0 0 100 130" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
+          <defs>
+            <linearGradient id="arch-wash" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="var(--stage-wash)" stopOpacity="1" />
+              <stop offset="0.62" stopColor="var(--stage-wash)" stopOpacity="0.55" />
+              <stop offset="0.86" stopColor="var(--stage-wash)" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="arch-fade" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stopColor="#fff" />
+              <stop offset="0.6" stopColor="#fff" />
+              <stop offset="0.84" stopColor="#fff" stopOpacity="0" />
+            </linearGradient>
+            <mask id="arch-mask" maskContentUnits="userSpaceOnUse">
+              <rect x="-20" y="-5" width="140" height="140" fill="url(#arch-fade)" />
+            </mask>
+            <radialGradient id="plinth-top" cx="0.5" cy="0.35" r="0.65">
+              <stop offset="0" stopColor="var(--plinth-hi)" />
+              <stop offset="1" stopColor="var(--plinth-top)" />
+            </radialGradient>
+            <linearGradient id="plinth-side" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stopColor="var(--plinth-side-dark)" />
+              <stop offset="0.35" stopColor="var(--plinth-side)" />
+              <stop offset="1" stopColor="var(--plinth-side-dark)" />
+            </linearGradient>
+            <radialGradient id="floor-glow" cx="0.5" cy="0.5" r="0.5">
+              <stop offset="0" stopColor="var(--stage-wash)" stopOpacity="0.9" />
+              <stop offset="1" stopColor="var(--stage-wash)" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          {/* Wash and hairlines, fading out before the floor. */}
+          <path d="M4 125V48a46 46 0 0 1 92 0v77Z" fill="url(#arch-wash)" />
+          <g mask="url(#arch-mask)" fill="none" stroke="var(--stage-line)" vectorEffect="non-scaling-stroke">
+            <path d="M4 125V48a46 46 0 0 1 92 0v77" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+            <path d="M8 125V48a42 42 0 0 1 84 0v77" strokeWidth="1" strokeOpacity="0.55" vectorEffect="non-scaling-stroke" />
+            <path d="M15 125V50a35 35 0 0 1 70 0v75" strokeWidth="1" strokeOpacity="0.45" strokeDasharray="0.6 1.8" vectorEffect="non-scaling-stroke" />
+          </g>
+          {/* Keystone. */}
+          <path d="M50 0.2l1.6 2.6-1.6 2.6-1.6-2.6Z" fill="var(--brand)" />
+          {/* Floor: soft pool of light, rings, plinth with its shadow. */}
+          <ellipse cx="50" cy="109" rx="58" ry="13" fill="url(#floor-glow)" />
+          <g fill="none" stroke="var(--stage-line)" vectorEffect="non-scaling-stroke">
+            <ellipse cx="50" cy="108" rx="40" ry="6.4" strokeOpacity="0.7" vectorEffect="non-scaling-stroke" />
+            <ellipse cx="50" cy="109" rx="49" ry="8" strokeOpacity="0.4" vectorEffect="non-scaling-stroke" />
+            <ellipse cx="50" cy="110" rx="58" ry="9.8" strokeOpacity="0.2" strokeDasharray="0.8 1.6" vectorEffect="non-scaling-stroke" />
+          </g>
+          <ellipse cx="50" cy="110.5" rx="33" ry="5" fill="var(--plinth-shadow)" />
+          <path d="M18 104v3.6a32 4.8 0 0 0 64 0V104Z" fill="url(#plinth-side)" />
+          <ellipse cx="50" cy="104" rx="32" ry="4.8" fill="url(#plinth-top)" />
+          <ellipse cx="50" cy="104" rx="32" ry="4.8" fill="none" stroke="var(--plinth-rim)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          <ellipse cx="50" cy="104" rx="20" ry="2.6" fill="var(--plinth-contact)" />
+        </svg>
+        <div className="hero-arch-fill absolute inset-0">
+          <BrandLogo id="arch-logo" title={null} className="absolute top-[13%] left-1/2 w-[46%] -translate-x-1/2" />
         </div>
+        <span aria-hidden className="absolute inset-x-[10%] bottom-[1%] flex items-baseline justify-between font-mono text-[0.65rem] tracking-[0.18em] text-muted-foreground uppercase">
+          <span>{piece.category} · est. CAD</span>
+          <span>No. {pad(index + 1)}</span>
+        </span>
       </div>
       {/* The piece overflows the arch sideways, as in the design. */}
       <div aria-hidden className="pointer-events-none absolute inset-y-0 -left-[5%] w-[110%] sm:-left-[15%] sm:w-[130%]">

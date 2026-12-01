@@ -86,8 +86,8 @@ export async function mountArchScene(host: HTMLElement, opts: { stage: HTMLEleme
     ctx.fillRect(0, 0, 128, 128);
   }
   const shadowMap = new CanvasTexture(sc);
-  const shadow = new Mesh(new PlaneGeometry(4.4, 1.2), new MeshBasicMaterial({ map: shadowMap, transparent: true, depthWrite: false }));
-  shadow.position.set(0, -2.2, 0);
+  const shadow = new Mesh(new PlaneGeometry(3.6, 0.9), new MeshBasicMaterial({ map: shadowMap, transparent: true, depthWrite: false }));
+  shadow.position.set(0, -1.86, 0);
   shadow.rotation.x = -Math.PI / 2.4;
   scene.add(shadow);
 
