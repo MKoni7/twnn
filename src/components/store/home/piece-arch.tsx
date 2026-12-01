@@ -88,7 +88,7 @@ export function PieceArch({ stageId }: { stageId: string }) {
   }, [stageId]);
 
   return (
-    <div className="relative mx-auto w-full max-w-[18rem] sm:max-w-[22rem] lg:max-w-none">
+    <div className="relative mx-auto w-full max-w-[22rem] sm:max-w-[28rem] lg:max-w-none">
       {/* The stage has no box: an arch drawn in hairlines over a tinted wash that fades into the page, a keystone,
           and a round plinth with rings spreading over the floor. The piece stands on the plinth. */}
       <div className="hero-stage relative aspect-[4/5.2]">
