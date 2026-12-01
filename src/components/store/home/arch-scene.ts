@@ -21,15 +21,16 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { ARCH_PIECES, type ArchPiece } from "./arch-pieces";
 
 /**
- * Home arch 3D piece: the AJ1 sneaker model (meshopt + WebP GLB in /public/models). Loaded only on the client, after
- * the page is idle, and never under reduced motion (the poster image stays instead). Floats, tilts toward the pointer,
- * turns when dragged and lifts as the hero scrolls away. Renders only while on screen and the tab is visible.
+ * Home arch 3D pieces (meshopt + WebP GLBs in /public/models, listed in arch-pieces.ts). Loaded only on the client,
+ * after the page is idle, and never under reduced motion (the poster image stays instead). The first piece loads
+ * first; the rest load one by one in the background. `show(i)` spins the current piece out and the next one in.
+ * Floats, tilts toward the pointer, turns when dragged and lifts as the hero scrolls away. Renders only while on
+ * screen and the tab is visible.
  */
-export type ShoeScene = { dispose: () => void };
-
-const MODEL_URL = "/models/aj1-dior.glb";
+export type ArchScene = { show: (index: number) => void; dispose: () => void };
 
 /** The model ships as a pair side by side; keep the left shoe so the arch shows one. */
 function keepLeftShoe(root: Object3D) {
@@ -54,7 +55,7 @@ function keepLeftShoe(root: Object3D) {
   });
 }
 
-export async function mountShoeScene(host: HTMLElement, opts: { stage: HTMLElement; onReady: () => void }): Promise<ShoeScene> {
+export async function mountArchScene(host: HTMLElement, opts: { stage: HTMLElement; onReady: () => void }): Promise<ArchScene> {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = SRGBColorSpace;
@@ -90,30 +91,45 @@ export async function mountShoeScene(host: HTMLElement, opts: { stage: HTMLEleme
   shadow.rotation.x = -Math.PI / 2.4;
   scene.add(shadow);
 
-  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(MODEL_URL);
-  keepLeftShoe(gltf.scene);
-  const turn = new Group();
-  turn.add(gltf.scene);
-  turn.rotation.y = Math.PI / 2; // side-on, outer side toward the viewer
-  turn.updateMatrixWorld(true);
-  const b = new Box3().setFromObject(turn);
-  const centre = b.getCenter(new Vector3());
-  const size = b.getSize(new Vector3());
-  turn.position.sub(centre);
-  const piece = new Group();
-  piece.add(turn);
-  piece.scale.setScalar(3.7 / Math.max(size.x, size.y, size.z));
-  // The export carries a full-strength emissive copy of the texture, which flattens the lighting.
-  turn.traverse((o) => {
-    if (o instanceof Mesh && o.material instanceof MeshStandardMaterial) {
-      o.material.roughness = 0.62;
-      o.material.metalness = 0;
-      o.material.emissive.set(0x000000);
-      o.material.emissiveMap = null;
+  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+  const loaded: Group[] = [];
+  /** Loads a piece and wraps it centred, fitted and turned to its resting yaw. */
+  async function build(p: ArchPiece): Promise<Group> {
+    const gltf = await loader.loadAsync(p.model);
+    if (p.keepLeft) keepLeftShoe(gltf.scene);
+    const turn = new Group();
+    turn.add(gltf.scene);
+    turn.rotation.y = p.yaw;
+    turn.updateMatrixWorld(true);
+    const b = new Box3().setFromObject(turn);
+    const size = b.getSize(new Vector3());
+    turn.position.sub(b.getCenter(new Vector3()));
+    const piece = new Group();
+    piece.add(turn);
+    piece.scale.setScalar(p.fit / Math.max(size.x, size.y, size.z));
+    turn.traverse((o) => {
+      if (o instanceof Mesh && o.material instanceof MeshStandardMaterial && p.dropEmissive) {
+        o.material.roughness = 0.62;
+        o.material.metalness = 0;
+        o.material.emissive.set(0x000000);
+        o.material.emissiveMap = null;
+      }
+    });
+    loaded.push(piece);
+    return piece;
+  }
+  const cache = new Map<number, Promise<Group>>();
+  const get = (i: number) => {
+    let p = cache.get(i);
+    if (!p) {
+      p = build(ARCH_PIECES[i]!);
+      cache.set(i, p);
     }
-  });
+    return p;
+  };
+
   const rig = new Group();
-  rig.add(piece);
+  rig.add(await get(0));
   scene.add(rig);
 
   host.append(renderer.domElement);
@@ -194,6 +210,26 @@ export async function mountShoeScene(host: HTMLElement, opts: { stage: HTMLEleme
   let last = performance.now();
   let sp = 0;
   const start = performance.now();
+  // Piece swap: `want` is the piece asked for; once loaded it becomes `next`, which spins in after the current one spins out.
+  let cur = 0;
+  let want = 0;
+  let next: { i: number; piece: Group } | null = null;
+  let swapT = 1;
+  const ease = (x: number) => 1 - (1 - x) ** 3;
+  const back = (x: number) => 1 + 2.2 * (x - 1) ** 3 + 1.2 * (x - 1) ** 2;
+  function show(i: number) {
+    want = i;
+    get(i)
+      .then((piece) => {
+        if (disposed || want !== i || (i === cur && !next)) return;
+        next = { i, piece };
+        swapT = 0;
+        loop();
+      })
+      .catch(() => {
+        /* A piece that fails to load is skipped; the current one stays. */
+      });
+  }
   function frame(now: number) {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
@@ -208,8 +244,28 @@ export async function mountShoeScene(host: HTMLElement, opts: { stage: HTMLEleme
       drag += dragV;
       dragV *= 0.92;
     }
-    rig.scale.setScalar(1 + sp * 0.22);
-    rig.rotation.y = -1.05 + drag + Math.sin(t * 0.5) * 0.22 + sp * Math.PI * 1.25 + px * 0.55;
+    let sc = 1;
+    let spin = 0;
+    if (next) {
+      swapT += dt / 0.38;
+      if (swapT >= 1) {
+        rig.clear();
+        rig.add(next.piece);
+        cur = next.i;
+        next = null;
+        swapT = 0;
+      } else {
+        sc = 1 - ease(swapT);
+        spin = ease(swapT) * Math.PI;
+      }
+    }
+    if (!next && swapT < 1) {
+      swapT = Math.min(1, swapT + dt / 0.7);
+      sc = back(swapT);
+      spin = (1 - ease(swapT)) * -Math.PI;
+    }
+    rig.scale.setScalar(Math.max(0.001, sc * (1 + sp * 0.22)));
+    rig.rotation.y = -1.05 + drag + spin + Math.sin(t * 0.5) * 0.22 + sp * Math.PI * 1.25 + px * 0.55;
     rig.rotation.x = 0.06 + Math.sin(t * 0.7) * 0.04 - sp * 0.35 + py * 0.35;
     rig.rotation.z = Math.sin(t * 0.4) * 0.03;
     rig.position.y = -0.25 + Math.sin(t * 1.1) * 0.09 + sp * 1.1;
@@ -230,8 +286,11 @@ export async function mountShoeScene(host: HTMLElement, opts: { stage: HTMLEleme
   resize();
   loop();
   opts.onReady();
+  // Warm the other pieces one at a time so a swap rarely waits on the network.
+  void ARCH_PIECES.slice(1).reduce<Promise<unknown>>((chain, _, k) => chain.then(() => (disposed ? null : get(k + 1).catch(() => null))), Promise.resolve());
 
   return {
+    show,
     dispose() {
       disposed = true;
       cancelAnimationFrame(raf);
@@ -245,6 +304,8 @@ export async function mountShoeScene(host: HTMLElement, opts: { stage: HTMLEleme
       dragTarget.removeEventListener("pointermove", onMove);
       dragTarget.removeEventListener("pointerup", onUp);
       dragTarget.removeEventListener("pointercancel", onUp);
+      rig.clear();
+      for (const piece of loaded) scene.add(piece);
       scene.traverse((o) => {
         if (o instanceof Mesh) {
           o.geometry.dispose();

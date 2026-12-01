@@ -6,7 +6,7 @@ import { formatMoney } from "@/components/store/format";
 import { Skeleton } from "@/components/store/skeleton";
 import { cn } from "@/lib/utils";
 import { listFeaturedProducts } from "@/server/public";
-import { ShoeArch } from "./shoe-arch";
+import { PieceArch } from "./piece-arch";
 
 const STAGE_ID = "home-stage";
 const POPULAR = [
@@ -59,7 +59,7 @@ function PicksSkeleton() {
 }
 
 /**
- * Home hero: search and request on one side, the sneaker arch in the middle, the newest pieces on the other.
+ * Home hero: search and request on one side, the 3D piece arch in the middle, the newest pieces on the other.
  * Desktop is three columns; under lg the arch leads, with search and picks side by side, then stacked on phones.
  */
 export function HomeHero() {
@@ -108,7 +108,7 @@ export function HomeHero() {
       </section>
 
       <div className="[grid-area:arch]">
-        <ShoeArch stageId={STAGE_ID} />
+        <PieceArch stageId={STAGE_ID} />
       </div>
 
       <section aria-labelledby="picks-heading" className="[grid-area:shop]">
