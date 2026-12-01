@@ -37,14 +37,13 @@ export const ARCH_PIECES: readonly ArchPiece[] = [
   {
     id: "jacket",
     category: "Jackets",
-    model: "/models/work-jacket.glb",
+    model: "/models/goose-parka.glb",
     yaw: 1.05,
-    fit: 3.9,
+    fit: 2.9,
     credit: {
-      title: "Tommy Hilfiger Jacket",
-      author: "Nick Scott",
-      url: "https://sketchfab.com/3d-models/tommy-hilfiger-jacket-8f0bcadb538549c8a2323d532f24d1e1",
-      changed: "recoloured",
+      title: "Canada Goose Winter Jacket",
+      author: "maxsbond.work",
+      url: "https://sketchfab.com/3d-models/canada-goose-winter-jacket-10bcdbce52954c61bf37846cc1d82ce7",
     },
   },
   {
