@@ -81,11 +81,11 @@ Production values are in Vercel (project `twnn`), never in the repo. Copy `.env.
 
 ## Current state
 _Updated 2026-12-01 (Mac, Moh's MacBook). Full detail: `docs/PROGRESS.md` "Current state" and "Next step" (items 14-16)._
-- Live at www.twnn.ca; M9 post-launch maintenance on `main`. Latest code push 7e27486 (all green on Vercel).
+- Live at www.twnn.ca; M9 post-launch maintenance on `main`. Latest push ffe7559: new 3D front page (Vercel production green).
 - Done today: colourway products (D-D38, migration 0012 applied by hand in Supabase); admin hang fixes (`createStaleGuard` replaces idle DB pools, `query-watchdog.ts` fails queries stuck >25 s, admin `error.tsx` retries once); import review reloads after publish; admin product page has compact "Colours (N)" rows (photo pop-up, inline name, price/cost/acquisition/margin, Show first, Details load on open); product page main photo sized to the screen, smaller photo strip and colour swatches.
 - Batch 9be029ad published as one draft product "AJ4" (23 colourways): owner to publish after the brand check (lawful-goods rule).
-- Open: CI on `main` fails on 4 mobile shop-filter e2e tests; Dependabot preview builds fail; AI collar height unreliable; test draft "Pullover Tracksuit Set" to delete; owner actions in PROGRESS "Next step" 1.
-- Review 2026-12-01: auth/API/RLS review and a 390 px audit of live + local pages found nothing to fix (no overflow, no filler copy, links 200). Lint, typecheck, unit, build pass. Only console noise: Turnstile CSP `data:` message on /request-item.
-- 3D front page = mock only (`docs/design/redesign-mock.html` on branch `m9/mac-setup`, see its REDESIGN.md); not built in the app, not live. Next: owner reviews the mock, then build on `m9/redesign`.
+- Open: Vercel Preview env lacks NEXT_PUBLIC_ASSET_BASE_URL, TOKEN_HASH_PEPPER, TOKEN_ENCRYPTION_KEY (+ others?), so every branch preview fails (owner: copy them to Preview); Dependabot branches no longer deploy (vercel.json). AI collar height unreliable; test draft "Pullover Tracksuit Set" to delete; owner actions in PROGRESS "Next step" 1.
+- Fixed mobile e2e (filter helpers waited too early for the streamed form; duplicate Add-to-request button; admin email hidden on phones). Turnstile `data:` CSP message is Cloudflare's own iframe CSP: harmless, left alone.
+- Front page (`src/components/store/home/`): logo arch + AJ1 Dior GLB (CC BY, SRUSH651, credited on the page) via lazy three.js; still image (`public/models/aj1-dior-poster.webp`) under reduced motion / no WebGL. CSP adds 'wasm-unsafe-eval' (meshopt) and blob: in connect-src. Logo: `BrandLogo` + `public/brand/twnn-logo.svg`.
 - Design changes: preview on localhost first, then push (owner prefers this). Local preview product: reset DB, then a scratchpad script turns a seeded sneaker into a colourway product; local admin is `admin@example.test`, password in `.env.local`.
 - Gotchas: pushing `main` deploys production (ask first). E2E needs `pnpm build:e2e`. Never run two DB test suites at once (`.db-test.lock`). Old local branches point at pre-rewrite history: never push them. Keep twnn separate from Car Cave / Auto Cave (owner rule).
