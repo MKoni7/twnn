@@ -80,10 +80,12 @@ Names in `.env.example` (copy to `.env.local`; `pnpm env:local` fills the local 
 Production values are in Vercel (project `twnn`), never in the repo. Copy `.env.local` to the other machine by hand.
 
 ## Current state
-_Updated 2026-11-26 (Mac, Moh's MacBook). Full detail: `docs/PROGRESS.md` "Current state" and "Next step" (items 14-16)._
+_Updated 2026-12-01 (Mac, Moh's MacBook). Full detail: `docs/PROGRESS.md` "Current state" and "Next step" (items 14-16)._
 - Live at www.twnn.ca; M9 post-launch maintenance on `main`. Latest code push 7e27486 (all green on Vercel).
 - Done today: colourway products (D-D38, migration 0012 applied by hand in Supabase); admin hang fixes (`createStaleGuard` replaces idle DB pools, `query-watchdog.ts` fails queries stuck >25 s, admin `error.tsx` retries once); import review reloads after publish; admin product page has compact "Colours (N)" rows (photo pop-up, inline name, price/cost/acquisition/margin, Show first, Details load on open); product page main photo sized to the screen, smaller photo strip and colour swatches.
 - Batch 9be029ad published as one draft product "AJ4" (23 colourways): owner to publish after the brand check (lawful-goods rule).
 - Open: CI on `main` fails on 4 mobile shop-filter e2e tests; Dependabot preview builds fail; AI collar height unreliable; test draft "Pullover Tracksuit Set" to delete; owner actions in PROGRESS "Next step" 1.
+- Review 2026-12-01: auth/API/RLS review and a 390 px audit of live + local pages found nothing to fix (no overflow, no filler copy, links 200). Lint, typecheck, unit, build pass. Only console noise: Turnstile CSP `data:` message on /request-item.
+- 3D front page = mock only (`docs/design/redesign-mock.html` on branch `m9/mac-setup`, see its REDESIGN.md); not built in the app, not live. Next: owner reviews the mock, then build on `m9/redesign`.
 - Design changes: preview on localhost first, then push (owner prefers this). Local preview product: reset DB, then a scratchpad script turns a seeded sneaker into a colourway product; local admin is `admin@example.test`, password in `.env.local`.
 - Gotchas: pushing `main` deploys production (ask first). E2E needs `pnpm build:e2e`. Never run two DB test suites at once (`.db-test.lock`). Old local branches point at pre-rewrite history: never push them. Keep twnn separate from Car Cave / Auto Cave (owner rule).
