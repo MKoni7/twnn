@@ -275,7 +275,8 @@ test.describe("product page", () => {
 
   test("add to request without choosing a size asks for one and stores nothing", async ({ page }) => {
     await page.goto("/product/oversized-plain-tee");
-    await page.getByRole("button", { name: "Add to request" }).click();
+    // On phones the sticky bar repeats the button once the in-form one is below the fold; the first is the in-form one.
+    await page.getByRole("button", { name: "Add to request" }).first().click();
     await expect(page.getByText("Choose a size.")).toBeVisible();
     expect(await page.evaluate(() => localStorage.getItem("request-cart:v1"))).toBeNull();
   });
