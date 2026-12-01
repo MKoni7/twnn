@@ -17,11 +17,13 @@ const TURNSTILE = "https://challenges.cloudflare.com";
 // Header-based CSP (D-D26): nonces would force dynamic rendering, which PPR/cacheComponents rules out.
 const csp = [
   "default-src 'self'",
-  `script-src 'self' 'unsafe-inline' ${TURNSTILE}${isDev ? " 'unsafe-eval'" : ""}`,
+  // 'wasm-unsafe-eval' lets the home 3D model's meshopt decoder compile its WebAssembly; it does not allow JS eval.
+  `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' ${TURNSTILE}${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   ["img-src 'self' data: blob:", originOf(process.env.NEXT_PUBLIC_ASSET_BASE_URL)].filter(Boolean).join(" "),
   "font-src 'self'",
-  ["connect-src 'self'", originOf(process.env.NEXT_PUBLIC_POSTHOG_HOST), originOf(process.env.NEXT_PUBLIC_SENTRY_DSN)].filter(Boolean).join(" "),
+  // blob: is the page's own in-memory URLs: three.js fetches the 3D model's embedded textures through them.
+  ["connect-src 'self' blob:", originOf(process.env.NEXT_PUBLIC_POSTHOG_HOST), originOf(process.env.NEXT_PUBLIC_SENTRY_DSN)].filter(Boolean).join(" "),
   `frame-src ${TURNSTILE}`,
   "worker-src 'self' blob:",
   "object-src 'none'",

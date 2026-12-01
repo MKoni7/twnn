@@ -1,0 +1,157 @@
+import Link from "next/link";
+import { Suspense } from "react";
+import { ArrowRight, Search } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { formatMoney } from "@/components/store/format";
+import { Skeleton } from "@/components/store/skeleton";
+import { cn } from "@/lib/utils";
+import { listFeaturedProducts } from "@/server/public";
+import { ShoeArch } from "./shoe-arch";
+
+const STAGE_ID = "home-stage";
+const POPULAR = [
+  { label: "Tops", href: "/shop?q=top" },
+  { label: "Shoes", href: "/shop?q=shoes" },
+  { label: "Bags", href: "/shop?q=bag" },
+  { label: "Under $50", href: "/under-50" },
+] as const;
+
+const EYEBROW = "font-mono text-[0.68rem] tracking-[0.16em] text-muted-foreground uppercase";
+
+async function Picks() {
+  const picks = await listFeaturedProducts(3);
+  if (picks.length === 0) {
+    return <p className="mt-4 text-sm text-muted-foreground">New pieces are on the way. Request anything you have in mind.</p>;
+  }
+  return (
+    <ol className="mt-5 divide-y divide-border border-y border-border">
+      {picks.map((p) => (
+        <li key={p.id}>
+          <Link
+            href={`/product/${p.slug}`}
+            className="group flex min-h-14 items-center justify-between gap-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+          >
+            <span className="min-w-0">
+              <span className="block truncate text-sm font-medium underline decoration-transparent underline-offset-4 transition-[text-decoration-color] group-hover:decoration-current">
+                {p.name}
+              </span>
+              {p.brand ? <span className="block truncate text-xs text-muted-foreground">{p.brand}</span> : null}
+            </span>
+            <span className="shrink-0 text-right">
+              <span className={cn(EYEBROW, "block text-[0.6rem]")}>Est. CAD</span>
+              <span className="font-mono text-sm font-semibold tabular-nums">{formatMoney(p.fromPriceCents)}</span>
+            </span>
+          </Link>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function PicksSkeleton() {
+  return (
+    <div aria-hidden className="mt-5 space-y-3">
+      {Array.from({ length: 3 }, (_, i) => (
+        <Skeleton key={i} className="h-11" />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Home hero: search and request on one side, the sneaker arch in the middle, the newest pieces on the other.
+ * Desktop is three columns; under lg the arch leads, with search and picks side by side, then stacked on phones.
+ */
+export function HomeHero() {
+  return (
+    <div
+      id={STAGE_ID}
+      className="grid gap-x-10 gap-y-10 pt-4 [grid-template-areas:'arch'_'ask'_'shop'] sm:pt-8 sm:[grid-template-areas:'arch_arch'_'ask_shop'] sm:grid-cols-2 lg:grid-cols-[1fr_minmax(0,22rem)_1fr] lg:items-center lg:[grid-template-areas:'ask_arch_shop'] lg:pt-12"
+    >
+      <section aria-labelledby="hero-heading" className="stagger [grid-area:ask]">
+        <h1 id="hero-heading" className="animate-enter text-4xl leading-[1.05] font-semibold tracking-tight text-balance sm:text-5xl">
+          Clothes, shoes and bags, <span className="text-brand">at real prices.</span>
+        </h1>
+        <p className="animate-enter mt-4 max-w-md text-pretty text-muted-foreground">
+          Pieces sourced in China for buyers in Canada. Every price is an estimate in CAD, confirmed before you pay.
+        </p>
+        <form action="/shop" role="search" aria-label="Search the catalogue" className="animate-enter mt-6 flex gap-2">
+          <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-input bg-card px-3 focus-within:ring-3 focus-within:ring-ring/60">
+            <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            <span className="sr-only">Search the catalogue</span>
+            <input name="q" type="search" placeholder="Try “cargo pants”" autoComplete="off" className="min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm" />
+          </label>
+          <button type="submit" className={cn(buttonVariants({ size: "lg" }), "h-11 px-5")}>
+            Shop now
+          </button>
+        </form>
+        <p className="animate-enter mt-4 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          Popular:
+          {POPULAR.map((c) => (
+            <Link
+              key={c.label}
+              href={c.href}
+              className="inline-flex min-h-9 items-center rounded-full border border-border bg-card px-3 text-foreground outline-none hover:border-brand focus-visible:ring-3 focus-visible:ring-ring/60"
+            >
+              {c.label}
+            </Link>
+          ))}
+        </p>
+        <Link
+          href="/request-item"
+          className="animate-enter group mt-5 inline-flex min-h-11 items-center gap-1.5 rounded-sm text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+        >
+          Can&apos;t find it? <span className="font-medium underline underline-offset-4">Request an item</span>
+          <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-0.5" />
+        </Link>
+        <p className={cn(EYEBROW, "animate-enter mt-2")}>Nothing is charged until you accept</p>
+      </section>
+
+      <div className="[grid-area:arch]">
+        <ShoeArch stageId={STAGE_ID} />
+      </div>
+
+      <section aria-labelledby="picks-heading" className="[grid-area:shop]">
+        <h2 id="picks-heading" className="text-2xl font-semibold tracking-tight text-balance">
+          Just added, <span className="text-brand">ready to quote.</span>
+        </h2>
+        <Suspense fallback={<PicksSkeleton />}>
+          <Picks />
+        </Suspense>
+        <Link href="/shop" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "mt-5 h-11 px-5")}>
+          Browse the shop
+        </Link>
+      </section>
+    </div>
+  );
+}
+
+const BAND = [
+  "Catalogue prices are estimates",
+  "Everything is confirmed in your quote",
+  "Nothing is charged until you accept",
+  "Interac e-Transfer or cash",
+  "A private link to follow your order",
+];
+
+/** Dark strip of the quote promises (decorative: each line is also said elsewhere on the page). */
+export function HomeBand() {
+  const line = (
+    <span className="flex shrink-0 items-center">
+      {BAND.map((t) => (
+        <span key={t} className="flex items-center">
+          {t}
+          <span className="px-5 text-brand">◦</span>
+        </span>
+      ))}
+    </span>
+  );
+  return (
+    <div aria-hidden className="mt-14 overflow-hidden rounded-lg bg-foreground py-3 text-background sm:mt-20">
+      <div className="home-band-track flex w-max font-mono text-xs tracking-[0.16em] uppercase">
+        {line}
+        {line}
+      </div>
+    </div>
+  );
+}
