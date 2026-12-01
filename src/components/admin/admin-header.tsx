@@ -12,7 +12,7 @@ export function AdminHeader({ email, logout }: { email: string; logout: () => Pr
             <span className="text-lg font-semibold tracking-tight">twnn</span>
             <span className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">Admin</span>
           </Link>
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex min-w-0 items-center gap-2">
             <Link
               href="/"
               target="_blank"
@@ -22,7 +22,8 @@ export function AdminHeader({ email, logout }: { email: string; logout: () => Pr
               <ExternalLink aria-hidden className="size-4" />
               View site
             </Link>
-            <span className="hidden max-w-56 truncate text-sm text-muted-foreground md:inline" title={email}>
+            {/* Shown on phones too (truncated), so the admin can always see which account is signed in. */}
+            <span className="block max-w-32 min-w-0 truncate text-sm text-muted-foreground sm:max-w-56" title={email}>
               {email}
             </span>
             <form action={logout}>

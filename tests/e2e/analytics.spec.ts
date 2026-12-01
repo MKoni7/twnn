@@ -91,6 +91,8 @@ async function gotoReady(page: Page, cap: IngestCapture, path: string) {
 
 async function openFilters(page: Page) {
   const summary = page.locator("details.filters-disclosure > summary");
+  // The filter form streams in behind Suspense; wait for it before deciding desktop vs mobile (see storefront-browse).
+  await expect(page.getByRole("search", { name: "Filter products" })).toBeVisible();
   if (!(await summary.isVisible())) return; // desktop: always shown
   const details = page.locator("details.filters-disclosure");
   await expect(async () => {
