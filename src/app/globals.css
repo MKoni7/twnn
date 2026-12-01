@@ -416,9 +416,12 @@
 }
 
 /* Home hero arch: a warm foil rim around the sneaker stage. */
+/* Hero arch: a plaster display niche, not a gradient card. Thin warm frame, soft drop shadow. */
 .hero-arch {
-  background: conic-gradient(from 210deg, oklch(0.82 0.06 75), oklch(0.68 0.1 55), oklch(0.9 0.04 85), oklch(0.6 0.11 45), oklch(0.82 0.06 75));
-  box-shadow: 0 30px 60px -30px oklch(0.35 0.05 50 / 0.45);
+  background: linear-gradient(180deg, oklch(0.84 0.035 72), oklch(0.74 0.05 58));
+  box-shadow:
+    0 1px 0 oklch(1 0 0 / 0.6) inset,
+    0 40px 70px -40px oklch(0.35 0.05 50 / 0.5);
 }
 
 /* Home band: the quote promises scrolling past; static (and wrapped) under reduced motion. */
@@ -439,6 +442,16 @@
   --logo-face: oklch(0.93 0.016 82);
   --logo-rim: oklch(0.99 0.008 85);
   --logo-shade: oklch(0.45 0.04 60 / 0.5);
-  background: radial-gradient(120% 85% at 50% 25%, oklch(0.9 0.026 80), oklch(0.8 0.04 70));
+  --niche-line: oklch(0.55 0.05 55 / 0.22);
+  /* Layers, top first: fine plaster grain, light falling from the top, a floor below the horizon, the wall. */
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .32 0 0 0 0 .22 0 0 0 0 .14 0 0 0 .11 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+    radial-gradient(70% 45% at 50% 0%, oklch(0.97 0.012 85 / 0.85), transparent 70%),
+    linear-gradient(180deg, transparent 81%, oklch(0.62 0.045 60 / 0.16) 81.2%, oklch(0.55 0.05 55 / 0.28) 100%),
+    linear-gradient(180deg, oklch(0.91 0.022 80), oklch(0.85 0.032 72) 81%);
+}
+/* Contact shadow on the floor, under the piece. */
+.hero-arch-floor {
+  background: radial-gradient(50% 50% at 50% 50%, oklch(0.3 0.04 50 / 0.32), oklch(0.3 0.04 50 / 0.1) 55%, transparent 72%);
 }
 

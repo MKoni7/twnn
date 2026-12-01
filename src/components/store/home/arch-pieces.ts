@@ -32,6 +32,7 @@ export const ARCH_PIECES: readonly ArchPiece[] = [
       title: "AIR JORDAN 1 OG HIGH DIOR",
       author: "SRUSH651",
       url: "https://sketchfab.com/3d-models/air-jordan-1-og-high-dior-73513cef1958404fbab49fc36e7c8905",
+      changed: "trimmed to one shoe",
     },
   },
   {

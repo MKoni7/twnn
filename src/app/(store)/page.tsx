@@ -196,18 +196,6 @@ export default function Page() {
           </Link>
         ))}
       </section>
-
-      <p className="mt-10 text-xs text-muted-foreground">
-        3D sneaker:{" "}
-        <a href="https://sketchfab.com/3d-models/air-jordan-1-og-high-dior-73513cef1958404fbab49fc36e7c8905" className="underline underline-offset-2" rel="noopener noreferrer" target="_blank">
-          “Air Jordan 1 OG High Dior”
-        </a>{" "}
-        by SRUSH651,{" "}
-        <a href="https://creativecommons.org/licenses/by/4.0/" className="underline underline-offset-2" rel="noopener noreferrer license" target="_blank">
-          CC BY 4.0
-        </a>
-        , trimmed to one shoe.
-      </p>
     </>
   );
 }

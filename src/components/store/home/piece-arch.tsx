@@ -91,9 +91,16 @@ export function PieceArch({ stageId }: { stageId: string }) {
     <div className="relative mx-auto w-full max-w-[18rem] sm:max-w-[22rem] lg:max-w-none">
       <div className="hero-arch relative aspect-[4/5.2] rounded-t-full rounded-b-3xl p-[3px]">
         <div className="relative size-full overflow-hidden rounded-t-full rounded-b-[calc(1.5rem-3px)] hero-arch-fill">
+          {/* Niche details: two inner arch lines, the floor's contact shadow. */}
+          <svg aria-hidden viewBox="0 0 100 130" preserveAspectRatio="none" className="absolute inset-0 size-full">
+            <path d="M7 130V57a43 43 0 0 1 86 0v73" fill="none" stroke="var(--niche-line)" strokeWidth="0.35" vectorEffect="non-scaling-stroke" />
+            <path d="M13 130V57a37 37 0 0 1 74 0v73" fill="none" stroke="var(--niche-line)" strokeWidth="0.35" strokeDasharray="1 2.2" vectorEffect="non-scaling-stroke" />
+          </svg>
+          <div aria-hidden className="hero-arch-floor absolute top-[76.5%] left-1/2 h-[9%] w-[70%] -translate-x-1/2" />
           <BrandLogo id="arch-logo" title={null} className="absolute top-[14%] left-1/2 w-[46%] -translate-x-1/2" />
-          <span aria-hidden className="absolute inset-x-6 bottom-6 font-mono text-[0.65rem] tracking-[0.18em] text-muted-foreground uppercase">
-            {piece.category} · est. CAD
+          <span aria-hidden className="absolute inset-x-6 bottom-6 flex items-baseline justify-between font-mono text-[0.65rem] tracking-[0.18em] text-[oklch(0.4_0.03_55)] uppercase">
+            <span>{piece.category} · est. CAD</span>
+            <span>No. {pad(index + 1)}</span>
           </span>
         </div>
       </div>
@@ -148,18 +155,6 @@ export function PieceArch({ stageId }: { stageId: string }) {
           {"\u00a0"}
         </p>
       )}
-      {/* CC BY 4.0 credit for the piece on screen (the still is the sneaker, so it starts with that one). */}
-      <p className="mt-2 text-center text-[0.65rem] leading-snug text-muted-foreground">
-        3D model:{" "}
-        <a href={piece.credit.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
-          {piece.credit.title}
-        </a>{" "}
-        by {piece.credit.author},{" "}
-        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
-          CC BY 4.0
-        </a>
-        {piece.credit.changed ? `, ${piece.credit.changed}` : ""}
-      </p>
     </div>
   );
 }

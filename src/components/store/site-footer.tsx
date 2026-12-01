@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BRAND_NAME } from "@/lib/client/brand";
+import { ARCH_PIECES } from "@/components/store/home/arch-pieces";
 
 // 44px targets; the underline grows in on hover/focus (link-underline) and the colour lifts to ink.
 const linkClass =
@@ -34,6 +35,25 @@ export function SiteFooter() {
           </ul>
         </nav>
       </div>
+      {/* CC BY 4.0 attribution for the home page's 3D models. */}
+      <p className="mx-auto w-full max-w-6xl px-4 pb-6 text-[0.65rem] leading-relaxed text-muted-foreground">
+        3D models:{" "}
+        {ARCH_PIECES.map((p, i) => (
+          <span key={p.id}>
+            {i > 0 ? "; " : ""}
+            <a href={p.credit.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+              {p.credit.title}
+            </a>{" "}
+            by {p.credit.author}
+            {p.credit.changed ? ` (${p.credit.changed})` : ""}
+          </span>
+        ))}
+        . Licensed under{" "}
+        <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-foreground">
+          CC BY 4.0
+        </a>
+        .
+      </p>
     </footer>
   );
 }
