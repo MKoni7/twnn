@@ -16,7 +16,7 @@ const POPULAR = [
   { label: "Under $50", href: "/under-50" },
 ] as const;
 
-const EYEBROW = "font-mono text-[0.68rem] tracking-[0.16em] text-muted-foreground uppercase";
+const EYEBROW = "font-mono text-[0.7rem] tracking-[0.16em] text-muted-foreground uppercase";
 
 async function Picks() {
   const picks = await listFeaturedProducts(3);
@@ -32,13 +32,13 @@ async function Picks() {
             className="group flex min-h-14 items-center justify-between gap-4 py-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
           >
             <span className="min-w-0">
-              <span className="block truncate text-sm font-medium underline decoration-transparent underline-offset-4 transition-[text-decoration-color] group-hover:decoration-current">
+              <span className="line-clamp-2 text-sm font-medium text-pretty underline decoration-transparent underline-offset-4 transition-[text-decoration-color] group-hover:decoration-current">
                 {p.name}
               </span>
               {p.brand ? <span className="block truncate text-xs text-muted-foreground">{p.brand}</span> : null}
             </span>
             <span className="shrink-0 text-right">
-              <span className={cn(EYEBROW, "block text-[0.6rem]")}>Est. CAD</span>
+              <span className={cn(EYEBROW, "block")}>Est. CAD</span>
               <span className="font-mono text-sm font-semibold tabular-nums">{formatMoney(p.fromPriceCents)}</span>
             </span>
           </Link>
@@ -79,7 +79,7 @@ export function HomeHero() {
           <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-input bg-card px-3 focus-within:ring-3 focus-within:ring-ring/60">
             <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
             <span className="sr-only">Search the catalogue</span>
-            <input name="q" type="search" placeholder="Try “cargo pants”" autoComplete="off" className="min-w-0 flex-1 bg-transparent text-base outline-none sm:text-sm" />
+            <input name="q" type="search" placeholder="Try “cargo pants”" autoComplete="off" className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground sm:text-sm" />
           </label>
           <button type="submit" className={cn(buttonVariants({ size: "lg" }), "h-11 px-5")}>
             Shop now

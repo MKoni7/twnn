@@ -36,7 +36,7 @@ export function SiteFooter() {
         </nav>
       </div>
       {/* CC BY 4.0 attribution for the home page's 3D models. */}
-      <p className="mx-auto w-full max-w-6xl px-4 pb-6 text-[0.65rem] leading-relaxed text-muted-foreground">
+      <p className="mx-auto w-full max-w-6xl px-4 pb-6 text-[0.7rem] leading-relaxed text-muted-foreground">
         3D models:{" "}
         {ARCH_PIECES.map((p, i) => (
           <span key={p.id}>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { BrandLogo } from "@/components/store/brand-logo";
 import { ARCH_PIECES } from "./arch-pieces";
 import type { ArchScene } from "./arch-scene";
@@ -31,12 +31,24 @@ export function PieceArch({ stageId }: { stageId: string }) {
   const [live, setLive] = useState(false);
   const [index, setIndex] = useState(0);
   const [tick, setTick] = useState(0);
+  // Autoplay stops for good on the pause button, and for a while under the pointer or keyboard focus (WCAG 2.2.2).
+  const [paused, setPaused] = useState(false);
+  const [held, setHeld] = useState(false);
+  // Screen readers hear the counter only when the visitor changes the piece, not on every autoplay step.
+  const [announce, setAnnounce] = useState(false);
   const piece = ARCH_PIECES[index]!;
 
-  const go = useCallback((step: number) => {
-    setIndex((i) => (i + step + ARCH_PIECES.length) % ARCH_PIECES.length);
+  const step = useCallback((by: number) => {
+    setIndex((i) => (i + by + ARCH_PIECES.length) % ARCH_PIECES.length);
     setTick((t) => t + 1);
   }, []);
+  const go = useCallback(
+    (by: number) => {
+      setAnnounce(true);
+      step(by);
+    },
+    [step],
+  );
 
   useEffect(() => {
     sceneRef.current?.show(index);
@@ -44,13 +56,15 @@ export function PieceArch({ stageId }: { stageId: string }) {
 
   // Autoplay while live; an arrow press restarts the wait. A hidden tab waits instead of advancing.
   useEffect(() => {
-    if (!live) return;
+    if (!live || paused || held) return;
     const id = setTimeout(() => {
-      if (!document.hidden) go(1);
-      else setTick((t) => t + 1);
+      if (!document.hidden) {
+        setAnnounce(false);
+        step(1);
+      } else setTick((t) => t + 1);
     }, AUTOPLAY_MS);
     return () => clearTimeout(id);
-  }, [live, index, tick, go]);
+  }, [live, paused, held, index, tick, step]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -88,7 +102,13 @@ export function PieceArch({ stageId }: { stageId: string }) {
   }, [stageId]);
 
   return (
-    <div className="relative mx-auto w-full max-w-[22rem] sm:max-w-[28rem] lg:max-w-none">
+    <div
+      className="relative mx-auto w-full max-w-[22rem] sm:max-w-[28rem] lg:max-w-none"
+      onPointerEnter={(e) => e.pointerType === "mouse" && setHeld(true)}
+      onPointerLeave={(e) => e.pointerType === "mouse" && setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setHeld(false)}
+    >
       {/* The stage has no box: an arch drawn in hairlines over a tinted wash that fades into the page, a keystone,
           and a round plinth with rings spreading over the floor. The piece stands on the plinth. */}
       <div className="hero-stage relative aspect-[4/5.2]">
@@ -146,7 +166,7 @@ export function PieceArch({ stageId }: { stageId: string }) {
         <div className="hero-arch-fill absolute inset-0">
           <BrandLogo id="arch-logo" title={null} className="absolute top-[13%] left-1/2 w-[46%] -translate-x-1/2" />
         </div>
-        <span aria-hidden className="absolute inset-x-[10%] bottom-[1%] flex items-baseline justify-between font-mono text-[0.65rem] tracking-[0.18em] text-muted-foreground uppercase">
+        <span aria-hidden className="absolute inset-x-[10%] bottom-[1%] flex items-baseline justify-between font-mono text-[0.7rem] tracking-[0.18em] text-muted-foreground uppercase">
           <span>{piece.category} · est. CAD</span>
           <span>No. {pad(index + 1)}</span>
         </span>
@@ -170,17 +190,17 @@ export function PieceArch({ stageId }: { stageId: string }) {
         className={`absolute inset-y-0 -left-[5%] w-[110%] sm:-left-[15%] sm:w-[130%] cursor-grab touch-pan-y transition-opacity duration-700 data-[dragging=true]:cursor-grabbing [&>canvas]:size-full ${live ? "opacity-100" : "opacity-0"}`}
       />
       {live ? (
-        <div className="mt-3 flex items-center justify-center gap-3">
+        <div className="relative mt-3 flex items-center justify-center gap-3">
           <button
             type="button"
             onClick={() => go(-1)}
             aria-label="Previous piece"
-            className="inline-flex size-9 items-center justify-center rounded-full border border-border bg-card outline-none hover:border-brand focus-visible:ring-3 focus-visible:ring-ring/60"
+            className="inline-flex size-11 items-center justify-center rounded-full border border-border bg-card outline-none hover:border-brand focus-visible:ring-3 focus-visible:ring-ring/60"
           >
             <ChevronLeft aria-hidden className="size-4" />
           </button>
-          <p className="min-w-[9.5rem] text-center font-mono text-[0.65rem] tracking-[0.18em] text-muted-foreground uppercase">
-            <span aria-live="polite">
+          <p className="min-w-[9.5rem] text-center font-mono text-[0.7rem] tracking-[0.18em] text-muted-foreground uppercase">
+            <span aria-live={announce ? "polite" : "off"}>
               {pad(index + 1)} / {pad(ARCH_PIECES.length)}
               <span className="sr-only">: {piece.category}</span>
             </span>
@@ -192,13 +212,22 @@ export function PieceArch({ stageId }: { stageId: string }) {
             type="button"
             onClick={() => go(1)}
             aria-label="Next piece"
-            className="inline-flex size-9 items-center justify-center rounded-full border border-border bg-card outline-none hover:border-brand focus-visible:ring-3 focus-visible:ring-ring/60"
+            className="inline-flex size-11 items-center justify-center rounded-full border border-border bg-card outline-none hover:border-brand focus-visible:ring-3 focus-visible:ring-ring/60"
           >
             <ChevronRight aria-hidden className="size-4" />
           </button>
+          <button
+            type="button"
+            onClick={() => setPaused((v) => !v)}
+            aria-label={paused ? "Play the pieces" : "Pause the pieces"}
+            aria-pressed={paused}
+            className="absolute right-0 inline-flex size-11 items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60"
+          >
+            {paused ? <Play aria-hidden className="size-4" /> : <Pause aria-hidden className="size-4" />}
+          </button>
         </div>
       ) : (
-        <p aria-hidden className="mt-3 h-9 text-center font-mono text-[0.65rem] tracking-[0.18em] text-muted-foreground uppercase">
+        <p aria-hidden className="mt-3 h-11 text-center font-mono text-[0.7rem] tracking-[0.18em] text-muted-foreground uppercase">
           {"\u00a0"}
         </p>
       )}
