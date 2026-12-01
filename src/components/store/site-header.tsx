@@ -2,6 +2,7 @@ import Link from "next/link";
 import { HeartIcon } from "lucide-react";
 import { Suspense } from "react";
 import { BRAND_NAME } from "@/lib/client/brand";
+import { BrandLogo } from "./brand-logo";
 import { CartLink } from "./cart-link";
 import { MobileMenu } from "./mobile-menu";
 import { NavLinks } from "./nav-links";
@@ -29,9 +30,13 @@ export function SiteHeader() {
       <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4">
         <Link
           href="/"
-          className="press inline-flex min-h-11 items-center rounded-md text-lg font-semibold tracking-tight outline-none hover:text-brand focus-visible:ring-3 focus-visible:ring-ring/60"
+          aria-label={BRAND_NAME}
+          className="press inline-flex min-h-11 items-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
         >
-          {BRAND_NAME}
+          {/* The embossed mark sits on its own beige plate (as in the source artwork) so it reads on light and dark headers. */}
+          <span className="logo-plate inline-flex h-10 items-center rounded-md px-2.5">
+            <BrandLogo id="hdr-logo" title={null} className="w-16" />
+          </span>
         </Link>
         <nav aria-label="Main" className="hidden items-center md:flex">
           {/* usePathname() is request data: the static links render first, the current-page marker streams in. */}
