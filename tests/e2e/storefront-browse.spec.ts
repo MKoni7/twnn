@@ -45,6 +45,9 @@ async function resultsText(page: Page) {
 /** On mobile the filters sit in a collapsed disclosure (search stays outside it); open it when needed. */
 async function openFilters(page: Page) {
   const summary = page.locator("details.filters-disclosure > summary");
+  // The filter form streams in behind Suspense and React reveals it a moment after the load event, so wait for it
+  // before deciding desktop (summary hidden, filters always shown) vs mobile; sampling earlier sees no summary on mobile too.
+  await expect(page.getByRole("search", { name: "Filter products" })).toBeVisible();
   if (!(await summary.isVisible())) return; // desktop: always shown
   const details = page.locator("details.filters-disclosure");
   // Retry the tap: a click that lands mid-hydration must not leave the panel closed.
