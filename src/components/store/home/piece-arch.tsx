@@ -199,6 +199,10 @@ export function PieceArch({ stageId }: { stageId: string }) {
         aria-hidden
         className={`absolute inset-y-0 -left-[5%] w-[110%] sm:-left-[15%] sm:w-[130%] cursor-grab touch-pan-y transition-opacity duration-700 data-[dragging=true]:cursor-grabbing [&>canvas]:size-full ${live ? "opacity-100" : "opacity-0"}`}
       />
+      {/* Front of the bubble: rim, highlights and reflections over the piece, so it reads as inside the glass. */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 aspect-[4/5.2]">
+        <div className="glass-sheen absolute top-[10%] left-[3%] aspect-square w-[94%] rounded-full" />
+      </div>
       {live ? (
         <div className="relative mt-3 flex items-center justify-center gap-3">
           <button

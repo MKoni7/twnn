@@ -444,6 +444,8 @@
   --glass-fill: color-mix(in oklch, oklch(0.86 0.03 70) 45%, transparent);
   --glass-shade: oklch(0.45 0.04 60 / 0.22);
   --glow: oklch(0.9 0.06 78);
+  --bubble-tint-hi: oklch(0.96 0.015 78 / 0.3);
+  --bubble-tint: oklch(0.84 0.035 66 / 0.42);
   --metal: oklch(0.8 0.008 80);
   --metal-hi: oklch(0.95 0.005 85);
   --metal-dark: oklch(0.55 0.01 70);
@@ -462,6 +464,8 @@
   --glass-fill: oklch(1 0 0 / 0.05);
   --glass-shade: oklch(0 0 0 / 0.3);
   --glow: oklch(0.8 0.1 75);
+  --bubble-tint-hi: oklch(1 0 0 / 0.04);
+  --bubble-tint: oklch(1 0 0 / 0.08);
   --metal: oklch(0.45 0.008 70);
   --metal-hi: oklch(0.62 0.008 75);
   --metal-dark: oklch(0.25 0.008 60);
@@ -487,18 +491,56 @@
   box-shadow: inset 0 0 0 1px var(--stage-line);
   opacity: 0.7;
 }
-/* Glass sphere: bright rim, soft inner shade at the bottom, a specular highlight top-left. */
+/* Glass bubble, back half (behind the piece): a faint tint that thickens toward the rim, light pooling at the bottom
+   (caustic), a fine dark edge and the bubble's shadow. */
 .glass-sphere {
   background:
-    radial-gradient(ellipse 22% 12% at 30% 18%, oklch(1 0 0 / 0.85), transparent),
-    radial-gradient(circle at 50% 50%, transparent 55%, var(--glass-fill) 80%, color-mix(in oklch, var(--glass-shade) 60%, transparent) 100%),
-    radial-gradient(circle at 50% 110%, var(--glass-shade), transparent 60%);
+    radial-gradient(ellipse 46% 20% at 50% 86%, color-mix(in oklch, var(--glow) 55%, transparent), transparent),
+    radial-gradient(circle at 50% 46%, transparent 50%, var(--glass-fill) 78%, color-mix(in oklch, var(--glass-shade) 90%, transparent) 97%),
+    radial-gradient(circle at 38% 30%, var(--bubble-tint-hi), var(--bubble-tint) 100%);
   border: 1px solid var(--glass-line);
   box-shadow:
-    inset 0 0 0 2px var(--glass-edge),
-    inset 8px 10px 30px -10px oklch(1 0 0 / 0.7),
-    inset 0 -18px 40px -20px color-mix(in oklch, var(--glow) 60%, transparent),
-    0 40px 80px -40px var(--glass-shade);
-  backdrop-filter: blur(1px) saturate(1.1);
+    0 50px 70px -45px var(--glass-shade),
+    0 0 0 6px color-mix(in oklch, var(--glass-edge) 18%, transparent);
+  backdrop-filter: blur(1.5px) saturate(1.15);
+}
+/* Glass bubble, front half (over the piece): fresnel rim, window reflection, main highlight, a back-light crescent,
+   a small glint and a thin rainbow at the edge. Mostly transparent in the middle so the piece stays clear. */
+.glass-sheen {
+  background:
+    radial-gradient(circle at 50% 50%, transparent 66%, oklch(1 0 0 / 0.12) 84%, oklch(1 0 0 / 0.55) 97.5%, oklch(1 0 0 / 0.95) 99.3%, transparent 100%),
+    radial-gradient(circle at 50% 50%, transparent 93%, oklch(0.4 0.03 60 / 0.35) 99.6%, transparent 100%),
+    radial-gradient(circle at 40% 36%, transparent 78%, oklch(0.42 0.04 55 / 0.2) 93%, transparent 99%);
+  box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.7);
+}
+.glass-sheen::before,
+.glass-sheen::after {
+  content: "";
+  position: absolute;
+  border-radius: 9999px;
+}
+/* Main highlight: a soft curved streak top-left, plus the arch reflected as a narrow bent window top-right. */
+.glass-sheen::before {
+  inset: 0;
+  background:
+    radial-gradient(ellipse 15% 5.5% at 32% 15%, oklch(1 0 0 / 0.95), oklch(1 0 0 / 0.7) 45%, transparent 100%),
+    radial-gradient(ellipse 32% 15% at 31% 18%, oklch(1 0 0 / 0.45), transparent 75%),
+    radial-gradient(ellipse 3% 9% at 76% 24%, oklch(1 0 0 / 0.75), transparent),
+    radial-gradient(ellipse 2.2% 7% at 81% 30%, oklch(1 0 0 / 0.55), transparent),
+    radial-gradient(circle at 72% 80%, oklch(1 0 0 / 0.8) 0.7%, transparent 1.6%),
+    radial-gradient(ellipse 40% 9% at 50% 93%, oklch(1 0 0 / 0.3), transparent);
+  filter: blur(0.5px);
+  rotate: -8deg;
+}
+/* Thin iridescent band just inside the rim (soap-film colours, very faint). */
+.glass-sheen::after {
+  inset: 1.5%;
+  background: conic-gradient(from 200deg, oklch(0.85 0.08 300 / 0.5), oklch(0.88 0.08 200 / 0.5), oklch(0.9 0.08 120 / 0.45), oklch(0.88 0.08 60 / 0.5), oklch(0.85 0.08 330 / 0.5), oklch(0.85 0.08 300 / 0.5));
+  mask: radial-gradient(circle, transparent 92%, #000 97%, transparent 100%);
+  opacity: 0.7;
+  mix-blend-mode: screen;
+}
+.dark .glass-sheen {
+  opacity: 0.55;
 }
 
