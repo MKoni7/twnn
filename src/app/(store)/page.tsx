@@ -1,9 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { ArrowRight, ArrowUpRight, PackageSearch } from "lucide-react";
-import { BRAND_TEXT } from "@/components/store/content-tokens";
 import { EmptyState } from "@/components/store/empty-state";
 import { HomeBand, HomeHero } from "@/components/store/home/home-hero";
+import { StepScale } from "@/components/store/home/step-scale";
 import { ProductGrid } from "@/components/store/product-card";
 import { ProductGridSkeleton, Skeleton } from "@/components/store/skeleton";
 import { cn } from "@/lib/utils";
@@ -24,14 +24,6 @@ const DOORS = [
 /** Vertical rhythm between home sections (also used by the loading skeletons so nothing jumps). */
 const SECTION = "mt-16 sm:mt-20";
 const TILE = "min-h-24 rounded-lg";
-
-/**
- * Step rule drawing in from the left as its step scrolls into view: tw-animate's `enter` slide on the step's named view
- * timeline, with the same range as `reveal` (the 1px rule is too thin to be its own subject). Transform only; only
- * where scroll timelines exist and motion is allowed, otherwise the rule is static. The outer span clips the slide.
- */
-const RULE_DRAW =
-  "[--stagger-i:inherit] supports-[animation-timeline:view()]:motion-safe:animate-in supports-[animation-timeline:view()]:motion-safe:slide-in-from-left supports-[animation-timeline:view()]:motion-safe:fill-mode-both supports-[animation-timeline:view()]:motion-safe:ease-linear supports-[animation-timeline:view()]:motion-safe:[animation-duration:auto]! supports-[animation-timeline:view()]:motion-safe:[animation-timeline:--home-step]! supports-[animation-timeline:view()]:motion-safe:[animation-range:entry_calc(var(--stagger-i)*10%)_entry_min(100%,calc(10rem+var(--stagger-i)*2rem))]!";
 
 /** Section header link: the arrow keeps it reading as a link without hover; the underline grows on hover/focus. */
 function SectionLink({ href, children }: { href: string; children: string }) {
@@ -158,21 +150,7 @@ export default function Page() {
           </h2>
           <SectionLink href="/how-it-works">Full details</SectionLink>
         </div>
-        <ol className="stagger mt-6 grid gap-x-6 gap-y-8 sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((s, i) => (
-            <li key={s.title} className="reveal relative pt-4 [view-timeline-name:--home-step]">
-              <span aria-hidden className="absolute inset-x-0 top-0 h-px overflow-hidden [--stagger-i:inherit]">
-                <span className={cn(RULE_DRAW, "block h-full bg-foreground")} />
-              </span>
-              <p className={cn("font-mono text-xs font-semibold", BRAND_TEXT)}>
-                <span aria-hidden>{String(i + 1).padStart(2, "0")}</span>
-                <span className="sr-only">Step {i + 1}</span>
-              </p>
-              <h3 className="mt-1.5 font-medium tracking-tight">{s.title}</h3>
-              <p className="mt-2 text-sm text-pretty text-muted-foreground">{s.text}</p>
-            </li>
-          ))}
-        </ol>
+        <StepScale steps={STEPS} />
         <p className="mt-8 max-w-2xl text-sm text-pretty text-muted-foreground">
           Prices shown in the catalogue are estimates. Logistics is estimated separately, and everything is confirmed in your quote before you pay.
         </p>
