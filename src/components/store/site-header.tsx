@@ -33,10 +33,8 @@ export function SiteHeader() {
           aria-label={BRAND_NAME}
           className="press inline-flex min-h-11 items-center rounded-md outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
         >
-          {/* The embossed mark sits on its own beige plate (as in the source artwork) so it reads on light and dark headers. */}
-          <span className="logo-plate inline-flex h-10 items-center rounded-md px-2.5">
-            <BrandLogo id="hdr-logo" title={null} className="w-16" />
-          </span>
+          {/* The mark is embossed into the header itself (no plate); .logo-emboss tunes it per theme. */}
+          <BrandLogo id="hdr-logo" title={null} className="logo-emboss w-20" />
         </Link>
         <nav aria-label="Main" className="hidden items-center md:flex">
           {/* usePathname() is request data: the static links render first, the current-page marker streams in. */}

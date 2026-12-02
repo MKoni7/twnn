@@ -406,13 +406,17 @@
   }
 }
 
-/* Brand mark (BrandLogo): cream emboss on a beige plate, the colours of the source artwork. */
-.logo-plate {
-  --logo-face: oklch(0.915 0.018 80);
-  --logo-rim: oklch(0.99 0.008 85);
-  --logo-shade: oklch(0.45 0.04 60 / 0.55);
-  background: linear-gradient(160deg, oklch(0.86 0.034 76), oklch(0.8 0.04 70));
-  box-shadow: inset 0 1px 0 oklch(1 0 0 / 0.35), inset 0 -1px 0 oklch(0.45 0.04 60 / 0.25);
+/* Brand mark (BrandLogo) in the header: stamped straight into the header surface, no plate.
+   The face is a shade off the page background; a soft shadow and a light rim give it depth in both themes. */
+.logo-emboss {
+  --logo-face: color-mix(in oklch, oklch(0.84 0.035 72) 75%, var(--background));
+  --logo-rim: oklch(1 0 0 / 0.95);
+  --logo-shade: oklch(0.38 0.05 56 / 0.8);
+}
+.dark .logo-emboss {
+  --logo-face: color-mix(in oklch, oklch(0.36 0.025 65) 75%, var(--background));
+  --logo-rim: oklch(1 0 0 / 0.16);
+  --logo-shade: oklch(0 0 0 / 0.85);
 }
 
 /* Home hero arch: a warm foil rim around the sneaker stage. */
