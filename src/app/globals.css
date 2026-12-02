@@ -406,17 +406,16 @@
   }
 }
 
-/* Brand mark (BrandLogo) in the header: stamped straight into the header surface, no plate.
-   The face is a shade off the page background; a soft shadow and a light rim give it depth in both themes. */
+/* Brand mark (BrandLogo) in the header: the face is the page background itself, so only the shadow and the
+   light rim draw the letters, as if the mark were embossed into the site. */
 .logo-emboss {
-  --logo-face: color-mix(in oklch, oklch(0.84 0.035 72) 75%, var(--background));
-  --logo-rim: oklch(1 0 0 / 0.95);
-  --logo-shade: oklch(0.38 0.05 56 / 0.8);
+  --logo-face: var(--background);
+  --logo-rim: oklch(1 0 0);
+  --logo-shade: oklch(0.4 0.05 56 / 0.55);
 }
 .dark .logo-emboss {
-  --logo-face: color-mix(in oklch, oklch(0.36 0.025 65) 75%, var(--background));
-  --logo-rim: oklch(1 0 0 / 0.16);
-  --logo-shade: oklch(0 0 0 / 0.85);
+  --logo-rim: oklch(1 0 0 / 0.35);
+  --logo-shade: oklch(0 0 0 / 0.9);
 }
 
 /* Home hero arch: a warm foil rim around the sneaker stage. */
