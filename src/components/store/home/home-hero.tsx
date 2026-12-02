@@ -67,7 +67,7 @@ export function HomeHero() {
   return (
     <div
       id={STAGE_ID}
-      className="grid gap-x-10 gap-y-10 pt-4 [grid-template-areas:'arch'_'ask'_'shop'] sm:pt-8 sm:[grid-template-areas:'arch_arch'_'ask_shop'] sm:grid-cols-2 lg:grid-cols-[1fr_minmax(0,26rem)_1fr] xl:grid-cols-[1fr_minmax(0,30rem)_1fr] lg:gap-x-8 xl:gap-x-10 lg:items-center lg:[grid-template-areas:'ask_arch_shop'] lg:pt-12"
+      className="hero-backdrop relative isolate grid gap-x-10 gap-y-10 pt-4 [grid-template-areas:'arch'_'ask'_'shop'] sm:pt-8 sm:[grid-template-areas:'arch_arch'_'ask_shop'] sm:grid-cols-2 lg:grid-cols-[1fr_minmax(0,26rem)_1fr] xl:grid-cols-[1fr_minmax(0,30rem)_1fr] lg:gap-x-8 xl:gap-x-10 lg:items-center lg:[grid-template-areas:'ask_arch_shop'] lg:pt-12"
     >
       <section aria-labelledby="hero-heading" className="stagger [grid-area:ask]">
         <h1 id="hero-heading" className="animate-enter text-4xl leading-[1.05] font-semibold tracking-tight text-balance sm:text-5xl">
