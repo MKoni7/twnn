@@ -110,7 +110,7 @@ export function PieceArch({ stageId }: { stageId: string }) {
     >
       {/* Glass showcase: a frosted arch with a streak of light behind, a glass sphere with an outer ring and a tilted
           orbit, and a dark disc on a metal base. The piece floats inside the sphere. All decorative, drawn in CSS/SVG. */}
-      <div className="hero-stage relative aspect-[4/5.2]">
+      <div className="hero-stage relative aspect-[4/5.2]" data-live={live || undefined}>
         <div className="glass-arch absolute top-[1%] right-[3%] bottom-[16%] left-[30%] rounded-t-full" />
         <div className="glass-orbit absolute top-[6%] left-[-4%] aspect-square w-[108%] rounded-full" />
         <div className="glass-sphere absolute top-[10%] left-[3%] aspect-square w-[94%] rounded-full" />
@@ -201,7 +201,7 @@ export function PieceArch({ stageId }: { stageId: string }) {
       />
       {/* Front of the bubble: rim, highlights and reflections over the piece, so it reads as inside the glass. */}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 aspect-[4/5.2]">
-        <div className="glass-sheen absolute top-[10%] left-[3%] aspect-square w-[94%] rounded-full" />
+        <div className={`glass-sheen absolute top-[10%] left-[3%] aspect-square w-[94%] rounded-full transition-opacity duration-700 ${live ? "opacity-0" : ""}`} />
       </div>
       {live ? (
         <div className="relative mt-3 flex items-center justify-center gap-3">
