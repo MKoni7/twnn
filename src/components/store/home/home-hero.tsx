@@ -6,6 +6,7 @@ import { formatMoney } from "@/components/store/format";
 import { Skeleton } from "@/components/store/skeleton";
 import { cn } from "@/lib/utils";
 import { listFeaturedProducts } from "@/server/public";
+import { BrandLogo } from "@/components/store/brand-logo";
 import { PieceArch } from "./piece-arch";
 
 const STAGE_ID = "home-stage";
@@ -112,6 +113,7 @@ export function HomeHero() {
       </div>
 
       <section aria-labelledby="picks-heading" className="[grid-area:shop]">
+        <BrandLogo id="hero-logo" title={null} className="logo-emboss mb-6 hidden w-56 lg:block xl:w-64" />
         <h2 id="picks-heading" className="text-2xl font-semibold tracking-tight text-balance">
           Just added, <span className="text-brand">ready to quote.</span>
         </h2>

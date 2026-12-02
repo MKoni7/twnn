@@ -433,31 +433,72 @@
     animation: none;
   }
 }
-/* Hero stage: drawn in SVG, coloured from these tokens so it sits on the page background in both themes. */
+/* Hero stage: glass showcase drawn in CSS/SVG, coloured from these tokens so it works in both themes. */
 .hero-stage {
   --stage-wash: color-mix(in oklch, oklch(0.88 0.035 72) 70%, var(--background));
-  --stage-line: color-mix(in oklch, var(--brand) 55%, var(--background));
-  --plinth-top: oklch(0.9 0.02 78);
-  --plinth-hi: oklch(0.97 0.01 85);
-  --plinth-side: oklch(0.83 0.03 70);
-  --plinth-side-dark: oklch(0.72 0.04 60);
-  --plinth-rim: oklch(1 0 0 / 0.7);
-  --plinth-shadow: oklch(0.35 0.04 50 / 0.18);
-  --plinth-contact: oklch(0.4 0.04 55 / 0.16);
+  --stage-line: color-mix(in oklch, var(--brand) 45%, var(--background));
+  --stage-node: color-mix(in oklch, var(--brand) 70%, var(--background));
+  --stage-label: color-mix(in oklch, var(--foreground) 62%, var(--background));
+  --glass-edge: oklch(1 0 0 / 0.9);
+  --glass-line: oklch(0.55 0.04 60 / 0.28);
+  --glass-fill: color-mix(in oklch, oklch(0.86 0.03 70) 45%, transparent);
+  --glass-shade: oklch(0.45 0.04 60 / 0.22);
+  --glow: oklch(0.9 0.06 78);
+  --metal: oklch(0.8 0.008 80);
+  --metal-hi: oklch(0.95 0.005 85);
+  --metal-dark: oklch(0.55 0.01 70);
+  --metal-top: oklch(0.88 0.008 80);
+  --metal-rim: oklch(1 0 0 / 0.8);
+  --disc: oklch(0.2 0.008 60);
+  --disc-hi: oklch(0.36 0.01 60);
+  --disc-dark: oklch(0.12 0.005 60);
+  --disc-rim: oklch(1 0 0 / 0.25);
+  --plinth-shadow: oklch(0.35 0.04 50 / 0.22);
 }
 .dark .hero-stage {
   --stage-wash: color-mix(in oklch, oklch(0.32 0.03 60) 70%, var(--background));
-  --plinth-top: oklch(0.34 0.02 60);
-  --plinth-hi: oklch(0.42 0.02 65);
-  --plinth-side: oklch(0.28 0.02 55);
-  --plinth-side-dark: oklch(0.2 0.015 50);
-  --plinth-rim: oklch(1 0 0 / 0.12);
-  --plinth-shadow: oklch(0 0 0 / 0.4);
-  --plinth-contact: oklch(0 0 0 / 0.3);
+  --glass-edge: oklch(1 0 0 / 0.28);
+  --glass-line: oklch(1 0 0 / 0.14);
+  --glass-fill: oklch(1 0 0 / 0.05);
+  --glass-shade: oklch(0 0 0 / 0.3);
+  --glow: oklch(0.8 0.1 75);
+  --metal: oklch(0.45 0.008 70);
+  --metal-hi: oklch(0.62 0.008 75);
+  --metal-dark: oklch(0.25 0.008 60);
+  --metal-top: oklch(0.5 0.008 70);
+  --metal-rim: oklch(1 0 0 / 0.2);
+  --plinth-shadow: oklch(0 0 0 / 0.45);
 }
-.hero-arch-fill {
-  --logo-face: oklch(0.93 0.016 82);
-  --logo-rim: oklch(0.99 0.008 85);
-  --logo-shade: oklch(0.45 0.04 60 / 0.5);
+/* Frosted arch with a warm streak of light down its inner edge. */
+.glass-arch {
+  background:
+    linear-gradient(90deg, transparent 16%, color-mix(in oklch, var(--glow) 45%, transparent) 24%, transparent 32%),
+    linear-gradient(180deg, var(--glass-fill), transparent 95%);
+  border: 1px solid var(--glass-line);
+  box-shadow:
+    inset 0 0 0 1px var(--glass-edge),
+    inset 14px 0 30px -16px color-mix(in oklch, var(--glow) 60%, transparent),
+    0 30px 60px -30px var(--glass-shade);
+  backdrop-filter: blur(2px);
+  mask-image: linear-gradient(180deg, #000 70%, transparent);
+}
+/* Hairline ring around the sphere. */
+.glass-orbit {
+  box-shadow: inset 0 0 0 1px var(--stage-line);
+  opacity: 0.7;
+}
+/* Glass sphere: bright rim, soft inner shade at the bottom, a specular highlight top-left. */
+.glass-sphere {
+  background:
+    radial-gradient(ellipse 22% 12% at 30% 18%, oklch(1 0 0 / 0.85), transparent),
+    radial-gradient(circle at 50% 50%, transparent 55%, var(--glass-fill) 80%, color-mix(in oklch, var(--glass-shade) 60%, transparent) 100%),
+    radial-gradient(circle at 50% 110%, var(--glass-shade), transparent 60%);
+  border: 1px solid var(--glass-line);
+  box-shadow:
+    inset 0 0 0 2px var(--glass-edge),
+    inset 8px 10px 30px -10px oklch(1 0 0 / 0.7),
+    inset 0 -18px 40px -20px color-mix(in oklch, var(--glow) 60%, transparent),
+    0 40px 80px -40px var(--glass-shade);
+  backdrop-filter: blur(1px) saturate(1.1);
 }
 

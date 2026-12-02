@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
-import { BrandLogo } from "@/components/store/brand-logo";
 import { ARCH_PIECES } from "./arch-pieces";
 import type { ArchScene } from "./arch-scene";
 
@@ -109,66 +108,77 @@ export function PieceArch({ stageId }: { stageId: string }) {
       onFocus={() => setHeld(true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setHeld(false)}
     >
-      {/* The stage has no box: an arch drawn in hairlines over a tinted wash that fades into the page, a keystone,
-          and a round plinth with rings spreading over the floor. The piece stands on the plinth. */}
+      {/* Glass showcase: a frosted arch with a streak of light behind, a glass sphere with an outer ring and a tilted
+          orbit, and a dark disc on a metal base. The piece floats inside the sphere. All decorative, drawn in CSS/SVG. */}
       <div className="hero-stage relative aspect-[4/5.2]">
+        <div className="glass-arch absolute top-[1%] right-[3%] bottom-[16%] left-[30%] rounded-t-full" />
+        <div className="glass-orbit absolute top-[6%] left-[-4%] aspect-square w-[108%] rounded-full" />
+        <div className="glass-sphere absolute top-[10%] left-[3%] aspect-square w-[94%] rounded-full" />
+        <svg aria-hidden viewBox="0 0 100 100" className="absolute top-[10%] left-[3%] aspect-square w-[94%] overflow-visible">
+          <g fill="none" stroke="var(--stage-line)" vectorEffect="non-scaling-stroke">
+            <ellipse cx="50" cy="50" rx="46" ry="15" transform="rotate(-18 50 50)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+            <ellipse cx="50" cy="50" rx="38" ry="38" strokeOpacity="0.5" strokeDasharray="0.5 2.5" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          </g>
+          <g fill="var(--stage-node)">
+            <circle cx="93.7" cy="35.8" r="0.9" />
+            <circle cx="6.3" cy="64.2" r="0.9" />
+            <circle cx="50" cy="50" r="0.7" />
+          </g>
+        </svg>
+        {/* Equator dots on the outer ring. */}
+        <span aria-hidden className="absolute top-[47.6%] left-[-4%] size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-(--stage-node)" />
+        <span aria-hidden className="absolute top-[47.6%] right-[-4%] size-2 translate-x-1/2 -translate-y-1/2 rounded-full bg-(--stage-node)" />
+        {live ? (
+          <span aria-hidden className="absolute inset-x-[-4%] top-[47.6%] flex -translate-y-[calc(100%+0.625rem)] justify-between font-mono text-[0.6875rem] tracking-[0.16em] text-(--stage-label) uppercase">
+            <span>3D view</span>
+            <span>Drag to turn</span>
+          </span>
+        ) : null}
         <svg aria-hidden viewBox="0 0 100 130" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
           <defs>
-            <linearGradient id="arch-wash" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="var(--stage-wash)" stopOpacity="1" />
-              <stop offset="0.62" stopColor="var(--stage-wash)" stopOpacity="0.55" />
-              <stop offset="0.86" stopColor="var(--stage-wash)" stopOpacity="0" />
+            <linearGradient id="base-side" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stopColor="var(--metal-dark)" />
+              <stop offset="0.3" stopColor="var(--metal-hi)" />
+              <stop offset="0.55" stopColor="var(--metal)" />
+              <stop offset="1" stopColor="var(--metal-dark)" />
             </linearGradient>
-            <linearGradient id="arch-fade" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#fff" />
-              <stop offset="0.6" stopColor="#fff" />
-              <stop offset="0.84" stopColor="#fff" stopOpacity="0" />
+            <linearGradient id="disc-side" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0" stopColor="var(--disc-dark)" />
+              <stop offset="0.35" stopColor="var(--disc-hi)" />
+              <stop offset="1" stopColor="var(--disc-dark)" />
             </linearGradient>
-            <mask id="arch-mask" maskContentUnits="userSpaceOnUse">
-              <rect x="-20" y="-5" width="140" height="140" fill="url(#arch-fade)" />
-            </mask>
-            <radialGradient id="plinth-top" cx="0.5" cy="0.35" r="0.65">
-              <stop offset="0" stopColor="var(--plinth-hi)" />
-              <stop offset="1" stopColor="var(--plinth-top)" />
+            <radialGradient id="disc-top" cx="0.45" cy="0.3" r="0.7">
+              <stop offset="0" stopColor="var(--disc-hi)" />
+              <stop offset="1" stopColor="var(--disc)" />
             </radialGradient>
-            <linearGradient id="plinth-side" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="var(--plinth-side-dark)" />
-              <stop offset="0.35" stopColor="var(--plinth-side)" />
-              <stop offset="1" stopColor="var(--plinth-side-dark)" />
-            </linearGradient>
             <radialGradient id="floor-glow" cx="0.5" cy="0.5" r="0.5">
               <stop offset="0" stopColor="var(--stage-wash)" stopOpacity="0.9" />
               <stop offset="1" stopColor="var(--stage-wash)" stopOpacity="0" />
             </radialGradient>
           </defs>
-          {/* Wash and hairlines, fading out before the floor. */}
-          <path d="M4 125V48a46 46 0 0 1 92 0v77Z" fill="url(#arch-wash)" />
-          <g mask="url(#arch-mask)" fill="none" stroke="var(--stage-line)" vectorEffect="non-scaling-stroke">
-            <path d="M4 125V48a46 46 0 0 1 92 0v77" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-            <path d="M8 125V48a42 42 0 0 1 84 0v77" strokeWidth="1" strokeOpacity="0.55" vectorEffect="non-scaling-stroke" />
-            <path d="M15 125V50a35 35 0 0 1 70 0v75" strokeWidth="1" strokeOpacity="0.45" strokeDasharray="0.6 1.8" vectorEffect="non-scaling-stroke" />
-          </g>
-          {/* Keystone. */}
-          <path d="M50 0.2l1.6 2.6-1.6 2.6-1.6-2.6Z" fill="var(--brand)" />
-          {/* Floor: soft pool of light, rings, plinth with its shadow. */}
-          <ellipse cx="50" cy="109" rx="58" ry="13" fill="url(#floor-glow)" />
-          <g fill="none" stroke="var(--stage-line)" vectorEffect="non-scaling-stroke">
-            <ellipse cx="50" cy="108" rx="40" ry="6.4" strokeOpacity="0.7" vectorEffect="non-scaling-stroke" />
-            <ellipse cx="50" cy="109" rx="49" ry="8" strokeOpacity="0.4" vectorEffect="non-scaling-stroke" />
-            <ellipse cx="50" cy="110" rx="58" ry="9.8" strokeOpacity="0.2" strokeDasharray="0.8 1.6" vectorEffect="non-scaling-stroke" />
-          </g>
-          <ellipse cx="50" cy="110.5" rx="33" ry="5" fill="var(--plinth-shadow)" />
-          <path d="M18 104v3.6a32 4.8 0 0 0 64 0V104Z" fill="url(#plinth-side)" />
-          <ellipse cx="50" cy="104" rx="32" ry="4.8" fill="url(#plinth-top)" />
-          <ellipse cx="50" cy="104" rx="32" ry="4.8" fill="none" stroke="var(--plinth-rim)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-          <ellipse cx="50" cy="104" rx="20" ry="2.6" fill="var(--plinth-contact)" />
+          <ellipse cx="50" cy="121" rx="60" ry="10" fill="url(#floor-glow)" />
+          <ellipse cx="50" cy="123" rx="42" ry="5" fill="var(--plinth-shadow)" />
+          {/* Metal base. */}
+          <path d="M10 108v12a40 5 0 0 0 80 0V108Z" fill="url(#base-side)" />
+          <ellipse cx="50" cy="108" rx="40" ry="5" fill="var(--metal-top)" />
+          <ellipse cx="50" cy="108" rx="40" ry="5" fill="none" stroke="var(--metal-rim)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          {/* Dark disc the piece stands over. */}
+          <path d="M20 103.5v4a30 3.8 0 0 0 60 0v-4Z" fill="url(#disc-side)" />
+          <ellipse cx="50" cy="103.5" rx="30" ry="3.8" fill="url(#disc-top)" />
+          <ellipse cx="50" cy="103.5" rx="30" ry="3.8" fill="none" stroke="var(--disc-rim)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
         </svg>
-        <div className="hero-arch-fill absolute inset-0">
-          <BrandLogo id="arch-logo" title={null} className="absolute top-[13%] left-1/2 w-[46%] -translate-x-1/2" />
-        </div>
-        <span aria-hidden className="absolute inset-x-[10%] bottom-[1%] flex items-baseline justify-between font-mono text-[0.7rem] tracking-[0.18em] text-muted-foreground uppercase">
-          <span>{piece.category} · est. CAD</span>
-          <span>No. {pad(index + 1)}</span>
+        {/* Corner readouts: which piece is showing. */}
+        <span aria-hidden className="absolute top-0 left-0 font-mono text-[0.6875rem] leading-4 tracking-[0.16em] text-(--stage-label) uppercase">
+          {ARCH_PIECES.map((p, i) => (
+            <span key={p.category + i} className={`block ${i === index ? "text-foreground" : ""}`}>
+              {pad(i + 1)}
+            </span>
+          ))}
+        </span>
+        <span aria-hidden className="absolute top-0 right-0 text-right font-mono text-[0.6875rem] leading-4 tracking-[0.16em] text-(--stage-label) uppercase">
+          <span className="block">No. {pad(index + 1)}</span>
+          <span className="block">{piece.category}</span>
+          <span className="block">Est. CAD</span>
         </span>
       </div>
       {/* The piece overflows the arch sideways, as in the design. */}
