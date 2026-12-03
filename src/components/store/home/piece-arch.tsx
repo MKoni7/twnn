@@ -24,12 +24,13 @@ function webglAvailable() {
  * scene fades in over the still. Live, the pieces take turns (every few seconds, or with the arrows). A failed load
  * just leaves the still in place.
  *
- * The niche and the podium are one Blender render over the CSS wall and floor; the 3D scene adds the piece and its
- * shadow on the platter. Live, [ PREV ] / [ NEXT ] sit either side of the piece and three preview cards (the
+ * The niche and the podium are a Blender set: a still render first, then the live 3D set (same camera, so the swap
+ * is seamless) with the piece floating over the turning platter; a mouse drag orbits the view a little. Live, [ PREV ] / [ NEXT ] sit either side of the piece and three preview cards (the
  * pieces before, now and after) sit over the podium; swiping the cards changes the piece too.
  */
 export function PieceArch({ stageId }: { stageId: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const padRef = useRef<HTMLDivElement>(null);
   const sceneRef = useRef<ArchScene | null>(null);
   const [live, setLive] = useState(false);
   const [index, setIndex] = useState(0);
@@ -75,8 +76,9 @@ export function PieceArch({ stageId }: { stageId: string }) {
 
   useEffect(() => {
     const host = hostRef.current;
+    const pad = padRef.current;
     const stage = document.getElementById(stageId);
-    if (!host || !stage) return;
+    if (!host || !pad || !stage) return;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches || !webglAvailable()) return;
     let cancelled = false;
     let dispose: (() => void) | undefined;
@@ -84,6 +86,7 @@ export function PieceArch({ stageId }: { stageId: string }) {
       import("./arch-scene")
         .then(({ mountArchScene }) => (cancelled ? undefined : mountArchScene(host, {
                 stage,
+                pad,
                 onReady: () => setLive(true),
                 onThumb: (i, url) => setThumbs((t) => ({ ...t, [i]: url })),
               })))
@@ -134,15 +137,13 @@ export function PieceArch({ stageId }: { stageId: string }) {
       onFocus={() => setHeld(true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setHeld(false)}
     >
-      {/* Studio set, all decorative: the floor running out to both edges of the page and the Blender render of the
-          arched niche and the steel podium (its shadows fall on the CSS wall and floor). The slots mark where the
-          render's platter top and the piece sit, for the 3D scene; the numbers come from the render script. */}
-      <div className="hero-stage relative aspect-[4/5.2]" data-live={live || undefined}>
-        <div aria-hidden className="stage-floor absolute top-[94.5%] -bottom-16 -inset-x-[100vw] z-[-1]" />
+      {/* Studio set, all decorative: the floor running out to both edges of the page and the still of the Blender set
+          (niche and podium, their shadows falling on the CSS wall and floor), shown until the live 3D set takes over.
+          The live scene moves the floor line with its camera through --floor-y. */}
+      <div className="hero-stage group/stage relative aspect-[4/5.2]" data-live={live || undefined}>
+        <div aria-hidden className="stage-floor absolute top-(--floor-y,96.9%) -bottom-16 -inset-x-[100vw] z-[-1]" />
         {/* Wider than the stage; the store shell clips what runs past the screen edge. */}
-        <div aria-hidden className="stage-render absolute -inset-x-1/4 -top-[2%] -bottom-[8%]" />
-        <div aria-hidden className="piece-slot absolute inset-x-[11%] top-[11%] bottom-[37%]" />
-        <div aria-hidden className="podium-slot absolute inset-x-[13.7%] top-[78.95%] bottom-[9.57%]" />
+        <div aria-hidden className="stage-render absolute -inset-x-1/4 -top-[2%] -bottom-[12%] transition-opacity duration-700 group-data-live/stage:opacity-0" />
       </div>
       {/* Still render of the sneaker, shown until the live scene takes over. */}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[9%] bottom-[29%]">
@@ -157,12 +158,14 @@ export function PieceArch({ stageId }: { stageId: string }) {
           className={`absolute inset-0 size-full object-contain transition-opacity duration-700 ${live ? "opacity-0" : "opacity-100"}`}
         />
       </div>
-      {/* The canvas is wider than the arch so a turning piece is not cut off at the sides. */}
+      {/* The live set: the canvas runs well past the stage so the shadows on the wall and floor fade out inside it. It
+          sits behind the hero text and takes no pointer events; mouse drags on the pad above it orbit the camera. */}
       <div
         ref={hostRef}
         aria-hidden
-        className={`absolute inset-y-0 -left-[5%] w-[110%] sm:-left-[15%] sm:w-[130%] cursor-grab touch-pan-y transition-opacity duration-700 data-[dragging=true]:cursor-grabbing [&>canvas]:size-full ${live ? "opacity-100" : "opacity-0"}`}
+        className={`pointer-events-none absolute -top-[3%] -bottom-[20%] -left-[40%] z-[-1] w-[180%] transition-opacity duration-700 [&>canvas]:size-full ${live ? "opacity-100" : "opacity-0"}`}
       />
+      <div ref={padRef} aria-hidden className="absolute inset-0 cursor-grab data-[dragging=true]:cursor-grabbing" />
       {live ? (
         <>
           <p className="sr-only" aria-live={announce ? "polite" : "off"}>

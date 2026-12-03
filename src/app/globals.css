@@ -499,9 +499,9 @@
   --card-glass: oklch(1 0 0 / 0.07);
   --card-edge: oklch(1 0 0 / 0.18);
 }
-/* Studio set: one Blender render (scripts/blender/hero-stage.py) of the arched niche and the steel podium, lit by a
-   soft key from the top left. The flat wall and floor in it are transparent apart from their shadows, so it sits on
-   the CSS wall and floor. The box is the stage widened to [-25%, 125%] by [-2%, 108%]; the phone size loads on narrow
+/* Studio set still: a Blender render (scripts/blender/hero-stage.py) of the arched niche and the podium, from the
+   live scene's resting camera, so it gives way to the live 3D set without a jump. The flat wall and floor in it are
+   transparent apart from their shadows, so it sits on the CSS wall and floor. The box is the stage widened to [-25%, 125%] by [-2%, 112%]; the phone size loads on narrow
    screens and the dark render under .dark. The store shell clips anything here that runs past the screen edge. */
 .stage-render {
   background: url("/hero/stage-light.webp") center / 100% 100% no-repeat;
