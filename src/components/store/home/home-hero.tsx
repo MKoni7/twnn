@@ -120,8 +120,15 @@ export function HomeHero() {
         <Suspense fallback={<PicksSkeleton />}>
           <Picks />
         </Suspense>
-        <Link href="/shop" className={cn(buttonVariants({ variant: "outline", size: "lg" }), "mt-5 h-11 px-5")}>
+        <Link
+          href="/shop"
+          className={cn(
+            buttonVariants({ size: "lg" }),
+            "group mt-5 h-11 bg-brand px-5 text-brand-foreground shadow-md shadow-brand/25 hover:bg-brand/90",
+          )}
+        >
           Browse the shop
+          <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-0.5" />
         </Link>
       </section>
     </div>

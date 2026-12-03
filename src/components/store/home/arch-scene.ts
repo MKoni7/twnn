@@ -1,13 +1,12 @@
 import {
   ACESFilmicToneMapping,
   AmbientLight,
-  BackSide,
-  Box3,
+  BoxGeometry,
   CanvasTexture,
-  CatmullRomCurve3,
+  CylinderGeometry,
   DirectionalLight,
-  FrontSide,
   Group,
+  HemisphereLight,
   Mesh,
   MeshBasicMaterial,
   MeshPhysicalMaterial,
@@ -15,11 +14,12 @@ import {
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
+  PointLight,
   Scene,
-  SphereGeometry,
   SRGBColorSpace,
   Texture,
-  TubeGeometry,
+  TorusGeometry,
+  Box3,
   Vector3,
   WebGLRenderer,
   type Object3D,
@@ -27,6 +27,7 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { ARCH_PIECES, type ArchPiece } from "./arch-pieces";
 
 /**
@@ -36,9 +37,10 @@ import { ARCH_PIECES, type ArchPiece } from "./arch-pieces";
  * Floats, tilts toward the pointer, turns when dragged and lifts as the hero scrolls away. Renders only while on
  * screen and the tab is visible.
  *
- * The piece floats inside a real glass bubble (physical transmission, so the piece is seen through and bent by the
- * glass, with the room environment reflected on it) in front of a glowing arch of light that the glass picks up.
- * Both are placed over the stage's CSS bubble and arch (`.glass-sphere`, `.glass-arch`) so the drawn rings line up.
+ * The piece floats over a layered metal podium (steel base with panel lines, dark grooved middle tier, black platter
+ * that turns slowly). The arch, wall and floor are drawn in CSS behind the canvas; the podium and piece are fitted to
+ * the stage's `.podium-slot` and `.piece-slot` boxes on every resize. Each piece is also rendered once to a small
+ * transparent image for the preview cards (`onThumb`).
  */
 export type ArchScene = { show: (index: number) => void; dispose: () => void };
 
@@ -65,7 +67,105 @@ function keepLeftShoe(root: Object3D) {
   });
 }
 
-export async function mountArchScene(host: HTMLElement, opts: { stage: HTMLElement; onReady: () => void }): Promise<ArchScene> {
+/** A soft round shadow as a texture, for contact shadows. */
+function shadowTexture(rgb: string, alpha: number) {
+  const c = document.createElement("canvas");
+  c.width = c.height = 128;
+  const ctx = c.getContext("2d");
+  if (ctx) {
+    const gr = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+    gr.addColorStop(0, `rgba(${rgb},${alpha})`);
+    gr.addColorStop(0.55, `rgba(${rgb},${alpha * 0.45})`);
+    gr.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = gr;
+    ctx.fillRect(0, 0, 128, 128);
+  }
+  return new CanvasTexture(c);
+}
+
+/**
+ * Podium, one unit wide (x), standing on y = 0, front at z ≈ 0.31. Returns the group, the platter (which turns) and the
+ * platter's top height.
+ */
+function buildPodium() {
+  const steel = new MeshPhysicalMaterial({ color: 0xc4c0b8, metalness: 0.92, roughness: 0.44, clearcoat: 0.15, clearcoatRoughness: 0.5 });
+  const steelEdge = new MeshPhysicalMaterial({ color: 0xece8e0, metalness: 1, roughness: 0.16 });
+  const darkMetal = new MeshPhysicalMaterial({ color: 0x232326, metalness: 0.85, roughness: 0.3, clearcoat: 0.4, clearcoatRoughness: 0.2 });
+  const groove = new MeshStandardMaterial({ color: 0x0a0a0b, metalness: 0.5, roughness: 0.65 });
+  const obsidian = new MeshPhysicalMaterial({ color: 0x0a0a0c, metalness: 0.8, roughness: 0.14, clearcoat: 0.6, clearcoatRoughness: 0.08, envMapIntensity: 0.28 });
+  const tick = new MeshStandardMaterial({ color: 0x8a857c, metalness: 0.9, roughness: 0.3 });
+
+  const g = new Group();
+  const add = (m: Mesh, y: number, x = 0, z = 0) => {
+    m.position.set(x, y, z);
+    g.add(m);
+    return m;
+  };
+  // Base: two brushed-steel slabs with a dark recessed seam between them, a vertical panel line and a dark plinth foot.
+  const D = 0.62;
+  add(new Mesh(new BoxGeometry(0.96, 0.016, D - 0.04), groove), 0.008);
+  add(new Mesh(new RoundedBoxGeometry(1, 0.07, D, 4, 0.025), steel), 0.051);
+  add(new Mesh(new BoxGeometry(0.975, 0.011, D - 0.025), groove), 0.0915);
+  add(new Mesh(new RoundedBoxGeometry(1, 0.06, D, 4, 0.025), steel), 0.127);
+  const baseTop = 0.157;
+  for (const [x, y, h] of [
+    [-0.16, 0.051, 0.07],
+    [-0.16, 0.127, 0.06],
+    [0.21, 0.051, 0.07],
+  ] as const) {
+    add(new Mesh(new BoxGeometry(0.0045, h - 0.01, 0.004), groove), y, x, D / 2 + 0.0005);
+  }
+  // Middle tier: a thick dark-metal drum with grooves, lens-like notches and a bright bevel on its top edge.
+  const R = 0.37;
+  const H = 0.07;
+  add(new Mesh(new CylinderGeometry(R + 0.012, R + 0.02, 0.012, 128), steelEdge), baseTop + 0.006);
+  add(new Mesh(new CylinderGeometry(R, R + 0.006, H, 128), darkMetal), baseTop + 0.012 + H / 2);
+  for (const y of [0.3, 0.62]) {
+    const ring = add(new Mesh(new TorusGeometry(R + 0.004, 0.0035, 8, 160), groove), baseTop + 0.012 + H * y);
+    ring.rotation.x = Math.PI / 2;
+  }
+  const notchGeo = new BoxGeometry(0.035, H * 0.22, 0.012);
+  for (let k = 0; k < 28; k++) {
+    const a = (k / 28) * Math.PI * 2;
+    const n = add(new Mesh(notchGeo, groove), baseTop + 0.012 + H * 0.82, Math.sin(a) * R, Math.cos(a) * R);
+    n.rotation.y = a;
+  }
+  const drumTop = baseTop + 0.012 + H;
+  const bevel = add(new Mesh(new TorusGeometry(R - 0.004, 0.0065, 12, 160), steelEdge), drumTop);
+  bevel.rotation.x = Math.PI / 2;
+  // Top platter: thin obsidian disc with a fine steel rim and engraved ticks, so its slow turn reads.
+  const platter = new Group();
+  platter.position.y = drumTop + 0.004;
+  g.add(platter);
+  const P = 0.405;
+  const pt = new Mesh(new CylinderGeometry(P, P, 0.022, 160), obsidian);
+  pt.position.y = 0.011;
+  platter.add(pt);
+  const rim = new Mesh(new TorusGeometry(P, 0.004, 10, 180), steelEdge);
+  rim.rotation.x = Math.PI / 2;
+  rim.position.y = 0.022;
+  platter.add(rim);
+  const tickGeo = new BoxGeometry(0.0035, 0.002, 0.022);
+  for (let k = 0; k < 72; k++) {
+    const a = (k / 72) * Math.PI * 2;
+    const t = new Mesh(tickGeo, tick);
+    t.position.set(Math.sin(a) * (P - 0.03), 0.0225, Math.cos(a) * (P - 0.03));
+    t.rotation.y = a;
+    t.scale.z = k % 6 === 0 ? 1.8 : 1;
+    platter.add(t);
+  }
+  const inner = new Mesh(new TorusGeometry(P * 0.62, 0.0018, 6, 160), tick);
+  inner.rotation.x = Math.PI / 2;
+  inner.position.y = 0.0225;
+  platter.add(inner);
+
+  return { group: g, platter, top: platter.position.y + 0.023 };
+}
+
+export async function mountArchScene(
+  host: HTMLElement,
+  opts: { stage: HTMLElement; onReady: () => void; onThumb?: (index: number, url: string) => void },
+): Promise<ArchScene> {
   const renderer = new WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.outputColorSpace = SRGBColorSpace;
@@ -78,104 +178,37 @@ export async function mountArchScene(host: HTMLElement, opts: { stage: HTMLEleme
   scene.environment = envTexture;
   const camera = new PerspectiveCamera(30, 1, 0.1, 100);
   camera.position.set(0, 0, 11);
-  const key = new DirectionalLight(0xffe2bd, 1.6);
-  key.position.set(-3, 5, 6);
-  const rim = new DirectionalLight(0xffc98a, 1.1);
-  rim.position.set(4, 2, -5);
-  scene.add(key, rim, new AmbientLight(0xfff1df, 0.25));
+  // Three-point light: warm key from the top left, a cooler rim from the back right, a warm bounce from below, and a
+  // small warm point near the podium's foot for glints on its metal edges.
+  const key = new DirectionalLight(0xffe2bd, 1.7);
+  key.position.set(-4, 5, 6);
+  const rim = new DirectionalLight(0xdde7ff, 1.2);
+  rim.position.set(4, 3, -5);
+  const bounce = new HemisphereLight(0xfff6ea, 0xc9a77a, 0.45);
+  const glint = new PointLight(0xffd9a8, 5, 6, 2);
+  scene.add(key, rim, bounce, glint, new AmbientLight(0xfff1df, 0.15));
 
-  // Soft contact shadow under the piece.
-  const sc = document.createElement("canvas");
-  sc.width = sc.height = 128;
-  const ctx = sc.getContext("2d");
-  if (ctx) {
-    const gr = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gr.addColorStop(0, "rgba(60,38,20,.55)");
-    gr.addColorStop(1, "rgba(60,38,20,0)");
-    ctx.fillStyle = gr;
-    ctx.fillRect(0, 0, 128, 128);
-  }
-  const shadowMap = new CanvasTexture(sc);
-  const shadow = new Mesh(new PlaneGeometry(3.6, 0.9), new MeshBasicMaterial({ map: shadowMap, transparent: true, depthWrite: false }));
-  shadow.position.set(0, -1.86, 0);
-  shadow.rotation.x = -Math.PI / 2.4;
-  scene.add(shadow);
+  // Soft contact shadows: the podium on the floor, the piece on the platter.
+  const footMap = shadowTexture("40,28,16", 0.6);
+  const foot = new Mesh(new PlaneGeometry(1.5, 1), new MeshBasicMaterial({ map: footMap, transparent: true, depthWrite: false }));
+  foot.rotation.x = -Math.PI / 2;
+  foot.position.y = 0.001;
+  const shadowMap = shadowTexture("0,0,0", 0.7);
+  const shadow = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: shadowMap, transparent: true, depthWrite: false }));
+  shadow.rotation.x = -Math.PI / 2;
 
-  // Glass bubble: a thin shell that shows only what it reflects (the room environment), more strongly toward its edge,
-  // so the piece inside stays sharp. Front and back halves are drawn separately so the far wall reflects too.
-  // Unit sphere, scaled and placed over the CSS bubble on each resize.
-  const glass = (backSide: boolean) => {
-    const m = new MeshPhysicalMaterial({
-      color: 0x000000,
-      metalness: 0,
-      roughness: 0.04,
-      specularIntensity: 1,
-      clearcoat: 1,
-      clearcoatRoughness: 0.02,
-      iridescence: 0.35,
-      iridescenceIOR: 1.3,
-      envMapIntensity: backSide ? 1.6 : 2.6,
-      transparent: true,
-      depthWrite: false,
-      side: backSide ? BackSide : FrontSide,
-    });
-    const k = backSide ? "0.35" : "1.0";
-    m.onBeforeCompile = (sh) => {
-      sh.fragmentShader = sh.fragmentShader.replace(
-        "#include <dithering_fragment>",
-        `#include <dithering_fragment>
-        float glassL = dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-        float glassF = pow(1.0 - clamp(abs(dot(normalize(normal), normalize(vViewPosition))), 0.0, 1.0), 3.0);
-        gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(1.0, 0.98, 0.95), glassF * 0.45);
-        gl_FragColor.a = clamp((smoothstep(0.2, 0.85, glassL) * 1.1 + glassF * 0.55 + 0.015) * ${k}, 0.0, 0.92);`,
-      );
-    };
-    return m;
-  };
-  const bubble = new Group();
-  const bubbleGeo = new SphereGeometry(1, 128, 96);
-  const bubbleBack = new Mesh(bubbleGeo, glass(true));
-  const bubbleFront = new Mesh(bubbleGeo, glass(false));
-  bubbleBack.renderOrder = 1;
-  bubbleFront.renderOrder = 2;
-  bubble.add(bubbleBack, bubbleFront);
-  scene.add(bubble);
+  const podium = buildPodium();
+  podium.group.add(foot);
+  scene.add(podium.group, shadow);
 
-  // Arch of warm light behind the bubble: a bright core and two soft halos. Rebuilt to fit the CSS arch on resize.
-  const archLight = new Group();
-  archLight.position.z = -1.6;
-  scene.add(archLight);
-  const coreMat = new MeshBasicMaterial({ color: 0xffe6bd, toneMapped: false });
-  const haloMats = [
-    new MeshBasicMaterial({ color: 0xf5c987, transparent: true, opacity: 0.4, depthWrite: false, toneMapped: false }),
-    new MeshBasicMaterial({ color: 0xe0a85e, transparent: true, opacity: 0.16, depthWrite: false, toneMapped: false }),
-  ];
-  function buildArchLight(w: number, h: number) {
-    for (const c of archLight.children) (c as Mesh).geometry.dispose();
-    archLight.clear();
-    const r = w / 2;
-    const pts: Vector3[] = [new Vector3(-r, -h / 2, 0), new Vector3(-r, h / 2 - r, 0)];
-    for (let i = 1; i < 24; i++) {
-      const a = Math.PI - (i / 24) * Math.PI;
-      pts.push(new Vector3(Math.cos(a) * r, h / 2 - r + Math.sin(a) * r, 0));
-    }
-    // Over the crown and a short way down the right side, where it fades out.
-    pts.push(new Vector3(r, h / 2 - r, 0), new Vector3(r * 0.99, h / 2 - r - h * 0.12, 0));
-    const curve = new CatmullRomCurve3(pts, false, "centripetal");
-    const unit = h / 100;
-    archLight.add(new Mesh(new TubeGeometry(curve, 160, unit * 0.5, 12), coreMat));
-    archLight.add(new Mesh(new TubeGeometry(curve, 160, unit * 1.6, 12), haloMats[0]));
-    archLight.add(new Mesh(new TubeGeometry(curve, 160, unit * 4, 12), haloMats[1]));
-  }
-
-  /** World position (on the z = 0 plane, or at depth `z`) and size of a stage element, from the host's layout. */
+  /** World position (on the z = 0 plane) and size of a stage element, from the host's layout. */
   const VIEW_H = 2 * 11 * Math.tan((15 * Math.PI) / 180);
-  function place(el: Element | null, z = 0) {
+  function place(el: Element | null) {
     if (!el) return null;
     const hr = host.getBoundingClientRect();
     const er = el.getBoundingClientRect();
     if (!hr.height) return null;
-    const u = (VIEW_H / hr.height) * ((11 - z) / 11);
+    const u = VIEW_H / hr.height;
     return {
       x: (er.left + er.width / 2 - (hr.left + hr.width / 2)) * u,
       y: -(er.top + er.height / 2 - (hr.top + hr.height / 2)) * u,
@@ -183,13 +216,43 @@ export async function mountArchScene(host: HTMLElement, opts: { stage: HTMLEleme
       h: er.height * u,
     };
   }
-  let bubbleY = 0;
-  let bubbleR = 1.9;
+  let pieceY = 0;
+  let pieceS = 1;
+  let platterY = -2;
+
+  // Thumbnails: each piece rendered once, small and transparent, through the same renderer.
+  const thumbScene = new Scene();
+  thumbScene.environment = envTexture;
+  const tk = new DirectionalLight(0xffe2bd, 1.7);
+  tk.position.copy(key.position);
+  const tr = new DirectionalLight(0xdde7ff, 1.2);
+  tr.position.copy(rim.position);
+  thumbScene.add(tk, tr, new HemisphereLight(0xfff6ea, 0xc9a77a, 0.6));
+  const thumbCam = new PerspectiveCamera(30, 1, 0.1, 100);
+  thumbCam.position.set(0, 0.2, 8.6);
+  thumbCam.lookAt(0, 0, 0);
+  const thumbHold = new Group();
+  thumbHold.rotation.set(0.12, -0.75, 0);
+  thumbScene.add(thumbHold);
+  function snapshot(i: number, piece: Group) {
+    if (!opts.onThumb) return;
+    const w = host.clientWidth;
+    const h = host.clientHeight;
+    thumbHold.add(piece);
+    renderer.setSize(192, 192, false);
+    renderer.render(thumbScene, thumbCam);
+    const url = renderer.domElement.toDataURL("image/webp", 0.85);
+    thumbHold.remove(piece);
+    if (w && h) renderer.setSize(w, h, false);
+    // Redraw at once so the canvas never shows the small frame.
+    if (!disposed && w && h) renderer.render(scene, camera);
+    opts.onThumb(i, url);
+  }
 
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   const loaded: Group[] = [];
   /** Loads a piece and wraps it centred, fitted and turned to its resting yaw. */
-  async function build(p: ArchPiece): Promise<Group> {
+  async function build(i: number, p: ArchPiece): Promise<Group> {
     const gltf = await loader.loadAsync(p.model);
     if (p.keepLeft) keepLeftShoe(gltf.scene);
     const turn = new Group();
@@ -211,18 +274,20 @@ export async function mountArchScene(host: HTMLElement, opts: { stage: HTMLEleme
       }
     });
     loaded.push(piece);
+    if (!disposed) snapshot(i, piece);
     return piece;
   }
   const cache = new Map<number, Promise<Group>>();
   const get = (i: number) => {
     let p = cache.get(i);
     if (!p) {
-      p = build(ARCH_PIECES[i]!);
+      p = build(i, ARCH_PIECES[i]!);
       cache.set(i, p);
     }
     return p;
   };
 
+  let disposed = false;
   const rig = new Group();
   rig.add(await get(0));
   scene.add(rig);
@@ -237,28 +302,31 @@ export async function mountArchScene(host: HTMLElement, opts: { stage: HTMLEleme
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    const b = place(opts.stage.querySelector(".glass-sphere"));
-    if (b) {
-      bubbleR = b.w / 2;
-      bubbleY = b.y;
-      bubble.position.set(b.x, b.y, 0);
-      rig.position.x = b.x;
-      shadow.position.set(b.x, b.y - bubbleR * 0.97, 0);
+    const ps = place(opts.stage.querySelector(".podium-slot"));
+    if (ps) {
+      // Pushed back by half its depth, so its front face lies on the z = 0 plane the slot maps to.
+      const s = ps.w;
+      podium.group.scale.setScalar(s);
+      podium.group.position.set(ps.x, ps.y - ps.h / 2, -s * 0.31);
+      platterY = podium.group.position.y + podium.top * s;
+      glint.position.set(ps.x - s * 0.42, platterY - s * 0.05, s * 0.5);
+      glint.distance = s * 2.2;
     }
-    const a = place(opts.stage.querySelector(".glass-arch"), archLight.position.z);
-    if (a) {
-      // The light runs just inside the arch's left edge and over its crown, as a lit inner bevel.
-      archLight.position.x = a.x - a.w * 0.06;
-      // Stop the light at the plinth's disc rather than the arch's foot.
-      archLight.position.y = a.y + a.h * 0.03;
-      buildArchLight(a.w * 0.82, a.h * 0.94);
+    const pc = place(opts.stage.querySelector(".piece-slot"));
+    if (pc) {
+      // Pieces are fitted at up to 3.7 units on their largest side; fit them inside the slot.
+      pieceS = Math.min(pc.w, pc.h) / 3.5;
+      pieceY = pc.y;
+      rig.position.x = pc.x;
+      shadow.position.set(pc.x, platterY + 0.003, podium.group.position.z);
+      shadow.scale.set(pc.w * 0.55, pc.w * 0.32, 1);
     }
     loop();
   };
   const ro = new ResizeObserver(resize);
   ro.observe(host);
 
-  // Pointer tilt (whole stage) and drag to turn (the arch).
+  // Pointer tilt (whole stage) and drag to turn (the arch). Controls inside the arch keep their own pointer events.
   let tx = 0;
   let ty = 0;
   let px = 0;
@@ -277,6 +345,7 @@ export async function mountArchScene(host: HTMLElement, opts: { stage: HTMLEleme
   };
   const dragTarget = host.parentElement ?? host;
   const onDown = (e: PointerEvent) => {
+    if (e.target instanceof Element && e.target.closest("button, a, [data-no-drag]")) return;
     down = e.clientX;
     dragTarget.setPointerCapture(e.pointerId);
     dragTarget.dataset.dragging = "true";
@@ -375,17 +444,14 @@ export async function mountArchScene(host: HTMLElement, opts: { stage: HTMLEleme
       sc = back(swapT);
       spin = (1 - ease(swapT)) * -Math.PI;
     }
-    // Pieces are fitted at 3.7 units; keep the largest side within about 80% of the bubble's width.
-    const inBubble = Math.min(1, (bubbleR * 1.6) / 3.7);
-    rig.scale.setScalar(Math.max(0.001, sc * inBubble * (1 + sp * 0.22)));
+    rig.scale.setScalar(Math.max(0.001, sc * pieceS * (1 + sp * 0.22)));
     rig.rotation.y = -1.05 + drag + spin + Math.sin(t * 0.5) * 0.22 + sp * Math.PI * 1.25 + px * 0.55;
     rig.rotation.x = 0.06 + Math.sin(t * 0.7) * 0.04 - sp * 0.35 + py * 0.35;
     rig.rotation.z = Math.sin(t * 0.4) * 0.03;
-    rig.position.y = bubbleY + Math.sin(t * 1.1) * 0.06 + sp * 1.1;
-    bubble.position.y = bubbleY + sp * 1.1;
-    bubble.scale.setScalar(bubbleR * (1 + sp * 0.22));
-    shadow.material.opacity = Math.max(0, 0.9 - sp * 1.2 - Math.sin(t * 1.1) * 0.15);
-    shadow.scale.setScalar(1 - Math.sin(t * 1.1) * 0.06);
+    const bob = Math.sin(t * 1.1);
+    rig.position.y = pieceY + bob * 0.06 + sp * 1.1;
+    podium.platter.rotation.y = t * 0.12;
+    (shadow.material as MeshBasicMaterial).opacity = Math.max(0, (0.75 - sp * 1.2 - bob * 0.12) * Math.min(1, sc));
     renderer.render(scene, camera);
     if (visible && !document.hidden) raf = requestAnimationFrame(frame);
     else running = false;
@@ -397,7 +463,6 @@ export async function mountArchScene(host: HTMLElement, opts: { stage: HTMLEleme
     raf = requestAnimationFrame(frame);
   }
 
-  let disposed = false;
   resize();
   loop();
   opts.onReady();
@@ -431,9 +496,7 @@ export async function mountArchScene(host: HTMLElement, opts: { stage: HTMLEleme
           }
         }
       });
-      for (const c of archLight.children) (c as Mesh).geometry.dispose();
-      coreMat.dispose();
-      for (const m of haloMats) m.dispose();
+      footMap.dispose();
       shadowMap.dispose();
       envTexture.dispose();
       pmrem.dispose();

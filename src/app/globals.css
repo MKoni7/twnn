@@ -433,16 +433,19 @@
     animation: none;
   }
 }
-/* Home hero backdrop: a warm taupe band, full width, from under the header to a soft fade below the hero, so the
-   glass reads against something. Tokens are re-pointed inside it so text, borders, inputs and the embossed logo
-   keep their contrast on the darker ground (muted text about 5.6:1). */
+/* Home hero backdrop: a warm cream studio wall, full width, from under the header to a soft fade below the hero,
+   lit from the top left with a faint shaft of light falling right. Tokens are re-pointed inside it so text, borders,
+   inputs and the embossed logo keep their contrast on the wall (muted text about 6:1). */
 .hero-backdrop {
-  --background: oklch(0.86 0.018 75);
-  --muted-foreground: oklch(0.4 0.015 60);
-  --border: oklch(0.74 0.018 70);
-  --input: oklch(0.72 0.018 70);
-  --card: oklch(0.97 0.008 78 / 0.6);
+  --background: oklch(0.922 0.012 85);
+  --muted-foreground: oklch(0.42 0.015 60);
+  --border: oklch(0.78 0.015 75);
+  --input: oklch(0.74 0.015 75);
+  --card: oklch(0.97 0.008 80 / 0.55);
   --logo-face: var(--background);
+  --page-bg: oklch(0.985 0.006 75);
+  --wall-light: oklch(0.955 0.012 85);
+  --wall-shade: oklch(0.84 0.016 75);
 }
 .hero-backdrop::before {
   content: "";
@@ -452,145 +455,219 @@
   width: 100vw;
   translate: -50% 0;
   background:
-    radial-gradient(ellipse 45% 60% at 50% 40%, oklch(0.9 0.025 78), transparent 70%),
+    linear-gradient(115deg, transparent 58%, oklch(1 0 0 / 0.22) 64%, transparent 72%),
+    radial-gradient(ellipse 50% 55% at 18% 15%, var(--wall-light), transparent 75%),
+    radial-gradient(ellipse 60% 70% at 95% 90%, var(--wall-shade), transparent 70%),
     linear-gradient(180deg, var(--background) 82%, var(--page-bg));
   pointer-events: none;
 }
-.hero-backdrop {
-  --page-bg: oklch(0.985 0.006 75);
-}
 .dark .hero-backdrop {
-  --background: oklch(0.24 0.014 60);
+  --background: oklch(0.24 0.012 65);
   --muted-foreground: oklch(0.75 0.012 70);
   --border: oklch(1 0 0 / 0.14);
   --input: oklch(1 0 0 / 0.18);
   --card: oklch(1 0 0 / 0.06);
   --page-bg: oklch(0.145 0 0);
-}
-.dark .hero-backdrop::before {
-  background:
-    radial-gradient(ellipse 45% 60% at 50% 40%, oklch(0.3 0.02 65), transparent 70%),
-    linear-gradient(180deg, var(--background) 82%, var(--page-bg));
+  --wall-light: oklch(0.3 0.014 70);
+  --wall-shade: oklch(0.19 0.01 60);
 }
 
-/* Hero stage: glass showcase drawn in CSS/SVG, coloured from these tokens so it works in both themes. */
-.hero-stage {
-  --stage-wash: color-mix(in oklch, oklch(0.88 0.035 72) 70%, var(--background));
-  --stage-line: color-mix(in oklch, var(--brand) 45%, var(--background));
-  --stage-node: color-mix(in oklch, var(--brand) 70%, var(--background));
+/* Hero arch: the niche, floor, drawn podium and the controls over them, coloured from these tokens so they work in
+   both themes. */
+.hero-arch {
   --stage-label: color-mix(in oklch, var(--foreground) 62%, var(--background));
-  --glass-edge: oklch(1 0 0 / 0.9);
-  --glass-line: oklch(0.55 0.04 60 / 0.28);
-  --glass-fill: color-mix(in oklch, oklch(0.86 0.03 70) 45%, transparent);
-  --glass-shade: oklch(0.45 0.04 60 / 0.22);
-  --glow: oklch(0.9 0.06 78);
-  --bubble-tint-hi: oklch(0.96 0.015 78 / 0.3);
-  --bubble-tint: oklch(0.84 0.035 66 / 0.42);
-  --metal: oklch(0.8 0.008 80);
-  --metal-hi: oklch(0.95 0.005 85);
-  --metal-dark: oklch(0.55 0.01 70);
-  --metal-top: oklch(0.88 0.008 80);
-  --metal-rim: oklch(1 0 0 / 0.8);
-  --disc: oklch(0.2 0.008 60);
-  --disc-hi: oklch(0.36 0.01 60);
-  --disc-dark: oklch(0.12 0.005 60);
-  --disc-rim: oklch(1 0 0 / 0.25);
-  --plinth-shadow: oklch(0.35 0.04 50 / 0.22);
+  /* Niche: raised rim, shadowed recess. */
+  --niche-hi: oklch(0.965 0.01 85);
+  --niche-face: oklch(0.915 0.013 82);
+  --niche-lo: oklch(0.83 0.016 75);
+  --niche-shade: oklch(0.42 0.03 60 / 0.3);
+  --niche-lit: oklch(1 0 0 / 0.85);
+  --recess-top: oklch(0.84 0.014 78);
+  --recess: oklch(0.89 0.012 82);
+  --recess-glow: oklch(0.94 0.012 85);
+  --recess-shade: oklch(0.38 0.03 60 / 0.38);
+  /* Floor. */
+  --floor-far: oklch(0.86 0.014 78);
+  --floor: oklch(0.905 0.012 82);
+  --floor-near: oklch(0.935 0.01 85);
+  --floor-crease: oklch(0.45 0.03 60 / 0.2);
+  /* Drawn podium (before the 3D scene). */
+  --metal: oklch(0.76 0.006 80);
+  --metal-hi: oklch(0.93 0.004 85);
+  --metal-dark: oklch(0.5 0.008 70);
+  --metal-top: oklch(0.85 0.006 80);
+  --metal-rim: oklch(0.95 0.004 85);
+  --disc: oklch(0.17 0.005 60);
+  --disc-hi: oklch(0.32 0.008 60);
+  --disc-dark: oklch(0.1 0.004 60);
+  --disc-rim: oklch(1 0 0 / 0.3);
+  --plinth-shadow: oklch(0.3 0.03 55 / 0.28);
+  /* Nav brackets and preview cards. */
+  --nav-gold: oklch(0.8 0.11 80);
+  --nav-ink: oklch(0.3 0.012 60);
+  --card-glass: oklch(1 0 0 / 0.28);
+  --card-edge: oklch(1 0 0 / 0.6);
 }
-.dark .hero-stage {
-  --stage-wash: color-mix(in oklch, oklch(0.32 0.03 60) 70%, var(--background));
-  --glass-edge: oklch(1 0 0 / 0.28);
-  --glass-line: oklch(1 0 0 / 0.14);
-  --glass-fill: oklch(1 0 0 / 0.05);
-  --glass-shade: oklch(0 0 0 / 0.3);
-  --glow: oklch(0.8 0.1 75);
-  --bubble-tint-hi: oklch(1 0 0 / 0.04);
-  --bubble-tint: oklch(1 0 0 / 0.08);
-  --metal: oklch(0.45 0.008 70);
-  --metal-hi: oklch(0.62 0.008 75);
-  --metal-dark: oklch(0.25 0.008 60);
-  --metal-top: oklch(0.5 0.008 70);
-  --metal-rim: oklch(1 0 0 / 0.2);
-  --plinth-shadow: oklch(0 0 0 / 0.45);
+.dark .hero-arch {
+  --niche-hi: oklch(0.34 0.012 70);
+  --niche-face: oklch(0.27 0.012 65);
+  --niche-lo: oklch(0.19 0.01 60);
+  --niche-shade: oklch(0 0 0 / 0.5);
+  --niche-lit: oklch(1 0 0 / 0.18);
+  --recess-top: oklch(0.17 0.01 60);
+  --recess: oklch(0.22 0.012 65);
+  --recess-glow: oklch(0.29 0.014 70);
+  --recess-shade: oklch(0 0 0 / 0.6);
+  --floor-far: oklch(0.2 0.01 60);
+  --floor: oklch(0.23 0.012 65);
+  --floor-near: oklch(0.2 0.01 60);
+  --floor-crease: oklch(0 0 0 / 0.4);
+  --metal: oklch(0.45 0.006 70);
+  --metal-hi: oklch(0.62 0.006 75);
+  --metal-dark: oklch(0.25 0.006 60);
+  --metal-top: oklch(0.5 0.006 70);
+  --metal-rim: oklch(0.6 0.006 75);
+  --plinth-shadow: oklch(0 0 0 / 0.5);
+  --nav-ink: oklch(0.92 0.01 80);
+  --card-glass: oklch(1 0 0 / 0.07);
+  --card-edge: oklch(1 0 0 / 0.18);
 }
-/* Frosted arch with a warm streak of light down its inner edge. */
-.glass-arch {
-  background:
-    linear-gradient(90deg, transparent 16%, color-mix(in oklch, var(--glow) 45%, transparent) 24%, transparent 32%),
-    linear-gradient(180deg, var(--glass-fill), transparent 95%);
-  border: 1px solid var(--glass-line);
+/* Raised rim of the niche: lit on its upper left, shading to the lower right, casting a soft shadow on the wall. */
+.arch-niche {
+  background: linear-gradient(105deg, var(--niche-hi), var(--niche-face) 45%, var(--niche-lo));
   box-shadow:
-    inset 0 0 0 1px var(--glass-edge),
-    inset 14px 0 30px -16px color-mix(in oklch, var(--glow) 60%, transparent),
-    0 30px 60px -30px var(--glass-shade);
-  backdrop-filter: blur(2px);
-  mask-image: linear-gradient(180deg, #000 70%, transparent);
+    inset 2px 2px 1px var(--niche-lit),
+    inset -3px -2px 6px var(--niche-shade),
+    22px 26px 44px -20px var(--niche-shade),
+    -8px -6px 22px -10px var(--niche-lit);
 }
-/* Hairline ring around the sphere. */
-.glass-orbit {
-  box-shadow: inset 0 0 0 1px var(--stage-line);
-  opacity: 0.7;
-}
-/* Glass bubble, back half (behind the piece): a faint tint that thickens toward the rim, light pooling at the bottom
-   (caustic), a fine dark edge and the bubble's shadow. */
-.glass-sphere {
+/* The recess: shadow under the top lip and down the left inner wall (the key light comes from the left, so the right
+   inner wall catches it), light pooling in the middle. */
+.arch-recess {
   background:
-    radial-gradient(ellipse 46% 20% at 50% 86%, color-mix(in oklch, var(--glow) 55%, transparent), transparent),
-    radial-gradient(circle at 50% 46%, transparent 50%, var(--glass-fill) 78%, color-mix(in oklch, var(--glass-shade) 90%, transparent) 97%),
-    radial-gradient(circle at 38% 30%, var(--bubble-tint-hi), var(--bubble-tint) 100%);
-  border: 1px solid var(--glass-line);
+    radial-gradient(ellipse 65% 50% at 56% 52%, var(--recess-glow), transparent 75%),
+    linear-gradient(180deg, var(--recess-top), var(--recess) 35%);
   box-shadow:
-    0 50px 70px -45px var(--glass-shade),
-    0 0 0 6px color-mix(in oklch, var(--glass-edge) 18%, transparent);
-  backdrop-filter: blur(1.5px) saturate(1.15);
+    inset 0 26px 34px -16px var(--recess-shade),
+    inset 24px 0 36px -20px var(--recess-shade),
+    inset -10px 0 16px -10px var(--niche-lit),
+    inset 0 0 0 1px var(--niche-shade);
 }
-/* Glass bubble, front half (over the piece): fresnel rim, window reflection, main highlight, a back-light crescent,
-   a small glint and a thin rainbow at the edge. Mostly transparent in the middle so the piece stays clear. */
-.glass-sheen {
+/* A thin groove just inside the recess rim: a dark line with a lit edge below it. */
+.arch-track {
+  box-shadow:
+    inset 0 0 0 1px var(--niche-shade),
+    inset 1px 1.5px 0 1px var(--niche-lit);
+  mask-image: linear-gradient(180deg, #000 75%, transparent);
+}
+/* Polished diamond at the crown. */
+.arch-gem {
+  aspect-ratio: 1;
+  background: linear-gradient(135deg, var(--niche-lit), var(--niche-hi) 40%, var(--niche-lo) 60%, var(--niche-hi));
+  box-shadow:
+    0 0 0 1px var(--niche-shade),
+    4px 4px 8px -2px var(--niche-shade);
+}
+/* Studio floor: meets the wall at a soft crease, a pool of light around the podium, and a faint shaft of light. */
+.stage-floor {
   background:
-    radial-gradient(circle at 50% 50%, transparent 66%, oklch(1 0 0 / 0.12) 84%, oklch(1 0 0 / 0.55) 97.5%, oklch(1 0 0 / 0.95) 99.3%, transparent 100%),
-    radial-gradient(circle at 50% 50%, transparent 93%, oklch(0.4 0.03 60 / 0.35) 99.6%, transparent 100%),
-    radial-gradient(circle at 40% 36%, transparent 78%, oklch(0.42 0.04 55 / 0.2) 93%, transparent 99%);
-  box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.7);
+    radial-gradient(ellipse 22% 45% at 50% 30%, var(--floor-near), transparent 70%),
+    linear-gradient(115deg, transparent 56%, oklch(1 0 0 / 0.2) 62%, transparent 70%),
+    linear-gradient(180deg, var(--floor-far), var(--floor) 22%, var(--floor-near) 60%, var(--page-bg));
 }
-.glass-sheen::before,
-.glass-sheen::after {
+.stage-floor::before {
   content: "";
   position: absolute;
-  border-radius: 9999px;
+  inset-inline: 0;
+  bottom: 100%;
+  height: 3rem;
+  background: linear-gradient(180deg, transparent, var(--floor-crease));
 }
-/* Main highlight: a soft curved streak top-left, plus the arch reflected as a narrow bent window top-right. */
-.glass-sheen::before {
-  inset: 0;
-  background:
-    radial-gradient(ellipse 15% 5.5% at 32% 15%, oklch(1 0 0 / 0.95), oklch(1 0 0 / 0.7) 45%, transparent 100%),
-    radial-gradient(ellipse 32% 15% at 31% 18%, oklch(1 0 0 / 0.45), transparent 75%),
-    radial-gradient(ellipse 3% 9% at 76% 24%, oklch(1 0 0 / 0.75), transparent),
-    radial-gradient(ellipse 2.2% 7% at 81% 30%, oklch(1 0 0 / 0.55), transparent),
-    radial-gradient(circle at 72% 80%, oklch(1 0 0 / 0.8) 0.7%, transparent 1.6%),
-    radial-gradient(ellipse 40% 9% at 50% 93%, oklch(1 0 0 / 0.3), transparent);
-  filter: blur(0.5px);
-  rotate: -8deg;
+.hero-stage .podium-still {
+  transition: opacity 700ms;
 }
-/* Thin iridescent band just inside the rim (soap-film colours, very faint). */
-.glass-sheen::after {
-  inset: 1.5%;
-  background: conic-gradient(from 200deg, oklch(0.85 0.08 300 / 0.5), oklch(0.88 0.08 200 / 0.5), oklch(0.9 0.08 120 / 0.45), oklch(0.88 0.08 60 / 0.5), oklch(0.85 0.08 330 / 0.5), oklch(0.85 0.08 300 / 0.5));
-  mask: radial-gradient(circle, transparent 92%, #000 97%, transparent 100%);
+.hero-stage[data-live] .podium-still {
+  opacity: 0;
+}
+/* [ PREV ] / [ NEXT ]: monospace label in warm glowing brackets, chevron outside. */
+.arch-nav {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.375rem;
+  color: var(--nav-ink);
+  outline: none;
+  translate: 0 -50%;
+}
+.arch-nav:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 60%, transparent);
+}
+.arch-nav > svg {
   opacity: 0.7;
-  mix-blend-mode: screen;
+  transition: translate 150ms;
 }
-/* Live 3D: the scene draws the glass bubble and the arch light, so the CSS stand-ins step back. */
-.hero-stage[data-live] .glass-sphere {
-  background: none;
-  backdrop-filter: none;
-  border-color: transparent;
-  box-shadow: 0 50px 70px -45px var(--glass-shade);
+.arch-nav:hover > svg:first-child {
+  translate: -2px 0;
 }
-.hero-stage[data-live] .glass-arch {
-  background: linear-gradient(180deg, var(--glass-fill), transparent 95%);
+.arch-nav:hover > svg:last-child {
+  translate: 2px 0;
 }
-.dark .glass-sheen {
-  opacity: 0.55;
+.arch-nav-tag {
+  position: relative;
+  padding: 0.3rem 0.8rem;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  text-shadow: 0 0 6px var(--background), 0 0 2px var(--background);
+}
+.arch-nav-tag::before,
+.arch-nav-tag::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0.35rem;
+  border: 1.5px solid var(--nav-gold);
+  border-radius: 2px;
+  filter: drop-shadow(0 0 3px var(--nav-gold)) drop-shadow(0 0 7px color-mix(in oklch, var(--nav-gold) 60%, transparent));
+}
+.arch-nav-tag::before {
+  left: 0;
+  border-right: 0;
+}
+.arch-nav-tag::after {
+  right: 0;
+  border-left: 0;
+}
+.arch-nav:hover .arch-nav-tag::before,
+.arch-nav:hover .arch-nav-tag::after {
+  filter: drop-shadow(0 0 4px var(--nav-gold)) drop-shadow(0 0 12px var(--nav-gold));
+}
+/* Translucent preview cards; the one showing is brighter with a white edge. */
+.arch-card {
+  background: var(--card-glass);
+  box-shadow: inset 0 0 0 1px var(--card-edge), 0 10px 24px -14px var(--niche-shade);
+  backdrop-filter: blur(6px) saturate(1.1);
+  opacity: 0.72;
+  transition: opacity 200ms, scale 200ms;
+}
+.arch-card:hover {
+  opacity: 0.92;
+}
+.arch-card[aria-current] {
+  opacity: 1;
+  background: color-mix(in oklch, var(--card-glass) 60%, oklch(1 0 0 / 0.35));
+  box-shadow: inset 0 0 0 1.5px oklch(1 0 0 / 0.9), 0 14px 28px -14px var(--niche-shade);
+}
+.dark .arch-card[aria-current] {
+  background: oklch(1 0 0 / 0.12);
+  box-shadow: inset 0 0 0 1.5px oklch(1 0 0 / 0.4), 0 14px 28px -14px var(--niche-shade);
+}
+/* "Swipe to explore" sits on the black platter. */
+.arch-swipe {
+  color: oklch(0.88 0.008 80);
+  letter-spacing: 0.02em;
 }
 

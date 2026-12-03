@@ -1,13 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { ARCH_PIECES } from "./arch-pieces";
 import type { ArchScene } from "./arch-scene";
 
 const POSTER = "/models/aj1-dior-poster.webp";
 const AUTOPLAY_MS = 6000;
-const pad = (n: number) => String(n).padStart(2, "0");
+const wrap = (i: number) => (i + ARCH_PIECES.length) % ARCH_PIECES.length;
 
 function webglAvailable() {
   try {
@@ -23,6 +23,10 @@ function webglAvailable() {
  * idle, and only with WebGL and without a reduced-motion preference, three.js and the models are fetched and the live
  * scene fades in over the still. Live, the pieces take turns (every few seconds, or with the arrows). A failed load
  * just leaves the still in place.
+ *
+ * The arch is a niche set into the wall, drawn in CSS with the floor running out to both sides; the 3D scene adds the
+ * metal podium and the piece. Live, [ PREV ] / [ NEXT ] sit either side of the piece and three preview cards (the
+ * pieces before, now and after) sit over the podium; swiping the cards changes the piece too.
  */
 export function PieceArch({ stageId }: { stageId: string }) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -35,6 +39,10 @@ export function PieceArch({ stageId }: { stageId: string }) {
   const [held, setHeld] = useState(false);
   // Screen readers hear the counter only when the visitor changes the piece, not on every autoplay step.
   const [announce, setAnnounce] = useState(false);
+  // Small renders of each piece for the preview cards, filled in by the scene as the models load.
+  const [thumbs, setThumbs] = useState<Record<number, string>>({});
+  const swipeFrom = useRef<number | null>(null);
+  const swiped = useRef(false);
   const piece = ARCH_PIECES[index]!;
 
   const step = useCallback((by: number) => {
@@ -74,7 +82,11 @@ export function PieceArch({ stageId }: { stageId: string }) {
     let dispose: (() => void) | undefined;
     const start = () => {
       import("./arch-scene")
-        .then(({ mountArchScene }) => (cancelled ? undefined : mountArchScene(host, { stage, onReady: () => setLive(true) })))
+        .then(({ mountArchScene }) => (cancelled ? undefined : mountArchScene(host, {
+                stage,
+                onReady: () => setLive(true),
+                onThumb: (i, url) => setThumbs((t) => ({ ...t, [i]: url })),
+              })))
         .then((scene) => {
           if (!scene) return;
           if (cancelled) scene.dispose();
@@ -100,89 +112,77 @@ export function PieceArch({ stageId }: { stageId: string }) {
     };
   }, [stageId]);
 
+  const onSwipeStart = (e: ReactPointerEvent) => {
+    swipeFrom.current = e.clientX;
+    swiped.current = false;
+  };
+  const onSwipeEnd = (e: ReactPointerEvent) => {
+    if (swipeFrom.current === null) return;
+    const dx = e.clientX - swipeFrom.current;
+    swipeFrom.current = null;
+    if (Math.abs(dx) > 36) {
+      swiped.current = true;
+      go(dx < 0 ? 1 : -1);
+    }
+  };
+
   return (
     <div
-      className="relative mx-auto w-full max-w-[22rem] sm:max-w-[28rem] lg:max-w-none"
+      className="hero-arch relative mx-auto w-full max-w-[22rem] sm:max-w-[28rem] lg:max-w-none"
       onPointerEnter={(e) => e.pointerType === "mouse" && setHeld(true)}
       onPointerLeave={(e) => e.pointerType === "mouse" && setHeld(false)}
       onFocus={() => setHeld(true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setHeld(false)}
     >
-      {/* Glass showcase: a frosted arch with a streak of light behind, a glass sphere with an outer ring and a tilted
-          orbit, and a dark disc on a metal base. The piece floats inside the sphere. All decorative, drawn in CSS/SVG. */}
+      {/* Studio set, all decorative: the floor running out to both edges of the page, an arched niche set into the
+          wall (raised rim, shadowed recess, a thin inner track, a diamond at the crown) and, until the 3D scene is
+          live, a drawn podium. The live scene draws its own podium over the slot. */}
       <div className="hero-stage relative aspect-[4/5.2]" data-live={live || undefined}>
-        <div className="glass-arch absolute top-[1%] right-[3%] bottom-[16%] left-[30%] rounded-t-full" />
-        <div className="glass-orbit absolute top-[6%] left-[-4%] aspect-square w-[108%] rounded-full" />
-        <div className="glass-sphere absolute top-[10%] left-[3%] aspect-square w-[94%] rounded-full" />
-        <svg aria-hidden viewBox="0 0 100 100" className="absolute top-[10%] left-[3%] aspect-square w-[94%] overflow-visible">
-          <g fill="none" stroke="var(--stage-line)" vectorEffect="non-scaling-stroke">
-            <ellipse cx="50" cy="50" rx="46" ry="15" transform="rotate(-18 50 50)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-            <ellipse cx="50" cy="50" rx="38" ry="38" strokeOpacity="0.5" strokeDasharray="0.5 2.5" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-          </g>
-          <g fill="var(--stage-node)">
-            <circle cx="93.7" cy="35.8" r="0.9" />
-            <circle cx="6.3" cy="64.2" r="0.9" />
-            <circle cx="50" cy="50" r="0.7" />
-          </g>
-        </svg>
-        {/* Equator dots on the outer ring. */}
-        <span aria-hidden className="absolute top-[47.6%] left-[-4%] size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-(--stage-node)" />
-        <span aria-hidden className="absolute top-[47.6%] right-[-4%] size-2 translate-x-1/2 -translate-y-1/2 rounded-full bg-(--stage-node)" />
-        {live ? (
-          <span aria-hidden className="absolute inset-x-[-4%] top-[47.6%] flex -translate-y-[calc(100%+0.625rem)] justify-between font-mono text-[0.6875rem] tracking-[0.16em] text-(--stage-label) uppercase">
-            <span>3D view</span>
-            <span>Drag to turn</span>
-          </span>
-        ) : null}
-        <svg aria-hidden viewBox="0 0 100 130" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
-          <defs>
-            <linearGradient id="base-side" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="var(--metal-dark)" />
-              <stop offset="0.3" stopColor="var(--metal-hi)" />
-              <stop offset="0.55" stopColor="var(--metal)" />
-              <stop offset="1" stopColor="var(--metal-dark)" />
-            </linearGradient>
-            <linearGradient id="disc-side" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="var(--disc-dark)" />
-              <stop offset="0.35" stopColor="var(--disc-hi)" />
-              <stop offset="1" stopColor="var(--disc-dark)" />
-            </linearGradient>
-            <radialGradient id="disc-top" cx="0.45" cy="0.3" r="0.7">
-              <stop offset="0" stopColor="var(--disc-hi)" />
-              <stop offset="1" stopColor="var(--disc)" />
-            </radialGradient>
-            <radialGradient id="floor-glow" cx="0.5" cy="0.5" r="0.5">
-              <stop offset="0" stopColor="var(--stage-wash)" stopOpacity="0.9" />
-              <stop offset="1" stopColor="var(--stage-wash)" stopOpacity="0" />
-            </radialGradient>
-          </defs>
-          <ellipse cx="50" cy="121" rx="60" ry="10" fill="url(#floor-glow)" />
-          <ellipse cx="50" cy="123" rx="42" ry="5" fill="var(--plinth-shadow)" />
-          {/* Metal base. */}
-          <path d="M10 108v12a40 5 0 0 0 80 0V108Z" fill="url(#base-side)" />
-          <ellipse cx="50" cy="108" rx="40" ry="5" fill="var(--metal-top)" />
-          <ellipse cx="50" cy="108" rx="40" ry="5" fill="none" stroke="var(--metal-rim)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-          {/* Dark disc the piece stands over. */}
-          <path d="M20 103.5v4a30 3.8 0 0 0 60 0v-4Z" fill="url(#disc-side)" />
-          <ellipse cx="50" cy="103.5" rx="30" ry="3.8" fill="url(#disc-top)" />
-          <ellipse cx="50" cy="103.5" rx="30" ry="3.8" fill="none" stroke="var(--disc-rim)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-        </svg>
-        {/* Corner readouts: which piece is showing. */}
-        <span aria-hidden className="absolute top-0 left-0 font-mono text-[0.6875rem] leading-4 tracking-[0.16em] text-(--stage-label) uppercase">
-          {ARCH_PIECES.map((p, i) => (
-            <span key={p.category + i} className={`block ${i === index ? "text-foreground" : ""}`}>
-              {pad(i + 1)}
-            </span>
-          ))}
-        </span>
-        <span aria-hidden className="absolute top-0 right-0 text-right font-mono text-[0.6875rem] leading-4 tracking-[0.16em] text-(--stage-label) uppercase">
-          <span className="block">No. {pad(index + 1)}</span>
-          <span className="block">{piece.category}</span>
-          <span className="block">Est. CAD</span>
-        </span>
+        <div aria-hidden className="stage-floor absolute top-[85%] -bottom-16 left-1/2 z-[-1] w-screen -translate-x-1/2" />
+        <div aria-hidden className="arch-niche absolute inset-x-[12%] top-[1.5%] bottom-[8%] rounded-t-full">
+          <div className="arch-recess absolute inset-x-[6.5%] top-[4.2%] bottom-0 rounded-t-full">
+            <div className="arch-track absolute inset-x-[3.5%] top-[2.2%] bottom-0 rounded-t-full" />
+          </div>
+          <span className="arch-gem absolute top-0 left-1/2 w-[5.5%] -translate-x-1/2 -translate-y-1/2 rotate-45" />
+        </div>
+        <div aria-hidden className="piece-slot absolute inset-x-[11%] top-[11%] bottom-[37%]" />
+        <div aria-hidden className="podium-slot absolute inset-x-[2%] bottom-[1%] h-[14%]">
+          <svg viewBox="0 0 100 26" preserveAspectRatio="none" className="podium-still absolute inset-0 size-full overflow-visible">
+            <defs>
+              <linearGradient id="pd-steel" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stopColor="var(--metal-dark)" />
+                <stop offset="0.22" stopColor="var(--metal-hi)" />
+                <stop offset="0.5" stopColor="var(--metal)" />
+                <stop offset="0.8" stopColor="var(--metal-hi)" />
+                <stop offset="1" stopColor="var(--metal-dark)" />
+              </linearGradient>
+              <linearGradient id="pd-drum" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0" stopColor="var(--disc-dark)" />
+                <stop offset="0.3" stopColor="var(--disc-hi)" />
+                <stop offset="1" stopColor="var(--disc-dark)" />
+              </linearGradient>
+              <radialGradient id="pd-top" cx="0.42" cy="0.3" r="0.75">
+                <stop offset="0" stopColor="var(--disc-hi)" />
+                <stop offset="1" stopColor="var(--disc)" />
+              </radialGradient>
+            </defs>
+            <ellipse cx="50" cy="26" rx="56" ry="3.5" fill="var(--plinth-shadow)" />
+            {/* Steel base, seen from a little above: top face, two front slabs and a dark seam. */}
+            <path d="M3 11.5 L97 11.5 L99 13 L99 25 Q99 26 97 26 L3 26 Q1 26 1 25 L1 13 Z" fill="url(#pd-steel)" />
+            <path d="M6 7 L94 7 L99 11.6 L1 11.6 Z" fill="var(--metal-top)" />
+            <rect x="1" y="18.2" width="98" height="1" fill="var(--disc-dark)" />
+            <rect x="33.5" y="12" width="0.35" height="13.5" fill="var(--disc-dark)" opacity="0.7" />
+            {/* Dark drum and black platter. */}
+            <path d="M14 6.5 v3 a36 3.2 0 0 0 72 0 v-3 Z" fill="url(#pd-drum)" />
+            <ellipse cx="50" cy="6.5" rx="38" ry="3.6" fill="var(--metal-rim)" opacity="0.6" />
+            <path d="M11 5.2 v1.2 a39 3.6 0 0 0 78 0 v-1.2 Z" fill="var(--disc-dark)" />
+            <ellipse cx="50" cy="5.2" rx="39" ry="3.6" fill="url(#pd-top)" />
+            <ellipse cx="50" cy="5.2" rx="39" ry="3.6" fill="none" stroke="var(--disc-rim)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          </svg>
+        </div>
       </div>
-      {/* The piece overflows the arch sideways, as in the design. */}
-      <div aria-hidden className="pointer-events-none absolute inset-y-0 -left-[5%] w-[110%] sm:-left-[15%] sm:w-[130%]">
+      {/* Still render of the sneaker, shown until the live scene takes over. */}
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[9%] bottom-[29%]">
         {/* eslint-disable-next-line @next/next/no-img-element -- fixed-size decorative still; next/image adds nothing here */}
         <img
           src={POSTER}
@@ -194,57 +194,75 @@ export function PieceArch({ stageId }: { stageId: string }) {
           className={`absolute inset-0 size-full object-contain transition-opacity duration-700 ${live ? "opacity-0" : "opacity-100"}`}
         />
       </div>
+      {/* The canvas is wider than the arch so a turning piece is not cut off at the sides. */}
       <div
         ref={hostRef}
         aria-hidden
         className={`absolute inset-y-0 -left-[5%] w-[110%] sm:-left-[15%] sm:w-[130%] cursor-grab touch-pan-y transition-opacity duration-700 data-[dragging=true]:cursor-grabbing [&>canvas]:size-full ${live ? "opacity-100" : "opacity-0"}`}
       />
-      {/* Front of the bubble: rim, highlights and reflections over the piece, so it reads as inside the glass. */}
-      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 aspect-[4/5.2]">
-        <div className={`glass-sheen absolute top-[10%] left-[3%] aspect-square w-[94%] rounded-full transition-opacity duration-700 ${live ? "opacity-0" : ""}`} />
-      </div>
       {live ? (
-        <div className="relative mt-3 flex items-center justify-center gap-3">
-          <button
-            type="button"
-            onClick={() => go(-1)}
-            aria-label="Previous piece"
-            className="inline-flex size-11 items-center justify-center rounded-full border border-border bg-card outline-none hover:border-brand focus-visible:ring-3 focus-visible:ring-ring/60"
-          >
-            <ChevronLeft aria-hidden className="size-4" />
-          </button>
-          <p className="min-w-[9.5rem] text-center font-mono text-[0.7rem] tracking-[0.18em] text-muted-foreground uppercase">
-            <span aria-live={announce ? "polite" : "off"}>
-              {pad(index + 1)} / {pad(ARCH_PIECES.length)}
-              <span className="sr-only">: {piece.category}</span>
-            </span>
-            <span aria-hidden className="block">
-              Drag to turn
-            </span>
+        <>
+          <p className="sr-only" aria-live={announce ? "polite" : "off"}>
+            Piece {index + 1} of {ARCH_PIECES.length}: {piece.category}
           </p>
-          <button
-            type="button"
-            onClick={() => go(1)}
-            aria-label="Next piece"
-            className="inline-flex size-11 items-center justify-center rounded-full border border-border bg-card outline-none hover:border-brand focus-visible:ring-3 focus-visible:ring-ring/60"
-          >
-            <ChevronRight aria-hidden className="size-4" />
+          <button type="button" onClick={() => go(-1)} aria-label="Previous piece" className="arch-nav absolute top-[40%] left-0 -translate-x-[8%] sm:-translate-x-1/4">
+            <ChevronLeft aria-hidden strokeWidth={1.25} className="size-6" />
+            <span className="arch-nav-tag">Prev</span>
+          </button>
+          <button type="button" onClick={() => go(1)} aria-label="Next piece" className="arch-nav absolute top-[40%] right-0 translate-x-[8%] sm:translate-x-1/4">
+            <span className="arch-nav-tag">Next</span>
+            <ChevronRight aria-hidden strokeWidth={1.25} className="size-6" />
           </button>
           <button
             type="button"
             onClick={() => setPaused((v) => !v)}
             aria-label={paused ? "Play the pieces" : "Pause the pieces"}
             aria-pressed={paused}
-            className="absolute right-0 inline-flex size-11 items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60"
+            className="absolute top-0 right-0 inline-flex size-11 items-center justify-center rounded-full text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/60"
           >
             {paused ? <Play aria-hidden className="size-4" /> : <Pause aria-hidden className="size-4" />}
           </button>
-        </div>
-      ) : (
-        <p aria-hidden className="mt-3 h-11 text-center font-mono text-[0.7rem] tracking-[0.18em] text-muted-foreground uppercase">
-          {"\u00a0"}
-        </p>
-      )}
+          {/* Preview cards: the piece before, the one showing and the one after. Swipe or tap to change. */}
+          <div
+            data-no-drag
+            className="absolute inset-x-[17%] bottom-[22%] grid touch-pan-y grid-cols-3 gap-[7%] select-none"
+            onPointerDown={onSwipeStart}
+            onPointerUp={onSwipeEnd}
+            onPointerCancel={() => (swipeFrom.current = null)}
+          >
+            {[-1, 0, 1].map((off) => {
+              const i = wrap(index + off);
+              const p = ARCH_PIECES[i]!;
+              return (
+                <button
+                  key={`${off}-${p.id}`}
+                  type="button"
+                  aria-label={off === 0 ? `${p.category}, showing now` : `Show ${p.category}`}
+                  aria-current={off === 0 || undefined}
+                  onClick={() => {
+                    if (swiped.current) {
+                      swiped.current = false;
+                      return;
+                    }
+                    if (off !== 0) go(off);
+                  }}
+                  className="arch-card group relative flex aspect-square items-center justify-center rounded-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+                >
+                  {thumbs[i] ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- data URL rendered by the scene
+                    <img src={thumbs[i]} alt="" draggable={false} className="size-[88%] object-contain" />
+                  ) : (
+                    <span className="font-mono text-[0.6rem] tracking-[0.14em] text-(--stage-label) uppercase">{p.category}</span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <p aria-hidden className="arch-swipe pointer-events-none absolute inset-x-0 bottom-[16.5%] flex items-center justify-center gap-2 text-[0.8rem]">
+            <span>←</span> Swipe to explore <span>→</span>
+          </p>
+        </>
+      ) : null}
     </div>
   );
 }
