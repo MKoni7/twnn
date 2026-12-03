@@ -16,6 +16,8 @@ export type ArchPiece = {
   keepLeft?: boolean;
   /** The sneaker export carries a full-strength emissive copy of its texture, which flattens the lighting. */
   dropEmissive?: boolean;
+  /** Fabric finish in place of the model's own metal/roughness maps; `mono` flattens its colours to dark grey. */
+  fabric?: { roughness: number; metalness: number; mono?: boolean };
   credit: { title: string; author: string; url: string; changed?: string };
 };
 
@@ -41,6 +43,8 @@ export const ARCH_PIECES: readonly ArchPiece[] = [
     model: "/models/goose-parka.glb",
     yaw: 1.05,
     fit: 2.9,
+    // Satin-matte quilted nylon, its chest badge dark.
+    fabric: { roughness: 0.46, metalness: 0.05, mono: true },
     credit: {
       title: "Canada Goose Winter Jacket",
       author: "maxsbond.work",

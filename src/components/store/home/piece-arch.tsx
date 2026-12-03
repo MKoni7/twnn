@@ -25,7 +25,8 @@ function webglAvailable() {
  * just leaves the still in place.
  *
  * The niche and the podium are a Blender set: a still render first, then the live 3D set (same camera, so the swap
- * is seamless) with the piece floating over the turning platter; a mouse drag orbits the view a little. Live, [ PREV ] / [ NEXT ] sit either side of the piece and three preview cards (the
+ * is seamless) with the piece floating over the turning platter. The camera and the set stay still: dragging the piece
+ * turns only the piece. Live, [ PREV ] / [ NEXT ] sit either side of the piece and three preview cards (the
  * pieces before, now and after) sit over the podium; swiping the cards changes the piece too.
  */
 export function PieceArch({ stageId }: { stageId: string }) {
@@ -159,25 +160,26 @@ export function PieceArch({ stageId }: { stageId: string }) {
         />
       </div>
       {/* The live set: the canvas runs well past the stage so the shadows on the wall and floor fade out inside it. It
-          sits behind the hero text and takes no pointer events; mouse drags on the pad above it orbit the camera. */}
+          sits behind the hero text and takes no pointer events; a drag on the pad above it that starts on the piece turns
+          the piece. */}
       <div
         ref={hostRef}
         aria-hidden
         className={`pointer-events-none absolute -top-[3%] -bottom-[20%] -left-[40%] z-[-1] w-[180%] transition-opacity duration-700 [&>canvas]:size-full ${live ? "opacity-100" : "opacity-0"}`}
       />
-      <div ref={padRef} aria-hidden className="absolute inset-0 cursor-grab data-[dragging=true]:cursor-grabbing" />
+      <div ref={padRef} aria-hidden className="absolute inset-0 data-[over=true]:cursor-grab data-[dragging=true]:cursor-grabbing" />
       {live ? (
         <>
           <p className="sr-only" aria-live={announce ? "polite" : "off"}>
             Piece {index + 1} of {ARCH_PIECES.length}: {piece.category}
           </p>
           <button type="button" onClick={() => go(-1)} aria-label="Previous piece" className="arch-nav absolute top-[40%] left-0 -translate-x-[8%] sm:-translate-x-1/4">
-            <ChevronLeft aria-hidden strokeWidth={1.25} className="size-6" />
+            <ChevronLeft aria-hidden strokeWidth={1.25} className="size-5" />
             <span className="arch-nav-tag">Prev</span>
           </button>
           <button type="button" onClick={() => go(1)} aria-label="Next piece" className="arch-nav absolute top-[40%] right-0 translate-x-[8%] sm:translate-x-1/4">
             <span className="arch-nav-tag">Next</span>
-            <ChevronRight aria-hidden strokeWidth={1.25} className="size-6" />
+            <ChevronRight aria-hidden strokeWidth={1.25} className="size-5" />
           </button>
           <button
             type="button"
@@ -225,7 +227,7 @@ export function PieceArch({ stageId }: { stageId: string }) {
             })}
           </div>
           <p aria-hidden className="arch-swipe pointer-events-none absolute inset-x-0 bottom-[16.5%] flex items-center justify-center gap-2 text-[0.8rem]">
-            <span>←</span> Swipe to explore <span>→</span>
+            <span>←</span> Swipe to Explore <span>→</span>
           </p>
         </>
       ) : null}

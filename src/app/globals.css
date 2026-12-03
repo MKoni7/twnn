@@ -437,15 +437,16 @@
    lit from the top left with a faint shaft of light falling right. Tokens are re-pointed inside it so text, borders,
    inputs and the embossed logo keep their contrast on the wall (muted text about 6:1). */
 .hero-backdrop {
-  --background: oklch(0.922 0.012 85);
+  /* Warm sand / oatmeal wall, the same tone as the baked plaster of the arch. */
+  --background: #e3ddd1;
   --muted-foreground: oklch(0.42 0.015 60);
   --border: oklch(0.78 0.015 75);
   --input: oklch(0.74 0.015 75);
   --card: oklch(0.97 0.008 80 / 0.55);
   --logo-face: var(--background);
   --page-bg: oklch(0.985 0.006 75);
-  --wall-light: oklch(0.955 0.012 85);
-  --wall-shade: oklch(0.84 0.016 75);
+  --wall-light: #e9e4d9;
+  --wall-shade: #d6cfc1;
 }
 .hero-backdrop::before {
   content: "";
@@ -479,12 +480,12 @@
   /* Shadow under the preview cards. */
   --niche-shade: oklch(0.42 0.03 60 / 0.3);
   /* Floor. */
-  --floor-far: oklch(0.86 0.014 78);
-  --floor: oklch(0.905 0.012 82);
-  --floor-near: oklch(0.935 0.01 85);
+  --floor-far: #d6d0c3;
+  --floor: #ddd7ca;
+  --floor-near: #e2dccf;
   --floor-crease: oklch(0.45 0.03 60 / 0.2);
   /* Nav brackets and preview cards. */
-  --nav-gold: oklch(0.8 0.11 80);
+  --nav-gold: oklch(0.8 0.07 82);
   --nav-ink: oklch(0.3 0.012 60);
   --card-glass: oklch(1 0 0 / 0.28);
   --card-edge: oklch(1 0 0 / 0.6);
@@ -532,7 +533,7 @@
   height: 3rem;
   background: linear-gradient(180deg, transparent, var(--floor-crease));
 }
-/* [ PREV ] / [ NEXT ]: monospace label in warm glowing brackets, chevron outside. */
+/* [ PREV ] / [ NEXT ]: monospace label in thin warm cream-gold corner brackets, a small chevron just outside. */
 .arch-nav {
   display: inline-flex;
   min-height: 2.75rem;
@@ -547,7 +548,7 @@
   box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 60%, transparent);
 }
 .arch-nav > svg {
-  opacity: 0.7;
+  opacity: 0.55;
   transition: translate 150ms;
 }
 .arch-nav:hover > svg:first-child {
@@ -571,10 +572,10 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  width: 0.35rem;
-  border: 1.5px solid var(--nav-gold);
-  border-radius: 2px;
-  filter: drop-shadow(0 0 3px var(--nav-gold)) drop-shadow(0 0 7px color-mix(in oklch, var(--nav-gold) 60%, transparent));
+  width: 0.3rem;
+  border: 1px solid var(--nav-gold);
+  border-radius: 1px;
+  filter: drop-shadow(0 0 2px color-mix(in oklch, var(--nav-gold) 50%, transparent));
 }
 .arch-nav-tag::before {
   left: 0;
@@ -586,13 +587,13 @@
 }
 .arch-nav:hover .arch-nav-tag::before,
 .arch-nav:hover .arch-nav-tag::after {
-  filter: drop-shadow(0 0 4px var(--nav-gold)) drop-shadow(0 0 12px var(--nav-gold));
+  filter: drop-shadow(0 0 3px var(--nav-gold)) drop-shadow(0 0 8px color-mix(in oklch, var(--nav-gold) 70%, transparent));
 }
 /* Translucent preview cards; the one showing is brighter with a white edge. */
 .arch-card {
   background: var(--card-glass);
   box-shadow: inset 0 0 0 1px var(--card-edge), 0 10px 24px -14px var(--niche-shade);
-  backdrop-filter: blur(6px) saturate(1.1);
+  backdrop-filter: blur(10px) saturate(1.1);
   opacity: 0.72;
   transition: opacity 200ms, scale 200ms;
 }
@@ -608,7 +609,7 @@
   background: oklch(1 0 0 / 0.12);
   box-shadow: inset 0 0 0 1.5px oklch(1 0 0 / 0.4), 0 14px 28px -14px var(--niche-shade);
 }
-/* "Swipe to explore" sits on the black platter. */
+/* "Swipe to Explore" sits on the front rim of the turntable. */
 .arch-swipe {
   color: oklch(0.88 0.008 80);
   letter-spacing: 0.02em;

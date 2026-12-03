@@ -1,8 +1,10 @@
-"""Home hero studio set, built in Blender: an arched niche set into the wall (raised frame, deep recess, thin inner
-rim, a diamond on a small mount) and a podium in front of it (wide brushed-steel base, a dark anodized drum standing
-out of its front, a thin black platter with a steel rim).
+"""Home hero studio set, built in Blender: a tall, slim arched niche set into the wall in matte limestone plaster
+(a stepped moulding: an outer chamfered frame and an inner chamfered reveal, a deep recess with a thin back rim, a
+faceted lozenge keystone at the crown) and a two-tier podium in front of it (a low plinth with rounded vertical
+corners in brushed aluminium, a smoked-glass cylinder set into a recess at its front centre, a wide charcoal
+turntable disc with a thin metal trim on top).
 
-Two modes, same geometry and light (soft key from the top left, cool rim from the back right, warm fill):
+Two modes, same geometry and light (warm-white key from the top left, warm ambient fill, a faint rim):
 
   --mode bake    Exports set.glb (geometry and UVs only) and the light baked into textures (Cycles): the plaster
                  parts as finished colour per theme, and the shadows the set casts on the wall and floor as
@@ -52,15 +54,17 @@ STAGE_W, STAGE_H, STAGE_TOP = 2.0, 2.6, 2.52
 BOX_L, BOX_R, BOX_T, BOX_B = -0.25, 1.25, -0.02, 1.12
 CAM = Vector((0, -6.5, 1.2))
 
-# Niche.
-ARCH_OUT_W, ARCH_OUT_H = 1.52, 2.36
-ARCH_IN_W, ARCH_IN_H = 1.30, 2.22
+# Niche: outer frame step, inner reveal step, then the opening and the recess behind it.
+ARCH_OUT_W, ARCH_OUT_H = 1.44, 2.47
+STEP_W, STEP_H = 1.30, 2.405
+ARCH_IN_W, ARCH_IN_H = 1.18, 2.35
 RECESS_D = 0.32
-TRACK_W, TRACK_H = 1.2, 2.14
+TRACK_W, TRACK_H = 1.08, 2.29
+KEY_Z = ARCH_OUT_H - 0.035  # centre of the keystone
 # Podium.
-PY = -0.62  # centre of the base, in front of the wall
-BASE_W, BASE_D, BASE_H = 1.96, 0.94, 0.4
-DRUM_R, DRUM_X, DRUM_Y = 0.56, 0.16, PY - 0.17
+PY = -0.62  # centre of the plinth, in front of the wall
+BASE_W, BASE_D, BASE_H, BASE_R = 2.0, 0.94, 0.36, 0.14
+DRUM_R, DRUM_X, DRUM_Y = 0.5, 0.0, PY - 0.2
 PLATTER_R = 0.76
 PLATTER_TOP = BASE_H + 0.05
 
@@ -106,17 +110,20 @@ def principled(name, color, rough, metal=0.0, coat=0.0, aniso=0.0, bump=0.0, spe
     return m
 
 
-PLASTER = {"light": ((194, 184, 168), (186, 176, 160)), "dark": ((36, 33, 30), (32, 30, 27))}
+# Matte limestone plaster (#DFD9CD, roughness 0.82, specular 0.25); the recess a touch deeper in tone.
+PLASTER = {"light": ((223, 217, 205), (214, 208, 196)), "dark": ((36, 33, 30), (32, 30, 27))}
 M = {
-    "plaster": principled("plaster", srgb(*PLASTER[THEME][0]), 0.9, bump=0.08),
-    "plaster_back": principled("plaster_back", srgb(*PLASTER[THEME][1]), 0.92, bump=0.08),
-    "steel": principled("steel", srgb(120, 118, 114), 0.35, metal=0.9, aniso=0.6),
-    "steel_bright": principled("steel_bright", srgb(232, 230, 226), 0.15, metal=1.0),
-    "anodized": principled("anodized", srgb(20, 20, 22), 0.22, metal=0.9, coat=0.6),
-    "platter": principled("platter", srgb(12, 12, 14), 0.28, metal=0.6, spec=0.3),
-    "pearl": principled("pearl", srgb(150, 144, 134) if THEME == "dark" else srgb(238, 232, 220), 0.18, metal=0.85, coat=0.6),
+    "plaster": principled("plaster", srgb(*PLASTER[THEME][0]), 0.82, bump=0.05, spec=0.25),
+    "plaster_back": principled("plaster_back", srgb(*PLASTER[THEME][1]), 0.85, bump=0.05, spec=0.25),
+    "steel": principled("steel", srgb(184, 181, 174), 0.28, metal=0.88, aniso=0.6),
+    "steel_bright": principled("steel_bright", srgb(214, 211, 204), 0.2, metal=1.0),
+    "glass": principled("glass", srgb(20, 21, 23), 0.08, spec=0.5),
+    "platter": principled("platter", srgb(26, 27, 29), 0.35, metal=0.2, spec=0.4),
     "white": principled("white", (0.8, 0.8, 0.8), 0.9),
 }
+_g = M["glass"].node_tree.nodes["Principled BSDF"]
+_g.inputs["Transmission Weight"].default_value = 0.45
+_g.inputs["IOR"].default_value = 1.5
 
 
 def select_only(ob):
@@ -153,15 +160,16 @@ def arch_points(w, h, n=56, bottom=0.0):
     return pts
 
 
-def horseshoe(name, w_out, h_out, w_in, h_in, half_thick, bevel, y_front, mat):
-    """A raised arch rim (outer outline, then the inner one back), extruded toward the camera with rounded edges."""
+def horseshoe(name, w_out, h_out, w_in, h_in, half_thick, bevel, y_front, mat, chamfer=False):
+    """A raised arch band (outer outline, then the inner one back), extruded toward the camera, its edges rounded
+    or, with `chamfer`, cut at 45 degrees."""
     pts = arch_points(w_out, h_out, bottom=-0.06) + list(reversed(arch_points(w_in, h_in, bottom=-0.06)))
     cu = bpy.data.curves.new(name, "CURVE")
     cu.dimensions = "2D"
     cu.fill_mode = "BOTH"
     cu.extrude = half_thick
     cu.bevel_depth = bevel
-    cu.bevel_resolution = 4
+    cu.bevel_resolution = 0 if chamfer else 4
     sp = cu.splines.new("POLY")
     sp.points.add(len(pts) - 1)
     for p, (x, z) in zip(sp.points, pts):
@@ -173,7 +181,7 @@ def horseshoe(name, w_out, h_out, w_in, h_in, half_thick, bevel, y_front, mat):
     ob.data.materials.append(M[mat])
     col.objects.link(ob)
     bpy.context.view_layer.update()
-    finish(ob, 50)
+    finish(ob, 30 if chamfer else 50)
     select_only(ob)
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
     return ob
@@ -284,42 +292,83 @@ bpy.ops.object.transform_apply(location=True, scale=True)
 floor.data.materials.append(M["white"])
 
 niche()
-horseshoe("frame", ARCH_OUT_W, ARCH_OUT_H, ARCH_IN_W - 0.02, ARCH_IN_H - 0.01, 0.014, 0.022, 0.0, "plaster")
+# Stepped moulding: the outer frame stands 4.5 cm off the wall, the inner reveal 2 cm, both chamfered.
+horseshoe("frame", ARCH_OUT_W, ARCH_OUT_H, STEP_W - 0.01, STEP_H - 0.005, 0.016, 0.014, -0.0, "plaster", chamfer=True)
+horseshoe("step", STEP_W + 0.005, STEP_H + 0.003, ARCH_IN_W - 0.02, ARCH_IN_H - 0.01, 0.006, 0.008, 0.0, "plaster", chamfer=True)
 horseshoe("track", TRACK_W + 0.02, TRACK_H + 0.01, TRACK_W - 0.02, TRACK_H - 0.01, 0.002, 0.008, RECESS_D, "plaster_back")
 
-# Diamond on a small rounded mount at the crown.
-bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=16, radius=0.05, location=(0, -0.045, ARCH_OUT_H - 0.005))
-mount = bpy.context.active_object
-mount.name = "gem_mount"
-mount.scale = (1.2, 0.5, 0.8)
-bpy.ops.object.transform_apply(scale=True)
-mount.data.materials.append(M["plaster"])
-finish(mount, 80)
-me = bpy.data.meshes.new("gem")
+# Keystone: a sharp faceted lozenge (an elongated octahedron with a flat face toward the camera) at the crown.
+me = bpy.data.meshes.new("keystone")
 bm = bmesh.new()
-v = [bm.verts.new(p) for p in [(0, 0, 1), (0, 0, -1), (1, 0, 0), (-1, 0, 0), (0, -0.7, 0), (0, 0.7, 0)]]
-for a, b in [(2, 4), (4, 3), (3, 5), (5, 2)]:
-    bm.faces.new((v[0], v[a], v[b]))
-    bm.faces.new((v[1], v[b], v[a]))
+KW, KH, KD, KF = 0.07, 0.1, 0.045, 0.45  # half width, half height, depth off the frame, share of the flat face
+ring = [(0, KH), (KW, 0), (0, -KH), (-KW, 0)]
+back = [bm.verts.new((x, 0.0, z)) for x, z in ring]
+front = [bm.verts.new((x * KF, -KD, z * KF)) for x, z in ring]
+for i in range(4):
+    j = (i + 1) % 4
+    bm.faces.new((back[i], back[j], front[j], front[i]))
+bm.faces.new(list(reversed(front)))
+bm.faces.new(back)
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 bm.to_mesh(me)
 bm.free()
-gem = bpy.data.objects.new("gem", me)
-gem.scale = (0.055, 0.045, 0.08)
-gem.location = (0, -0.08, ARCH_OUT_H + 0.05)
-gem.data.materials.append(M["pearl"])
-col.objects.link(gem)
-select_only(gem)
-bpy.ops.object.transform_apply(location=True, scale=True)
+key = bpy.data.objects.new("keystone", me)
+key.location = (0, -0.044, KEY_Z)
+key.data.materials.append(M["plaster"])
+col.objects.link(key)
+select_only(key)
+bpy.ops.object.transform_apply(location=True)
+for poly in key.data.polygons:
+    poly.use_smooth = False
 
-# Podium.
-box("base", (BASE_W, BASE_D, BASE_H), (0, PY, BASE_H / 2), "steel", bevel=0.06, seg=8)
-cyl("drum_foot", DRUM_R + 0.012, 0, 0.03, "steel_bright", x=DRUM_X, y=DRUM_Y, bevel=0.008)
-cyl("drum", DRUM_R, 0.03, BASE_H - 0.045, "anodized", x=DRUM_X, y=DRUM_Y, bevel=0.012)
+# Podium: the plinth is a rounded rectangle (vertical corners rounded) with a cylindrical recess cut into its front
+# centre, where the smoked-glass core stands.
+def rounded_rect(w, d, r, cy, n=12):
+    pts = []
+    for cx_, cy_, a0 in ((w / 2 - r, cy + d / 2 - r, 0), (-w / 2 + r, cy + d / 2 - r, 90), (-w / 2 + r, cy - d / 2 + r, 180), (w / 2 - r, cy - d / 2 + r, 270)):
+        for k in range(n + 1):
+            a = math.radians(a0 + 90 * k / n)
+            pts.append((cx_ + r * math.cos(a), cy_ + r * math.sin(a)))
+    return pts
+
+
+me = bpy.data.meshes.new("base")
+bm = bmesh.new()
+rr = rounded_rect(BASE_W, BASE_D, BASE_R, PY)
+lo = [bm.verts.new((x, y, 0)) for x, y in rr]
+hi = [bm.verts.new((x, y, BASE_H)) for x, y in rr]
+for i in range(len(rr)):
+    j = (i + 1) % len(rr)
+    bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+bm.faces.new(list(reversed(lo)))
+bm.faces.new(hi)
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+bm.to_mesh(me)
+bm.free()
+base = bpy.data.objects.new("base", me)
+col.objects.link(base)
+base.data.materials.append(M["steel"])
+bpy.ops.mesh.primitive_cylinder_add(vertices=128, radius=DRUM_R + 0.012, depth=BASE_H * 3, location=(DRUM_X, DRUM_Y, 0))
+cut = bpy.context.active_object
+m = base.modifiers.new("recess", "BOOLEAN")
+m.operation = "DIFFERENCE"
+m.solver = "EXACT"
+m.object = cut
+m = base.modifiers.new("bevel", "BEVEL")
+m.width = 0.01
+m.segments = 4
+m.limit_method = "ANGLE"
+m.angle_limit = math.radians(50)
+finish(base, 35)
+bpy.data.objects.remove(cut)
+base.data.materials.clear()
+base.data.materials.append(M["steel"])
+cyl("drum_foot", DRUM_R + 0.006, 0, 0.02, "steel_bright", x=DRUM_X, y=DRUM_Y, bevel=0.006)
+cyl("drum", DRUM_R, 0.02, BASE_H - 0.02, "glass", x=DRUM_X, y=DRUM_Y, bevel=0.01)
 cyl("platter_rim", PLATTER_R + 0.015, BASE_H, 0.016, "steel_bright", y=PY, bevel=0.006)
 cyl("platter", PLATTER_R, BASE_H + 0.016, PLATTER_TOP - BASE_H - 0.016, "platter", y=PY, bevel=0.01)
 
-SET = ["niche", "frame", "track", "gem_mount", "gem", "base", "drum_foot", "drum", "platter_rim", "platter"]
+SET = ["niche", "frame", "step", "track", "keystone", "base", "drum_foot", "drum", "platter_rim", "platter"]
 
 # ---------- light ----------
 world = bpy.data.worlds.new("world")
@@ -329,7 +378,7 @@ wn = world.node_tree
 env = wn.nodes.new("ShaderNodeTexEnvironment")
 env.image = bpy.data.images.load(os.path.join(bpy.utils.system_resource("DATAFILES"), "studiolights", "world", "interior.exr"))
 bg = wn.nodes["Background"]
-bg.inputs["Strength"].default_value = 0.2
+bg.inputs["Strength"].default_value = 0.12
 wn.links.new(env.outputs["Color"], bg.inputs["Color"])
 
 
@@ -345,10 +394,12 @@ def area(name, loc, target, size, energy, color):
     col.objects.link(ob)
 
 
-area("key", (-4.2, -3.6, 4.4), (0.2, 0, 0.9), 2.0, 1700, (1.0, 0.92, 0.82))
-area("rim", (3.2, 1.5, 3.4), (0, -0.6, 0.6), 1.2, 260, (0.9, 0.94, 1.0))
-area("fill", (4.5, -3.5, 1.8), (0, 0, 0.8), 4.0, 120, (0.92, 0.95, 1.0))
-area("top", (0.4, -1.6, 4.4), (0, -0.5, 0), 2.6, 140, (1.0, 0.97, 0.92))
+# Warm-white key (#FFF7EB) from the top left, so the shadows fall right inside the recess and behind the podium;
+# a broad warm fill (#E6E0D3) and a soft top light; a faint rim for the metal edges.
+area("key", (-4.2, -3.6, 4.4), (0.2, 0, 0.9), 2.4, 950, srgb(255, 247, 235))
+area("fill", (4.5, -3.5, 1.8), (0, 0, 0.8), 5.0, 110, srgb(230, 224, 211))
+area("top", (0.4, -1.6, 4.4), (0, -0.5, 0), 2.6, 70, srgb(255, 247, 235))
+area("rim", (3.2, 1.5, 3.4), (0, -0.6, 0.6), 1.2, 90, srgb(240, 236, 228))
 
 # ---------- camera: the live scene's resting view, cropped to the still's box ----------
 D = -CAM.y
@@ -413,7 +464,7 @@ if MODE == "render":
         "platterTop": stage_pct((0, PY, PLATTER_TOP)),
         "platterFront": stage_pct((0, PY - PLATTER_R, PLATTER_TOP)),
         "drumFrontBottom": stage_pct((DRUM_X, DRUM_Y - DRUM_R, 0)),
-        "gemTop": stage_pct((0, -0.08, ARCH_OUT_H + 0.13)),
+        "keystoneTop": stage_pct((0, -0.09, KEY_Z + 0.1)),
     }
     print("STAGE_JSON " + json.dumps(info))
     sys.exit(0)
@@ -483,7 +534,7 @@ def lin_to_srgb(x):
     return np.where(x <= 0.0031308, x * 12.92, 1.055 * np.power(x, 1 / 2.4) - 0.055)
 
 
-SIZES = {"niche": 1024, "frame": 1024, "track": 512, "gem_mount": 128}
+SIZES = {"niche": 1024, "frame": 1024, "step": 1024, "track": 512, "keystone": 128}
 for n in SIZES:
     uv_unwrap(scene.objects[n])
 planar_uv(wall, 0, 2, -WALL_X, WALL_X, 0, WALL_TOP)
@@ -517,7 +568,7 @@ for n in SH:
 
 # Plaster parts, per theme: full light, scaled so the frame's face matches the CSS wall colour of that theme.
 cy.samples = 512
-TARGET = {"light": (233, 227, 216), "dark": (46, 41, 37)}
+TARGET = {"light": (226, 220, 208), "dark": (46, 41, 37)}
 for theme in ("light", "dark"):
     M["plaster"].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*srgb(*PLASTER[theme][0]), 1)
     M["plaster_back"].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*srgb(*PLASTER[theme][1]), 1)

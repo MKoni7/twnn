@@ -14,11 +14,12 @@ import {
   PCFShadowMap,
   PerspectiveCamera,
   PMREMGenerator,
+  Raycaster,
+  Vector2,
   Scene,
   Shape,
   ShapeGeometry,
   ShadowMaterial,
-  Spherical,
   SRGBColorSpace,
   Texture,
   TextureLoader,
@@ -30,14 +31,14 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { ARCH_PIECES, type ArchPiece } from "./arch-pieces";
 
 /**
  * Home hero 3D set. The niche and podium come from Blender (scripts/blender/hero-stage.py exports public/hero/set.glb
  * and bakes its light into public/hero/bake-*.webp). The plaster parts draw unlit from their baked textures; the
  * shadows the set casts on the wall and floor are baked too, as black-with-alpha planes over the CSS wall and floor.
- * The metal (brushed base, anodized drum, black platter) is lit live, and only the platter turns.
+ * The podium (brushed aluminium plinth, smoked-glass core, charcoal turntable with a metal trim) is lit live, and
+ * only the turntable turns.
  *
  * The pieces (meshopt GLBs listed in arch-pieces.ts) float over the platter, cast a real shadow on it and on the back
  * of the niche, and take turns: `show(i)` slides the current one out and spins the next one in. The first piece loads
@@ -45,9 +46,10 @@ import { ARCH_PIECES, type ArchPiece } from "./arch-pieces";
  *
  * Camera: fov 35 at (0, 1.2, 4.5) looking at the wall, the set at z = -2. The frame is shifted and sized (view offset
  * and fov) so that the stage box of the render script (x -1..1, y 2.52..-0.08 on the wall) lands exactly on the
- * page's `.hero-stage` element, so the still behind the canvas lines up. Dragging with a mouse on `opts.pad` orbits
- * within limits (no pan, no zoom, damped) and the view drifts back to rest when left alone. The CSS floor line follows
- * the camera through `--floor-y`. Loaded only on the client, after the page is idle, never under reduced motion.
+ * page's `.hero-stage` element, so the still behind the canvas lines up. The camera and the set never move: a drag
+ * that starts on the piece (mouse, pen or a sideways touch on `opts.pad`) turns only the piece about its vertical
+ * axis, with damping and inertia; it rests at a three-quarter turn (`REST_YAW`) and returns there when it is swapped.
+ * The CSS floor line sits where the wall meets the floor, through `--floor-y`. Loaded only on the client, after the page is idle, never under reduced motion.
  * Renders only while on screen and the tab is visible.
  */
 export type ArchScene = { show: (index: number) => void; dispose: () => void };
@@ -64,12 +66,16 @@ const PLATTER_TOP = 0.45;
 const PIECE_Y = 1.32;
 /** World size of a piece: its `fit` scaled, capped so a long piece (the sneaker) never reaches back into the wall. */
 const pieceScale = (p: ArchPiece) => Math.min(p.fit * 0.44, 1.2) / p.fit;
-const NICHE = { w: 1.3, h: 2.22, back: WALL_Z - 0.31 };
-const BAKED = ["niche", "frame", "track", "gem_mount"] as const;
+const NICHE = { w: 1.18, h: 2.35, back: WALL_Z - 0.31 };
+const BAKED = ["niche", "frame", "step", "track", "keystone"] as const;
 /** Fine tint on the baked plaster (linear), so its lit face sits on the CSS wall colour of each theme. */
-const PLASTER_TINT: Record<"light" | "dark", [number, number, number]> = { light: [0.86, 0.82, 0.75], dark: [0.36, 0.35, 0.36] };
+const PLASTER_TINT: Record<"light" | "dark", [number, number, number]> = { light: [0.84, 0.82, 0.78], dark: [0.36, 0.35, 0.36] };
 /** Light levels per theme: the dark wall wants dimmer metal and a softer key. */
-const LIGHT = { light: { env: 0.85, key: 2.2, fill: 0.55 }, dark: { env: 0.35, key: 1.3, fill: 0.25 } };
+const LIGHT = { light: { env: 0.8, key: 2.4, fill: 0.7 }, dark: { env: 0.35, key: 1.3, fill: 0.25 } };
+/** Resting turn of the piece: a slight three-quarter view (about 18 degrees). */
+const REST_YAW = 0.31;
+/** The rig's base yaw: each piece's own `yaw` in arch-pieces.ts already faces it to the camera through this. */
+const RIG_YAW = -1.05;
 
 /** The model ships as a pair side by side; keep the left shoe so the arch shows one. */
 function keepLeftShoe(root: Object3D) {
@@ -157,21 +163,21 @@ export async function mountArchScene(
   const camera = new PerspectiveCamera(35, 1, 0.1, 60);
   camera.position.set(0, CAM_Y, CAM_Z);
 
-  // Key from the top left (casts the piece's soft shadow), a sharp rim from the back right for the edges of the piece
-  // and the podium, and a warm fill that bounces up from the floor into the niche.
-  const key = new DirectionalLight(0xffe6c4, 2.2);
+  // Warm-white key from the top left (casts the piece's soft shadow to the right), a faint rim from the back right for
+  // the edges of the piece and the podium, and a warm ambient fill (#E6E0D3).
+  const key = new DirectionalLight(0xfff7eb, 2.4);
   key.position.set(-2.6, 4.6, PLATTER_Z + 3.2);
   key.target.position.set(0, PLATTER_TOP, PLATTER_Z);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
-  key.shadow.radius = 6;
+  key.shadow.radius = 8;
   key.shadow.bias = -0.0006;
   key.shadow.normalBias = 0.02;
   Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 1.8, bottom: -1.2, near: 1, far: 14 });
-  const rim = new DirectionalLight(0xdfe8ff, 1.6);
+  const rim = new DirectionalLight(0xf3eee4, 0.9);
   rim.position.set(3, 3, WALL_Z - 1.5);
-  const fill = new HemisphereLight(0xfff4e6, 0xb89a74, 0.55);
-  scene.add(key, key.target, rim, fill, new AmbientLight(0xfff1df, 0.12));
+  const fill = new HemisphereLight(0xe6e0d3, 0xb8a98f, 0.7);
+  scene.add(key, key.target, rim, fill, new AmbientLight(0xe6e0d3, 0.18));
 
   // ---- the set ----
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -195,11 +201,13 @@ export async function mountArchScene(
   const textures: Texture[] = [wallShadow, floorShadow, ...plaster];
   const plasterMats = new Map<string, MeshBasicMaterial>();
   const metal = {
-    base: new MeshPhysicalMaterial({ color: 0x8f8c87, metalness: 0.9, roughness: 0.42, anisotropy: 0.35, anisotropyRotation: Math.PI / 2, envMapIntensity: 0.65 }),
-    drum: new MeshPhysicalMaterial({ color: 0x1c1c1f, metalness: 0.9, roughness: 0.22, reflectivity: 0.9, clearcoat: 0.6, clearcoatRoughness: 0.12, envMapIntensity: 1.2 }),
-    bright: new MeshPhysicalMaterial({ color: 0xe8e6e2, metalness: 1, roughness: 0.15 }),
-    platter: new MeshPhysicalMaterial({ color: 0x0c0c0e, metalness: 0.85, roughness: 0.1, envMapIntensity: 0.55 }),
-    gem: new MeshPhysicalMaterial({ color: 0xeee8dc, metalness: 0.85, roughness: 0.18, clearcoat: 0.6 }),
+    // Brushed satin aluminium wings: the grain runs across the plinth.
+    base: new MeshPhysicalMaterial({ color: 0xb8b5ae, metalness: 0.88, roughness: 0.28, envMapIntensity: 0.32 }),
+    // Smoked glass / tinted acrylic core: some light passes through, dark glassy reflections.
+    drum: new MeshPhysicalMaterial({ color: 0x141517, metalness: 0, roughness: 0.08, transmission: 0.45, ior: 1.5, thickness: 0.6, attenuationColor: 0x141517, attenuationDistance: 0.4, envMapIntensity: 1.1 }),
+    bright: new MeshPhysicalMaterial({ color: 0xd6d3cc, metalness: 1, roughness: 0.2 }),
+    // Satin charcoal turntable.
+    platter: new MeshPhysicalMaterial({ color: 0x1a1b1d, metalness: 0.15, roughness: 0.35, envMapIntensity: 0.3 }),
   };
   const sheen = platterSheen();
   metal.platter.roughnessMap = sheen;
@@ -222,7 +230,6 @@ export async function mountArchScene(
         name === "base" ? metal.base
         : name === "drum" ? metal.drum
         : name === "platter" ? metal.platter
-        : name === "gem" ? metal.gem
         : metal.bright;
       o.receiveShadow = name === "platter" || name === "base" || name === "platter_rim";
       if (name === "platter") platter = o;
@@ -307,7 +314,9 @@ export async function mountArchScene(
 
   // ---- pieces ----
   const loaded: Group[] = [];
-  /** Loads a piece and wraps it centred, fitted to `fit` units and turned to its resting yaw. */
+  /** Loads a piece and wraps it centred, fitted to `fit` units and turned to its resting yaw. A `fabric` piece gets a
+   * satin-matte finish instead of its baked metal/roughness maps, and with `mono` its colours are flattened to a dark
+   * monochrome, so a bright badge on a black jacket reads as a dark one. */
   async function build(i: number, p: ArchPiece): Promise<Group> {
     const gltf = await loader.loadAsync(p.model);
     if (p.keepLeft) keepLeftShoe(gltf.scene);
@@ -324,6 +333,24 @@ export async function mountArchScene(
     turn.traverse((o) => {
       if (!(o instanceof Mesh)) return;
       o.castShadow = true;
+      if (o.material instanceof MeshStandardMaterial && p.fabric) {
+        const m = o.material;
+        m.roughness = p.fabric.roughness;
+        m.metalness = p.fabric.metalness;
+        m.roughnessMap = null;
+        m.metalnessMap = null;
+        if (p.fabric.mono) {
+          m.onBeforeCompile = (sh) => {
+            sh.fragmentShader = sh.fragmentShader.replace(
+              "#include <map_fragment>",
+              `#include <map_fragment>
+              float lum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+              diffuseColor.rgb = vec3(lum < 0.08 ? lum : 0.08 + (lum - 0.08) * 0.06) * 0.8;`,
+            );
+          };
+        }
+        m.needsUpdate = true;
+      }
       if (o.material instanceof MeshStandardMaterial && p.dropEmissive) {
         o.material.roughness = 0.62;
         o.material.metalness = 0;
@@ -373,45 +400,77 @@ export async function mountArchScene(
     const above = (STAGE_TOP - STAGE_H / 2 - CAM_Y) / unit;
     camera.setViewOffset(w, h, w / 2 - sx, h / 2 - above - sy, w, h);
     camera.updateProjectionMatrix();
+    syncFloor();
     loop();
   };
   const ro = new ResizeObserver(resize);
   ro.observe(host);
   ro.observe(stageBox);
 
-  // ---- orbit (mouse only; touch keeps scrolling the page and swiping the cards) ----
-  const controls = new OrbitControls(camera, opts.pad);
-  controls.target.set(0, CAM_Y, WALL_Z);
-  controls.enablePan = false;
-  controls.enableZoom = false;
-  controls.enableDamping = true;
-  controls.dampingFactor = 0.05;
-  controls.rotateSpeed = 0.35;
-  controls.minPolarAngle = Math.PI / 2.5;
-  controls.maxPolarAngle = Math.PI / 1.9;
-  controls.minAzimuthAngle = -0.35;
-  controls.maxAzimuthAngle = 0.35;
-  (controls.touches as { ONE: number | null; TWO: number | null }) = { ONE: null, TWO: null };
-  opts.pad.style.touchAction = "pan-y";
-  controls.update();
-  let orbiting = false;
-  let releasedAt = 0;
-  const onStart = () => {
-    orbiting = true;
-    opts.pad.dataset.dragging = "true";
+  // ---- drag to turn the piece (the camera and the set stay put) ----
+  // A drag counts only when it starts on the piece: the ray from the pointer must hit the piece's own meshes (a cheap
+  // bounds test first; hovering only uses that, for the grab cursor). Mouse and pen
+  // turn it at once; touch too, sideways only (`touch-action: pan-y` leaves vertical swipes to scroll the page).
+  const ray = new Raycaster();
+  const ndc = new Vector2();
+  const hitBox = new Box3();
+  const pad = opts.pad;
+  pad.style.touchAction = "pan-y";
+  let dragId: number | null = null;
+  let dragX = 0;
+  let dragT = 0;
+  let yaw = 0; // turn added by the visitor, eased toward `yawTo`
+  let yawTo = 0;
+  let yawVel = 0; // radians per second, carried on after release
+  const YAW_PER_PX = 0.012;
+  function onPiece(e: PointerEvent, exact: boolean) {
+    const r = host.getBoundingClientRect();
+    ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    rig.updateMatrixWorld(true);
+    hitBox.setFromObject(rig);
+    if (hitBox.isEmpty() || !ray.ray.intersectsBox(hitBox)) return false;
+    return !exact || ray.intersectObject(rig, true).length > 0;
+  }
+  const onDown = (e: PointerEvent) => {
+    if (e.button !== 0 || !onPiece(e, true)) return;
+    dragId = e.pointerId;
+    dragX = e.clientX;
+    dragT = performance.now();
+    yawVel = 0;
+    pad.setPointerCapture(e.pointerId);
+    pad.dataset.dragging = "true";
     loop();
   };
-  const onEnd = () => {
-    orbiting = false;
-    releasedAt = performance.now();
-    delete opts.pad.dataset.dragging;
+  const onMove = (e: PointerEvent) => {
+    if (dragId === null) {
+      if (e.pointerType === "mouse") pad.dataset.over = onPiece(e, false) ? "true" : "false";
+      return;
+    }
+    if (e.pointerId !== dragId) return;
+    const now = performance.now();
+    const d = (e.clientX - dragX) * YAW_PER_PX;
+    const dt = Math.max(1, now - dragT) / 1000;
+    yawTo += d;
+    yawVel = yawVel * 0.6 + (d / dt) * 0.4;
+    dragX = e.clientX;
+    dragT = now;
+    loop();
   };
-  controls.addEventListener("start", onStart);
-  controls.addEventListener("end", onEnd);
-  const sph = new Spherical();
-  const offset = new Vector3();
+  const onUp = (e: PointerEvent) => {
+    if (e.pointerId !== dragId) return;
+    dragId = null;
+    if (performance.now() - dragT > 80) yawVel = 0; // held still before letting go: no fling
+    yawVel = Math.max(-9, Math.min(9, yawVel));
+    delete pad.dataset.dragging;
+    loop();
+  };
+  pad.addEventListener("pointerdown", onDown);
+  pad.addEventListener("pointermove", onMove);
+  pad.addEventListener("pointerup", onUp);
+  pad.addEventListener("pointercancel", onUp);
 
-  // The CSS floor line follows the camera: project where the wall meets the floor.
+  // The CSS floor line: project where the wall meets the floor.
   const floorPt = new Vector3();
   let floorY = -1;
   function syncFloor() {
@@ -424,23 +483,6 @@ export async function mountArchScene(
       stageBox!.style.setProperty("--floor-y", `${y}px`);
     }
   }
-
-  // Pointer tilt of the piece, over the whole hero.
-  let tx = 0;
-  let ty = 0;
-  let px = 0;
-  let py = 0;
-  const onStageMove = (e: PointerEvent) => {
-    const r = host.getBoundingClientRect();
-    tx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (r.width * 1.2)));
-    ty = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (r.height * 1.2)));
-    loop();
-  };
-  const onStageLeave = () => {
-    tx = ty = 0;
-  };
-  opts.stage.addEventListener("pointermove", onStageMove);
-  opts.stage.addEventListener("pointerleave", onStageLeave);
 
   let visible = true;
   const io = new IntersectionObserver(
@@ -461,7 +503,6 @@ export async function mountArchScene(
   let raf = 0;
   let running = false;
   let last = performance.now();
-  let sp = 0;
   const start = performance.now();
   // Piece swap: `want` is the piece asked for; once loaded it becomes `next`. The current one slides out to the left
   // and shrinks, then the next one glides in from the right, spinning onto the platter.
@@ -493,24 +534,13 @@ export async function mountArchScene(
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     const t = (now - start) / 1000;
-    // Scroll progress through the hero: 0 at rest, 1 once it has scrolled away.
-    const r = opts.stage.getBoundingClientRect();
-    const target = Math.max(0, Math.min(1, (window.innerHeight * 0.25 - r.top) / (r.height * 0.9)));
-    sp += (target - sp) * Math.min(1, dt * 6);
-    px += (tx - px) * Math.min(1, dt * 4);
-    py += (ty - py) * Math.min(1, dt * 4);
-
-    // Drift back to the resting view a moment after the visitor lets go.
-    if (!orbiting && now - releasedAt > 2500) {
-      offset.copy(camera.position).sub(controls.target);
-      sph.setFromVector3(offset);
-      const k = Math.min(1, dt * 1.6);
-      sph.theta += (0 - sph.theta) * k;
-      sph.phi += (Math.PI / 2 - sph.phi) * k;
-      camera.position.copy(controls.target).add(offset.setFromSpherical(sph));
+    // The visitor's turn: eased toward where the drag put it, then coasting on and slowing after a fling.
+    if (dragId === null && yawVel !== 0) {
+      yawTo += yawVel * dt;
+      yawVel *= Math.exp(-dt * 3.2);
+      if (Math.abs(yawVel) < 0.02) yawVel = 0;
     }
-    controls.update();
-    syncFloor();
+    yaw += (yawTo - yaw) * Math.min(1, dt * 12);
 
     let slide = 0;
     let sc = 1;
@@ -526,6 +556,9 @@ export async function mountArchScene(
         rig.add(next.piece);
         cur = next.i;
         curScale = pieceScale(ARCH_PIECES[cur]!);
+        // A new piece comes in at the resting turn.
+        yaw = yawTo = 0;
+        yawVel = 0;
         next = null;
         phase = "in";
         swapT = 0;
@@ -538,12 +571,12 @@ export async function mountArchScene(
       spin = -(1 - e) * Math.PI * 1.5;
       if (swapT >= 1) phase = "rest";
     }
-    rig.scale.setScalar(Math.max(0.001, sc * curScale * (1 + sp * 0.18)));
-    rig.rotation.y = -1.05 + spin + Math.sin(t * 0.5) * 0.22 + sp * Math.PI * 1.25 + px * 0.55;
-    rig.rotation.x = 0.06 + Math.sin(t * 0.7) * 0.04 - sp * 0.35 + py * 0.3;
-    rig.rotation.z = Math.sin(t * 0.4) * 0.03;
+    rig.scale.setScalar(Math.max(0.001, sc * curScale));
+    rig.rotation.y = RIG_YAW + REST_YAW + yaw + spin;
+    rig.rotation.x = 0.04;
+    rig.rotation.z = 0;
     rig.position.x = slide;
-    rig.position.y = PIECE_Y + Math.sin(t * 1.1) * 0.035 + sp * 0.9;
+    rig.position.y = PIECE_Y + Math.sin(t * 1.1) * 0.03;
     if (platter) platter.rotation.y = t * 0.15;
     renderer.render(scene, camera);
     if (visible && !document.hidden) raf = requestAnimationFrame(frame);
@@ -570,13 +603,12 @@ export async function mountArchScene(
       ro.disconnect();
       io.disconnect();
       themeWatch.disconnect();
-      controls.removeEventListener("start", onStart);
-      controls.removeEventListener("end", onEnd);
-      controls.dispose();
+      pad.removeEventListener("pointerdown", onDown);
+      pad.removeEventListener("pointermove", onMove);
+      pad.removeEventListener("pointerup", onUp);
+      pad.removeEventListener("pointercancel", onUp);
       document.removeEventListener("visibilitychange", onVisibility);
       window.removeEventListener("scroll", onScroll);
-      opts.stage.removeEventListener("pointermove", onStageMove);
-      opts.stage.removeEventListener("pointerleave", onStageLeave);
       stageBox.style.removeProperty("--floor-y");
       rig.clear();
       for (const piece of loaded) scene.add(piece);
