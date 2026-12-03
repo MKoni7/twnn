@@ -472,36 +472,17 @@
   --wall-shade: oklch(0.19 0.01 60);
 }
 
-/* Hero arch: the niche, floor, drawn podium and the controls over them, coloured from these tokens so they work in
+/* Hero arch: the floor and the controls over the rendered set, coloured from these tokens so they work in
    both themes. */
 .hero-arch {
   --stage-label: color-mix(in oklch, var(--foreground) 62%, var(--background));
-  /* Niche: raised rim, shadowed recess. */
-  --niche-hi: oklch(0.965 0.01 85);
-  --niche-face: oklch(0.915 0.013 82);
-  --niche-lo: oklch(0.83 0.016 75);
+  /* Shadow under the preview cards. */
   --niche-shade: oklch(0.42 0.03 60 / 0.3);
-  --niche-lit: oklch(1 0 0 / 0.85);
-  --recess-top: oklch(0.84 0.014 78);
-  --recess: oklch(0.89 0.012 82);
-  --recess-glow: oklch(0.94 0.012 85);
-  --recess-shade: oklch(0.38 0.03 60 / 0.38);
   /* Floor. */
   --floor-far: oklch(0.86 0.014 78);
   --floor: oklch(0.905 0.012 82);
   --floor-near: oklch(0.935 0.01 85);
   --floor-crease: oklch(0.45 0.03 60 / 0.2);
-  /* Drawn podium (before the 3D scene). */
-  --metal: oklch(0.76 0.006 80);
-  --metal-hi: oklch(0.93 0.004 85);
-  --metal-dark: oklch(0.5 0.008 70);
-  --metal-top: oklch(0.85 0.006 80);
-  --metal-rim: oklch(0.95 0.004 85);
-  --disc: oklch(0.17 0.005 60);
-  --disc-hi: oklch(0.32 0.008 60);
-  --disc-dark: oklch(0.1 0.004 60);
-  --disc-rim: oklch(1 0 0 / 0.3);
-  --plinth-shadow: oklch(0.3 0.03 55 / 0.28);
   /* Nav brackets and preview cards. */
   --nav-gold: oklch(0.8 0.11 80);
   --nav-ink: oklch(0.3 0.012 60);
@@ -509,69 +490,37 @@
   --card-edge: oklch(1 0 0 / 0.6);
 }
 .dark .hero-arch {
-  --niche-hi: oklch(0.34 0.012 70);
-  --niche-face: oklch(0.27 0.012 65);
-  --niche-lo: oklch(0.19 0.01 60);
   --niche-shade: oklch(0 0 0 / 0.5);
-  --niche-lit: oklch(1 0 0 / 0.18);
-  --recess-top: oklch(0.17 0.01 60);
-  --recess: oklch(0.22 0.012 65);
-  --recess-glow: oklch(0.29 0.014 70);
-  --recess-shade: oklch(0 0 0 / 0.6);
   --floor-far: oklch(0.2 0.01 60);
   --floor: oklch(0.23 0.012 65);
   --floor-near: oklch(0.2 0.01 60);
   --floor-crease: oklch(0 0 0 / 0.4);
-  --metal: oklch(0.45 0.006 70);
-  --metal-hi: oklch(0.62 0.006 75);
-  --metal-dark: oklch(0.25 0.006 60);
-  --metal-top: oklch(0.5 0.006 70);
-  --metal-rim: oklch(0.6 0.006 75);
-  --plinth-shadow: oklch(0 0 0 / 0.5);
   --nav-ink: oklch(0.92 0.01 80);
   --card-glass: oklch(1 0 0 / 0.07);
   --card-edge: oklch(1 0 0 / 0.18);
 }
-/* Raised rim of the niche: lit on its upper left, shading to the lower right, casting a soft shadow on the wall. */
-.arch-niche {
-  background: linear-gradient(105deg, var(--niche-hi), var(--niche-face) 45%, var(--niche-lo));
-  box-shadow:
-    inset 2px 2px 1px var(--niche-lit),
-    inset -3px -2px 6px var(--niche-shade),
-    22px 26px 44px -20px var(--niche-shade),
-    -8px -6px 22px -10px var(--niche-lit);
+/* Studio set: one Blender render (scripts/blender/hero-stage.py) of the arched niche and the steel podium, lit by a
+   soft key from the top left. The flat wall and floor in it are transparent apart from their shadows, so it sits on
+   the CSS wall and floor. The box is the stage widened to [-25%, 125%] by [-2%, 108%]; the phone size loads on narrow
+   screens and the dark render under .dark. The store shell clips anything here that runs past the screen edge. */
+.stage-render {
+  background: url("/hero/stage-light.webp") center / 100% 100% no-repeat;
 }
-/* The recess: shadow under the top lip and down the left inner wall (the key light comes from the left, so the right
-   inner wall catches it), light pooling in the middle. */
-.arch-recess {
-  background:
-    radial-gradient(ellipse 65% 50% at 56% 52%, var(--recess-glow), transparent 75%),
-    linear-gradient(180deg, var(--recess-top), var(--recess) 35%);
-  box-shadow:
-    inset 0 26px 34px -16px var(--recess-shade),
-    inset 24px 0 36px -20px var(--recess-shade),
-    inset -10px 0 16px -10px var(--niche-lit),
-    inset 0 0 0 1px var(--niche-shade);
+.dark .stage-render {
+  background-image: url("/hero/stage-dark.webp");
 }
-/* A thin groove just inside the recess rim: a dark line with a lit edge below it. */
-.arch-track {
-  box-shadow:
-    inset 0 0 0 1px var(--niche-shade),
-    inset 1px 1.5px 0 1px var(--niche-lit);
-  mask-image: linear-gradient(180deg, #000 75%, transparent);
-}
-/* Polished diamond at the crown. */
-.arch-gem {
-  aspect-ratio: 1;
-  background: linear-gradient(135deg, var(--niche-lit), var(--niche-hi) 40%, var(--niche-lo) 60%, var(--niche-hi));
-  box-shadow:
-    0 0 0 1px var(--niche-shade),
-    4px 4px 8px -2px var(--niche-shade);
+@media (max-width: 40rem) {
+  .stage-render {
+    background-image: url("/hero/stage-light-sm.webp");
+  }
+  .dark .stage-render {
+    background-image: url("/hero/stage-dark-sm.webp");
+  }
 }
 /* Studio floor: meets the wall at a soft crease, a pool of light around the podium, and a faint shaft of light. */
 .stage-floor {
   background:
-    radial-gradient(ellipse 22% 45% at 50% 30%, var(--floor-near), transparent 70%),
+    radial-gradient(ellipse 34rem 45% at 50% 30%, var(--floor-near), transparent 70%),
     linear-gradient(115deg, transparent 56%, oklch(1 0 0 / 0.2) 62%, transparent 70%),
     linear-gradient(180deg, var(--floor-far), var(--floor) 22%, var(--floor-near) 60%, var(--page-bg));
 }
@@ -582,12 +531,6 @@
   bottom: 100%;
   height: 3rem;
   background: linear-gradient(180deg, transparent, var(--floor-crease));
-}
-.hero-stage .podium-still {
-  transition: opacity 700ms;
-}
-.hero-stage[data-live] .podium-still {
-  opacity: 0;
 }
 /* [ PREV ] / [ NEXT ]: monospace label in warm glowing brackets, chevron outside. */
 .arch-nav {

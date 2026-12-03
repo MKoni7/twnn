@@ -1,24 +1,19 @@
 import {
   ACESFilmicToneMapping,
   AmbientLight,
-  BoxGeometry,
   CanvasTexture,
-  CylinderGeometry,
   DirectionalLight,
   Group,
   HemisphereLight,
   Mesh,
   MeshBasicMaterial,
-  MeshPhysicalMaterial,
   MeshStandardMaterial,
   PerspectiveCamera,
   PlaneGeometry,
   PMREMGenerator,
-  PointLight,
   Scene,
   SRGBColorSpace,
   Texture,
-  TorusGeometry,
   Box3,
   Vector3,
   WebGLRenderer,
@@ -27,7 +22,6 @@ import {
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { ARCH_PIECES, type ArchPiece } from "./arch-pieces";
 
 /**
@@ -37,9 +31,9 @@ import { ARCH_PIECES, type ArchPiece } from "./arch-pieces";
  * Floats, tilts toward the pointer, turns when dragged and lifts as the hero scrolls away. Renders only while on
  * screen and the tab is visible.
  *
- * The piece floats over a layered metal podium (steel base with panel lines, dark grooved middle tier, black platter
- * that turns slowly). The arch, wall and floor are drawn in CSS behind the canvas; the podium and piece are fitted to
- * the stage's `.podium-slot` and `.piece-slot` boxes on every resize. Each piece is also rendered once to a small
+ * The piece floats over the podium of the Blender render behind the canvas (see scripts/blender/hero-stage.py), with a
+ * soft shadow on its platter. The piece and the shadow are fitted to the stage's `.piece-slot` and `.podium-slot`
+ * (the platter's top face) on every resize. Each piece is also rendered once to a small
  * transparent image for the preview cards (`onThumb`).
  */
 export type ArchScene = { show: (index: number) => void; dispose: () => void };
@@ -83,85 +77,6 @@ function shadowTexture(rgb: string, alpha: number) {
   return new CanvasTexture(c);
 }
 
-/**
- * Podium, one unit wide (x), standing on y = 0, front at z ≈ 0.31. Returns the group, the platter (which turns) and the
- * platter's top height.
- */
-function buildPodium() {
-  const steel = new MeshPhysicalMaterial({ color: 0xc4c0b8, metalness: 0.92, roughness: 0.44, clearcoat: 0.15, clearcoatRoughness: 0.5 });
-  const steelEdge = new MeshPhysicalMaterial({ color: 0xece8e0, metalness: 1, roughness: 0.16 });
-  const darkMetal = new MeshPhysicalMaterial({ color: 0x232326, metalness: 0.85, roughness: 0.3, clearcoat: 0.4, clearcoatRoughness: 0.2 });
-  const groove = new MeshStandardMaterial({ color: 0x0a0a0b, metalness: 0.5, roughness: 0.65 });
-  const obsidian = new MeshPhysicalMaterial({ color: 0x0a0a0c, metalness: 0.8, roughness: 0.14, clearcoat: 0.6, clearcoatRoughness: 0.08, envMapIntensity: 0.28 });
-  const tick = new MeshStandardMaterial({ color: 0x8a857c, metalness: 0.9, roughness: 0.3 });
-
-  const g = new Group();
-  const add = (m: Mesh, y: number, x = 0, z = 0) => {
-    m.position.set(x, y, z);
-    g.add(m);
-    return m;
-  };
-  // Base: two brushed-steel slabs with a dark recessed seam between them, a vertical panel line and a dark plinth foot.
-  const D = 0.62;
-  add(new Mesh(new BoxGeometry(0.96, 0.016, D - 0.04), groove), 0.008);
-  add(new Mesh(new RoundedBoxGeometry(1, 0.07, D, 4, 0.025), steel), 0.051);
-  add(new Mesh(new BoxGeometry(0.975, 0.011, D - 0.025), groove), 0.0915);
-  add(new Mesh(new RoundedBoxGeometry(1, 0.06, D, 4, 0.025), steel), 0.127);
-  const baseTop = 0.157;
-  for (const [x, y, h] of [
-    [-0.16, 0.051, 0.07],
-    [-0.16, 0.127, 0.06],
-    [0.21, 0.051, 0.07],
-  ] as const) {
-    add(new Mesh(new BoxGeometry(0.0045, h - 0.01, 0.004), groove), y, x, D / 2 + 0.0005);
-  }
-  // Middle tier: a thick dark-metal drum with grooves, lens-like notches and a bright bevel on its top edge.
-  const R = 0.37;
-  const H = 0.07;
-  add(new Mesh(new CylinderGeometry(R + 0.012, R + 0.02, 0.012, 128), steelEdge), baseTop + 0.006);
-  add(new Mesh(new CylinderGeometry(R, R + 0.006, H, 128), darkMetal), baseTop + 0.012 + H / 2);
-  for (const y of [0.3, 0.62]) {
-    const ring = add(new Mesh(new TorusGeometry(R + 0.004, 0.0035, 8, 160), groove), baseTop + 0.012 + H * y);
-    ring.rotation.x = Math.PI / 2;
-  }
-  const notchGeo = new BoxGeometry(0.035, H * 0.22, 0.012);
-  for (let k = 0; k < 28; k++) {
-    const a = (k / 28) * Math.PI * 2;
-    const n = add(new Mesh(notchGeo, groove), baseTop + 0.012 + H * 0.82, Math.sin(a) * R, Math.cos(a) * R);
-    n.rotation.y = a;
-  }
-  const drumTop = baseTop + 0.012 + H;
-  const bevel = add(new Mesh(new TorusGeometry(R - 0.004, 0.0065, 12, 160), steelEdge), drumTop);
-  bevel.rotation.x = Math.PI / 2;
-  // Top platter: thin obsidian disc with a fine steel rim and engraved ticks, so its slow turn reads.
-  const platter = new Group();
-  platter.position.y = drumTop + 0.004;
-  g.add(platter);
-  const P = 0.405;
-  const pt = new Mesh(new CylinderGeometry(P, P, 0.022, 160), obsidian);
-  pt.position.y = 0.011;
-  platter.add(pt);
-  const rim = new Mesh(new TorusGeometry(P, 0.004, 10, 180), steelEdge);
-  rim.rotation.x = Math.PI / 2;
-  rim.position.y = 0.022;
-  platter.add(rim);
-  const tickGeo = new BoxGeometry(0.0035, 0.002, 0.022);
-  for (let k = 0; k < 72; k++) {
-    const a = (k / 72) * Math.PI * 2;
-    const t = new Mesh(tickGeo, tick);
-    t.position.set(Math.sin(a) * (P - 0.03), 0.0225, Math.cos(a) * (P - 0.03));
-    t.rotation.y = a;
-    t.scale.z = k % 6 === 0 ? 1.8 : 1;
-    platter.add(t);
-  }
-  const inner = new Mesh(new TorusGeometry(P * 0.62, 0.0018, 6, 160), tick);
-  inner.rotation.x = Math.PI / 2;
-  inner.position.y = 0.0225;
-  platter.add(inner);
-
-  return { group: g, platter, top: platter.position.y + 0.023 };
-}
-
 export async function mountArchScene(
   host: HTMLElement,
   opts: { stage: HTMLElement; onReady: () => void; onThumb?: (index: number, url: string) => void },
@@ -178,28 +93,19 @@ export async function mountArchScene(
   scene.environment = envTexture;
   const camera = new PerspectiveCamera(30, 1, 0.1, 100);
   camera.position.set(0, 0, 11);
-  // Three-point light: warm key from the top left, a cooler rim from the back right, a warm bounce from below, and a
-  // small warm point near the podium's foot for glints on its metal edges.
+  // Three-point light matching the render: warm key from the top left, a cooler rim from the back right, a warm
+  // bounce from below.
   const key = new DirectionalLight(0xffe2bd, 1.7);
   key.position.set(-4, 5, 6);
   const rim = new DirectionalLight(0xdde7ff, 1.2);
   rim.position.set(4, 3, -5);
   const bounce = new HemisphereLight(0xfff6ea, 0xc9a77a, 0.45);
-  const glint = new PointLight(0xffd9a8, 5, 6, 2);
-  scene.add(key, rim, bounce, glint, new AmbientLight(0xfff1df, 0.15));
+  scene.add(key, rim, bounce, new AmbientLight(0xfff1df, 0.15));
 
-  // Soft contact shadows: the podium on the floor, the piece on the platter.
-  const footMap = shadowTexture("40,28,16", 0.6);
-  const foot = new Mesh(new PlaneGeometry(1.5, 1), new MeshBasicMaterial({ map: footMap, transparent: true, depthWrite: false }));
-  foot.rotation.x = -Math.PI / 2;
-  foot.position.y = 0.001;
+  // Soft shadow of the piece on the platter: an ellipse facing the camera, squashed to the platter's perspective.
   const shadowMap = shadowTexture("0,0,0", 0.7);
   const shadow = new Mesh(new PlaneGeometry(1, 1), new MeshBasicMaterial({ map: shadowMap, transparent: true, depthWrite: false }));
-  shadow.rotation.x = -Math.PI / 2;
-
-  const podium = buildPodium();
-  podium.group.add(foot);
-  scene.add(podium.group, shadow);
+  scene.add(shadow);
 
   /** World position (on the z = 0 plane) and size of a stage element, from the host's layout. */
   const VIEW_H = 2 * 11 * Math.tan((15 * Math.PI) / 180);
@@ -218,7 +124,6 @@ export async function mountArchScene(
   }
   let pieceY = 0;
   let pieceS = 1;
-  let platterY = -2;
 
   // Thumbnails: each piece rendered once, small and transparent, through the same renderer.
   const thumbScene = new Scene();
@@ -302,24 +207,17 @@ export async function mountArchScene(
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    const ps = place(opts.stage.querySelector(".podium-slot"));
-    if (ps) {
-      // Pushed back by half its depth, so its front face lies on the z = 0 plane the slot maps to.
-      const s = ps.w;
-      podium.group.scale.setScalar(s);
-      podium.group.position.set(ps.x, ps.y - ps.h / 2, -s * 0.31);
-      platterY = podium.group.position.y + podium.top * s;
-      glint.position.set(ps.x - s * 0.42, platterY - s * 0.05, s * 0.5);
-      glint.distance = s * 2.2;
-    }
     const pc = place(opts.stage.querySelector(".piece-slot"));
     if (pc) {
       // Pieces are fitted at up to 3.7 units on their largest side; fit them inside the slot.
       pieceS = Math.min(pc.w, pc.h) / 3.5;
       pieceY = pc.y;
       rig.position.x = pc.x;
-      shadow.position.set(pc.x, platterY + 0.003, podium.group.position.z);
-      shadow.scale.set(pc.w * 0.55, pc.w * 0.32, 1);
+    }
+    const ps = place(opts.stage.querySelector(".podium-slot"));
+    if (ps) {
+      shadow.position.set(ps.x, ps.y, 0);
+      shadow.scale.set(ps.w * 0.62, ps.h * 0.6, 1);
     }
     loop();
   };
@@ -450,7 +348,6 @@ export async function mountArchScene(
     rig.rotation.z = Math.sin(t * 0.4) * 0.03;
     const bob = Math.sin(t * 1.1);
     rig.position.y = pieceY + bob * 0.06 + sp * 1.1;
-    podium.platter.rotation.y = t * 0.12;
     (shadow.material as MeshBasicMaterial).opacity = Math.max(0, (0.75 - sp * 1.2 - bob * 0.12) * Math.min(1, sc));
     renderer.render(scene, camera);
     if (visible && !document.hidden) raf = requestAnimationFrame(frame);
@@ -496,7 +393,6 @@ export async function mountArchScene(
           }
         }
       });
-      footMap.dispose();
       shadowMap.dispose();
       envTexture.dispose();
       pmrem.dispose();

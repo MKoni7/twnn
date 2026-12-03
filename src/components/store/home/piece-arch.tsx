@@ -24,8 +24,8 @@ function webglAvailable() {
  * scene fades in over the still. Live, the pieces take turns (every few seconds, or with the arrows). A failed load
  * just leaves the still in place.
  *
- * The arch is a niche set into the wall, drawn in CSS with the floor running out to both sides; the 3D scene adds the
- * metal podium and the piece. Live, [ PREV ] / [ NEXT ] sit either side of the piece and three preview cards (the
+ * The niche and the podium are one Blender render over the CSS wall and floor; the 3D scene adds the piece and its
+ * shadow on the platter. Live, [ PREV ] / [ NEXT ] sit either side of the piece and three preview cards (the
  * pieces before, now and after) sit over the podium; swiping the cards changes the piece too.
  */
 export function PieceArch({ stageId }: { stageId: string }) {
@@ -134,52 +134,15 @@ export function PieceArch({ stageId }: { stageId: string }) {
       onFocus={() => setHeld(true)}
       onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setHeld(false)}
     >
-      {/* Studio set, all decorative: the floor running out to both edges of the page, an arched niche set into the
-          wall (raised rim, shadowed recess, a thin inner track, a diamond at the crown) and, until the 3D scene is
-          live, a drawn podium. The live scene draws its own podium over the slot. */}
+      {/* Studio set, all decorative: the floor running out to both edges of the page and the Blender render of the
+          arched niche and the steel podium (its shadows fall on the CSS wall and floor). The slots mark where the
+          render's platter top and the piece sit, for the 3D scene; the numbers come from the render script. */}
       <div className="hero-stage relative aspect-[4/5.2]" data-live={live || undefined}>
-        <div aria-hidden className="stage-floor absolute top-[85%] -bottom-16 left-1/2 z-[-1] w-screen -translate-x-1/2" />
-        <div aria-hidden className="arch-niche absolute inset-x-[12%] top-[1.5%] bottom-[8%] rounded-t-full">
-          <div className="arch-recess absolute inset-x-[6.5%] top-[4.2%] bottom-0 rounded-t-full">
-            <div className="arch-track absolute inset-x-[3.5%] top-[2.2%] bottom-0 rounded-t-full" />
-          </div>
-          <span className="arch-gem absolute top-0 left-1/2 w-[5.5%] -translate-x-1/2 -translate-y-1/2 rotate-45" />
-        </div>
+        <div aria-hidden className="stage-floor absolute top-[94.5%] -bottom-16 -inset-x-[100vw] z-[-1]" />
+        {/* Wider than the stage; the store shell clips what runs past the screen edge. */}
+        <div aria-hidden className="stage-render absolute -inset-x-1/4 -top-[2%] -bottom-[8%]" />
         <div aria-hidden className="piece-slot absolute inset-x-[11%] top-[11%] bottom-[37%]" />
-        <div aria-hidden className="podium-slot absolute inset-x-[2%] bottom-[1%] h-[14%]">
-          <svg viewBox="0 0 100 26" preserveAspectRatio="none" className="podium-still absolute inset-0 size-full overflow-visible">
-            <defs>
-              <linearGradient id="pd-steel" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0" stopColor="var(--metal-dark)" />
-                <stop offset="0.22" stopColor="var(--metal-hi)" />
-                <stop offset="0.5" stopColor="var(--metal)" />
-                <stop offset="0.8" stopColor="var(--metal-hi)" />
-                <stop offset="1" stopColor="var(--metal-dark)" />
-              </linearGradient>
-              <linearGradient id="pd-drum" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0" stopColor="var(--disc-dark)" />
-                <stop offset="0.3" stopColor="var(--disc-hi)" />
-                <stop offset="1" stopColor="var(--disc-dark)" />
-              </linearGradient>
-              <radialGradient id="pd-top" cx="0.42" cy="0.3" r="0.75">
-                <stop offset="0" stopColor="var(--disc-hi)" />
-                <stop offset="1" stopColor="var(--disc)" />
-              </radialGradient>
-            </defs>
-            <ellipse cx="50" cy="26" rx="56" ry="3.5" fill="var(--plinth-shadow)" />
-            {/* Steel base, seen from a little above: top face, two front slabs and a dark seam. */}
-            <path d="M3 11.5 L97 11.5 L99 13 L99 25 Q99 26 97 26 L3 26 Q1 26 1 25 L1 13 Z" fill="url(#pd-steel)" />
-            <path d="M6 7 L94 7 L99 11.6 L1 11.6 Z" fill="var(--metal-top)" />
-            <rect x="1" y="18.2" width="98" height="1" fill="var(--disc-dark)" />
-            <rect x="33.5" y="12" width="0.35" height="13.5" fill="var(--disc-dark)" opacity="0.7" />
-            {/* Dark drum and black platter. */}
-            <path d="M14 6.5 v3 a36 3.2 0 0 0 72 0 v-3 Z" fill="url(#pd-drum)" />
-            <ellipse cx="50" cy="6.5" rx="38" ry="3.6" fill="var(--metal-rim)" opacity="0.6" />
-            <path d="M11 5.2 v1.2 a39 3.6 0 0 0 78 0 v-1.2 Z" fill="var(--disc-dark)" />
-            <ellipse cx="50" cy="5.2" rx="39" ry="3.6" fill="url(#pd-top)" />
-            <ellipse cx="50" cy="5.2" rx="39" ry="3.6" fill="none" stroke="var(--disc-rim)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-          </svg>
-        </div>
+        <div aria-hidden className="podium-slot absolute inset-x-[13.7%] top-[78.95%] bottom-[9.57%]" />
       </div>
       {/* Still render of the sneaker, shown until the live scene takes over. */}
       <div aria-hidden className="pointer-events-none absolute inset-x-0 top-[9%] bottom-[29%]">

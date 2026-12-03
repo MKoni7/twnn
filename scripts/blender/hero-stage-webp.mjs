@@ -1,0 +1,36 @@
+// Turns the Blender renders (stage-light.png, stage-dark.png in the given folder) into public/hero/*.webp,
+// full size and a phone size. Usage: node scripts/blender/hero-stage-webp.mjs <render dir>
+import path from "node:path";
+import sharp from "sharp";
+
+const dir = process.argv[2];
+if (!dir) throw new Error("Pass the folder holding stage-light.png and stage-dark.png");
+const out = path.join(import.meta.dirname, "..", "..", "public", "hero");
+const FLOOR = 16; // the shadow catchers leave a faint tint over the whole wall: alpha up to this is cleared
+const EDGE = 0.07; // and the shadows fade out over this share of each edge, so the box never shows
+
+/** Clears the faint wall tint and fades the edges of the render's alpha. */
+async function clean(file) {
+  const { data, info } = await sharp(file).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const { width: w, height: h } = info;
+  const ramp = (t) => Math.min(1, Math.max(0, t / EDGE));
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4 + 3;
+      const a = data[i];
+      if (a === 255) continue;
+      const fade = Math.min(ramp(x / w), ramp(1 - x / w), ramp(y / h), ramp(1 - y / h));
+      data[i] = Math.round(Math.max(0, (a - FLOOR) / (255 - FLOOR)) * 255 * fade);
+    }
+  }
+  return sharp(data, { raw: { width: w, height: h, channels: 4 } });
+}
+
+for (const theme of ["light", "dark"]) {
+  const src = await (await clean(path.join(dir, `stage-${theme}.png`))).png().toBuffer();
+  for (const [suffix, width] of [["", 1500], ["-sm", 800]]) {
+    const file = path.join(out, `stage-${theme}${suffix}.webp`);
+    const info = await sharp(src).resize(width).webp({ quality: 82, alphaQuality: 90, effort: 6 }).toFile(file);
+    console.log(path.relative(process.cwd(), file), info.width, "x", info.height, Math.round(info.size / 1024), "KB");
+  }
+}
