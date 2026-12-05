@@ -63,9 +63,11 @@ const STAGE_H = 2.6;
 const STAGE_TOP = 2.52;
 /** Platter centre (front of the wall) and where the piece floats, from the render script. */
 const PLATTER_Z = WALL_Z + 0.66;
-const PIECE_Y = 1.25;
+const PIECE_Y = 1.5;
 /** World size of a piece: its `fit` scaled, capped so a long piece (the sneaker) never reaches back into the wall. */
 const pieceScale = (p: ArchPiece) => Math.min(p.fit * 0.44, 1.2) / p.fit;
+/** Tallest a piece may stand on screen, so a tall piece (the jacket) clears the thumbnail strip below it. */
+const MAX_PIECE_H = 1.0;
 const NICHE = { w: 1.18, h: 2.35, back: WALL_Z - 0.34 };
 /** Bump when the files in public/hero change, so browsers fetch the new set instead of a cached one. */
 const ASSET_V = 5;
@@ -332,7 +334,8 @@ export async function mountArchScene(
     turn.position.sub(b.getCenter(new Vector3()));
     const piece = new Group();
     piece.add(turn);
-    piece.scale.setScalar(p.fit / Math.max(size.x, size.y, size.z));
+    const fitK = p.fit / Math.max(size.x, size.y, size.z);
+    piece.scale.setScalar(fitK * Math.min(1, MAX_PIECE_H / (size.y * fitK * pieceScale(p))));
     turn.traverse((o) => {
       if (!(o instanceof Mesh)) return;
       o.castShadow = true;
