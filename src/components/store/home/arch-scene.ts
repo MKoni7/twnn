@@ -37,7 +37,7 @@ import { ARCH_PIECES, type ArchPiece } from "./arch-pieces";
  * Home hero 3D set. The niche and podium come from Blender (scripts/blender/hero-stage.py exports public/hero/set.glb
  * and bakes its light into public/hero/bake-*.webp). The plaster parts draw unlit from their baked textures; the
  * shadows the set casts on the wall and floor are baked too, as black-with-alpha planes over the CSS wall and floor.
- * The podium (brushed aluminium plinth, smoked-glass core, charcoal turntable with a metal trim) is lit live, and
+ * The podium (brushed pewter plinth with a metal lip, flush smoked-glass bay, charcoal turntable) is lit live, and
  * only the turntable turns.
  *
  * The pieces (meshopt GLBs listed in arch-pieces.ts) float over the platter, cast a real shadow on it and on the back
@@ -61,17 +61,22 @@ const DIST = CAM_Z - WALL_Z;
 const STAGE_H = 2.6;
 const STAGE_TOP = 2.52;
 /** Platter centre (front of the wall) and top, and where the piece floats, from the render script. */
-const PLATTER_Z = WALL_Z + 0.62;
-const PLATTER_TOP = 0.45;
-const PIECE_Y = 1.32;
+const PLATTER_Z = WALL_Z + 0.66;
+const PLATTER_TOP = 0.38;
+const PIECE_Y = 1.25;
 /** World size of a piece: its `fit` scaled, capped so a long piece (the sneaker) never reaches back into the wall. */
 const pieceScale = (p: ArchPiece) => Math.min(p.fit * 0.44, 1.2) / p.fit;
-const NICHE = { w: 1.18, h: 2.35, back: WALL_Z - 0.31 };
+const NICHE = { w: 1.18, h: 2.35, back: WALL_Z - 0.34 };
 const BAKED = ["niche", "frame", "step", "track", "keystone"] as const;
-/** Fine tint on the baked plaster (linear), so its lit face sits on the CSS wall colour of each theme. */
-const PLASTER_TINT: Record<"light" | "dark", [number, number, number]> = { light: [0.84, 0.82, 0.78], dark: [0.36, 0.35, 0.36] };
+/** Tint on the baked plaster (linear): the moulding's lit face sits just above the CSS wall colour (#D4CEC1), and
+ * the recess (niche and its back rim) reads as the darker stone (#BEB7AA). */
+const PLASTER_TINT: Record<"light" | "dark", { face: [number, number, number]; recess: [number, number, number] }> = {
+  light: { face: [0.76, 0.75, 0.73], recess: [0.61, 0.6, 0.585] },
+  dark: { face: [0.36, 0.35, 0.36], recess: [0.36, 0.35, 0.36] },
+};
+const plasterTint = (name: string, t: "light" | "dark") => PLASTER_TINT[t][name === "niche" || name === "track" ? "recess" : "face"];
 /** Light levels per theme: the dark wall wants dimmer metal and a softer key. */
-const LIGHT = { light: { env: 0.8, key: 2.4, fill: 0.55 }, dark: { env: 0.35, key: 1.3, fill: 0.25 } };
+const LIGHT = { light: { env: 0.6, key: 2.2, fill: 0.5 }, dark: { env: 0.35, key: 1.3, fill: 0.25 } };
 /** Resting turn of the piece: a slight three-quarter view (about 18 degrees). */
 const REST_YAW = 0.31;
 /** The rig's base yaw: each piece's own `yaw` in arch-pieces.ts already faces it to the camera through this. */
@@ -150,7 +155,7 @@ export async function mountArchScene(
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = 0.92;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = PCFShadowMap;
 
@@ -165,9 +170,9 @@ export async function mountArchScene(
 
   // Warm-white key from the upper left (the same position as the baked key in hero-stage.py; casts the piece's soft
   // shadow down-right onto the platter), a faint rim from the back right for the edges of the piece and the podium, and
-  // a warm, slightly lowered fill (#DFD8CA).
-  const key = new DirectionalLight(0xfff7eb, 2.4);
-  key.position.set(-4.5, 6.5, 5.5);
+  // a warm taupe fill (#CFC8BA).
+  const key = new DirectionalLight(0xfff6e8, 2.2);
+  key.position.set(-5, 7, 5);
   key.target.position.set(0, PLATTER_TOP, PLATTER_Z);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
@@ -177,8 +182,8 @@ export async function mountArchScene(
   Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 1.8, bottom: -1.4, near: 4, far: 17 });
   const rim = new DirectionalLight(0xf3eee4, 0.9);
   rim.position.set(3, 3, WALL_Z - 1.5);
-  const fill = new HemisphereLight(0xdfd8ca, 0xb8a98f, 0.55);
-  scene.add(key, key.target, rim, fill, new AmbientLight(0xdfd8ca, 0.14));
+  const fill = new HemisphereLight(0xcfc8ba, 0xa89b84, 0.5);
+  scene.add(key, key.target, rim, fill, new AmbientLight(0xcfc8ba, 0.12));
 
   // ---- the set ----
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -202,15 +207,15 @@ export async function mountArchScene(
   const textures: Texture[] = [wallShadow, floorShadow, ...plaster];
   const plasterMats = new Map<string, MeshBasicMaterial>();
   const metal = {
-    // Brushed satin aluminium wings: the grain runs across the plinth.
-    // Brushed satin-silver / anodised aluminium wings, with crisp highlights along the top chamfer.
-    base: new MeshPhysicalMaterial({ color: 0xc5c2bb, metalness: 0.88, roughness: 0.24, envMapIntensity: 0.5 }),
-    // Smoked-glass shell: semi-translucent, so the dark metal core behind it shows depth and curved reflections.
-    drum: new MeshPhysicalMaterial({ color: 0x16181b, metalness: 0, roughness: 0.06, transmission: 0.55, opacity: 0.85, transparent: true, ior: 1.52, thickness: 0.4, envMapIntensity: 1.1 }),
-    core: new MeshPhysicalMaterial({ color: 0x2a2b2d, metalness: 0.9, roughness: 0.3, envMapIntensity: 0.6 }),
-    bright: new MeshPhysicalMaterial({ color: 0xd6d3cc, metalness: 1, roughness: 0.2 }),
-    // Satin charcoal turntable.
-    platter: new MeshPhysicalMaterial({ color: 0x1a1b1d, metalness: 0.15, roughness: 0.35, envMapIntensity: 0.3 }),
+    // Darker brushed pewter / warm gunmetal plinth.
+    base: new MeshPhysicalMaterial({ color: 0x8f8b83, metalness: 0.85, roughness: 0.28, envMapIntensity: 0.5 }),
+    // Smoked glass in the flush front bay, over a dark backing wall.
+    drum: new MeshPhysicalMaterial({ color: 0x141618, metalness: 0, roughness: 0.08, transmission: 0.45, ior: 1.5, thickness: 0.4, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.4 }),
+    core: new MeshPhysicalMaterial({ color: 0x0e0f10, metalness: 0.3, roughness: 0.45, envMapIntensity: 0.3 }),
+    // The thin metal lip along the plinth's bottom edge.
+    bright: new MeshPhysicalMaterial({ color: 0xa8a49c, metalness: 0.9, roughness: 0.22 }),
+    // Matte charcoal turntable.
+    platter: new MeshPhysicalMaterial({ color: 0x18191b, metalness: 0.15, roughness: 0.35, envMapIntensity: 0.3 }),
   };
   const sheen = platterSheen();
   metal.platter.roughnessMap = sheen;
@@ -225,7 +230,7 @@ export async function mountArchScene(
       o.renderOrder = -1;
     } else if ((BAKED as readonly string[]).includes(name)) {
       const m = new MeshBasicMaterial({ map: plaster[BAKED.indexOf(name as (typeof BAKED)[number])], toneMapped: false });
-      m.color.setRGB(...PLASTER_TINT[theme()]);
+      m.color.setRGB(...plasterTint(name, theme()));
       plasterMats.set(name, m);
       o.material = m;
     } else {
@@ -235,7 +240,7 @@ export async function mountArchScene(
         : name === "drum_core" ? metal.core
         : name === "platter" ? metal.platter
         : metal.bright;
-      o.receiveShadow = name === "platter" || name === "base" || name === "platter_rim";
+      o.receiveShadow = name === "platter" || name === "base";
       if (name === "platter") platter = o;
     }
     old.dispose();
@@ -275,7 +280,7 @@ export async function mountArchScene(
       const m = plasterMats.get(n);
       if (m) {
         m.map = maps[i]!;
-        m.color.setRGB(...PLASTER_TINT[t]);
+        m.color.setRGB(...plasterTint(n, t));
         m.needsUpdate = true;
       }
     });

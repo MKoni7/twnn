@@ -1,8 +1,8 @@
-"""Home hero studio set, built in Blender: a tall, slim arched niche set into the wall in matte limestone plaster
-(a stepped moulding: an outer chamfered frame and an inner chamfered reveal, a deep recess with a thin back rim, a
-faceted lozenge keystone at the crown) and a two-tier podium in front of it (a low plinth with rounded vertical
-corners in brushed aluminium, a smoked-glass shell over a dark metal core, set into a recess at its front centre, a wide charcoal
-turntable disc with a thin metal trim on top).
+"""Home hero studio set, built in Blender: a tall, slim arched niche set into the wall in warm taupe matte plaster
+(#D4CEC1, the wall's own colour; a slim two-step bevelled moulding, a 35 cm recess in a darker stone #BEB7AA with a
+thin back rim, a sharp faceted diamond keystone straddling the peak) and a podium in front of it (a low plinth with
+rounded vertical corners in dark brushed pewter #8F8B83 with a thin metal lip at the floor, a smoked-glass bay over a
+dark backing wall cut flush into its front centre, a narrower charcoal turntable disc seated 2 cm proud on its deck).
 
 Two modes, same geometry and light (warm-white key from the top left, warm ambient fill, a faint rim):
 
@@ -55,18 +55,22 @@ BOX_L, BOX_R, BOX_T, BOX_B = -0.25, 1.25, -0.02, 1.12
 CAM = Vector((0, -6.5, 1.2))
 
 # Niche: outer frame step, inner reveal step, then the opening and the recess behind it.
-ARCH_OUT_W, ARCH_OUT_H = 1.44, 2.47
-STEP_W, STEP_H = 1.30, 2.405
+# A slim two-step moulding: a 4.5 cm outer step and a 3.5 cm inner one around the same opening.
+ARCH_OUT_W, ARCH_OUT_H = 1.34, 2.43
+STEP_W, STEP_H = 1.25, 2.385
 ARCH_IN_W, ARCH_IN_H = 1.18, 2.35
-RECESS_D = 0.32
+RECESS_D = 0.35
 TRACK_W, TRACK_H = 1.08, 2.29
-KEY_Z = ARCH_OUT_H - 0.035  # centre of the keystone
+KEY_Z = ARCH_OUT_H - 0.012  # centre of the keystone: it straddles the peak and stands above the top curve
 # Podium.
-PY = -0.62  # centre of the plinth, in front of the wall
-BASE_W, BASE_D, BASE_H, BASE_R = 2.0, 0.94, 0.36, 0.14
-DRUM_R, DRUM_X, DRUM_Y = 0.5, 0.0, PY - 0.2
-PLATTER_R = 0.76
-PLATTER_TOP = BASE_H + 0.05
+PY = -0.66  # centre of the plinth, in front of the wall
+BASE_W, BASE_D, BASE_H, BASE_R = 1.7, 1.2, 0.36, 0.12
+BASE_FRONT = PY - BASE_D / 2
+# Glass bay: a cylinder set back behind the front face and cut off flush with it, so nothing bulges past the front.
+DRUM_R, DRUM_X, DRUM_Y = 0.38, 0.0, BASE_FRONT + 0.14
+# Charcoal turntable: narrower than the deck, seated on it and raised 2 cm, so the pewter top shows around it.
+PLATTER_R = 0.5
+PLATTER_TOP = BASE_H + 0.02
 
 # Extents of the shadow planes exported for the live scene.
 WALL_X, WALL_TOP = 1.75, 2.9
@@ -110,23 +114,24 @@ def principled(name, color, rough, metal=0.0, coat=0.0, aniso=0.0, bump=0.0, spe
     return m
 
 
-# Matte limestone plaster (#DFD9CD, roughness 0.82, specular 0.25); the recess a touch deeper in tone.
-PLASTER = {"light": ((223, 217, 205), (214, 208, 196)), "dark": ((36, 33, 30), (32, 30, 27))}
+# Warm taupe limestone plaster (#D4CEC1, roughness 0.85, not metallic) for the wall, floor and moulding alike; the
+# recess a darker stone (#BEB7AA).
+PLASTER = {"light": ((212, 206, 193), (190, 183, 170)), "dark": ((36, 33, 30), (29, 27, 24))}
 M = {
-    "plaster": principled("plaster", srgb(*PLASTER[THEME][0]), 0.82, bump=0.05, spec=0.25),
+    "plaster": principled("plaster", srgb(*PLASTER[THEME][0]), 0.85, bump=0.05, spec=0.25),
     "plaster_back": principled("plaster_back", srgb(*PLASTER[THEME][1]), 0.85, bump=0.05, spec=0.25),
-    # Brushed satin-silver / anodised aluminium (#C5C2BB) for the plinth wings.
-    "steel": principled("steel", srgb(197, 194, 187), 0.24, metal=0.88, aniso=0.6),
-    "steel_bright": principled("steel_bright", srgb(214, 211, 204), 0.2, metal=1.0),
-    # Smoked-glass shell (#16181B) over a dark recessed metal core, so the core shows depth through the glass.
-    "glass": principled("glass", srgb(22, 24, 27), 0.06, spec=0.5),
-    "core": principled("core", srgb(42, 43, 45), 0.3, metal=0.9, aniso=0.4),
-    "platter": principled("platter", srgb(26, 27, 29), 0.35, metal=0.2, spec=0.4),
+    # Darker brushed pewter / warm gunmetal (#8F8B83) for the plinth, the grain running across it.
+    "steel": principled("steel", srgb(143, 139, 131), 0.28, metal=0.85, aniso=0.7),
+    "steel_bright": principled("steel_bright", srgb(168, 164, 156), 0.22, metal=0.9),
+    # Smoked glass (#141618) over a dark backing wall.
+    "glass": principled("glass", srgb(20, 22, 24), 0.08, spec=0.5),
+    "core": principled("core", srgb(14, 15, 16), 0.45, metal=0.3),
+    "platter": principled("platter", srgb(24, 25, 27), 0.35, metal=0.2, spec=0.4),
     "white": principled("white", (0.8, 0.8, 0.8), 0.9),
 }
 _g = M["glass"].node_tree.nodes["Principled BSDF"]
-_g.inputs["Transmission Weight"].default_value = 0.55
-_g.inputs["IOR"].default_value = 1.52
+_g.inputs["Transmission Weight"].default_value = 0.45
+_g.inputs["IOR"].default_value = 1.5
 
 
 def select_only(ob):
@@ -295,15 +300,15 @@ bpy.ops.object.transform_apply(location=True, scale=True)
 floor.data.materials.append(M["white"])
 
 niche()
-# Stepped moulding: the outer frame stands 4.5 cm off the wall, the inner reveal 2 cm, both chamfered.
-horseshoe("frame", ARCH_OUT_W, ARCH_OUT_H, STEP_W - 0.01, STEP_H - 0.005, 0.016, 0.014, -0.0, "plaster", chamfer=True)
-horseshoe("step", STEP_W + 0.005, STEP_H + 0.003, ARCH_IN_W - 0.02, ARCH_IN_H - 0.01, 0.006, 0.008, 0.0, "plaster", chamfer=True)
+# Slim stepped moulding: the outer step stands 4 cm off the wall, the inner one 2 cm, both with 45-degree bevels.
+horseshoe("frame", ARCH_OUT_W, ARCH_OUT_H, STEP_W - 0.01, STEP_H - 0.005, 0.012, 0.008, -0.0, "plaster", chamfer=True)
+horseshoe("step", STEP_W + 0.005, STEP_H + 0.003, ARCH_IN_W - 0.02, ARCH_IN_H - 0.01, 0.005, 0.005, 0.0, "plaster", chamfer=True)
 horseshoe("track", TRACK_W + 0.02, TRACK_H + 0.01, TRACK_W - 0.02, TRACK_H - 0.01, 0.002, 0.008, RECESS_D, "plaster_back")
 
 # Keystone: a sharp faceted lozenge (an elongated octahedron with a flat face toward the camera) at the crown.
 me = bpy.data.meshes.new("keystone")
 bm = bmesh.new()
-KW, KH, KD, KF = 0.07, 0.1, 0.045, 0.45  # half width, half height, depth off the frame, share of the flat face
+KW, KH, KD, KF = 0.055, 0.085, 0.05, 0.3  # half width, half height, depth off the frame, share of the flat face
 ring = [(0, KH), (KW, 0), (0, -KH), (-KW, 0)]
 back = [bm.verts.new((x, 0.0, z)) for x, z in ring]
 front = [bm.verts.new((x * KF, -KD, z * KF)) for x, z in ring]
@@ -316,7 +321,7 @@ bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 bm.to_mesh(me)
 bm.free()
 key = bpy.data.objects.new("keystone", me)
-key.location = (0, -0.044, KEY_Z)
+key.location = (0, -0.04, KEY_Z)
 key.data.materials.append(M["plaster"])
 col.objects.link(key)
 select_only(key)
@@ -351,7 +356,8 @@ bm.free()
 base = bpy.data.objects.new("base", me)
 col.objects.link(base)
 base.data.materials.append(M["steel"])
-bpy.ops.mesh.primitive_cylinder_add(vertices=128, radius=DRUM_R + 0.012, depth=BASE_H * 3, location=(DRUM_X, DRUM_Y, 0))
+# The bay: the same cylinder (a hair wider) cut out of the plinth's front centre.
+bpy.ops.mesh.primitive_cylinder_add(vertices=128, radius=DRUM_R + 0.008, depth=BASE_H * 3, location=(DRUM_X, DRUM_Y, 0))
 cut = bpy.context.active_object
 m = base.modifiers.new("recess", "BOOLEAN")
 m.operation = "DIFFERENCE"
@@ -366,13 +372,47 @@ finish(base, 35)
 bpy.data.objects.remove(cut)
 base.data.materials.clear()
 base.data.materials.append(M["steel"])
-cyl("drum_foot", DRUM_R + 0.006, 0, 0.02, "steel_bright", x=DRUM_X, y=DRUM_Y, bevel=0.006)
-cyl("drum_core", DRUM_R - 0.07, 0.02, BASE_H - 0.02, "core", x=DRUM_X, y=DRUM_Y + 0.02, bevel=0.006)
-cyl("drum", DRUM_R, 0.02, BASE_H - 0.02, "glass", x=DRUM_X, y=DRUM_Y, bevel=0.01)
-cyl("platter_rim", PLATTER_R + 0.015, BASE_H, 0.016, "steel_bright", y=PY, bevel=0.006)
-cyl("platter", PLATTER_R, BASE_H + 0.016, PLATTER_TOP - BASE_H - 0.016, "platter", y=PY, bevel=0.01)
 
-SET = ["niche", "frame", "step", "track", "keystone", "base", "drum_foot", "drum_core", "drum", "platter_rim", "platter"]
+
+def flush_front(ob):
+    """Cuts a part off at the plinth's front plane, so it sits flush with the front face."""
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, BASE_FRONT - 1, BASE_H / 2))
+    c = bpy.context.active_object
+    c.scale = (4, 2, 4)
+    m = ob.modifiers.new("flush", "BOOLEAN")
+    m.operation = "DIFFERENCE"
+    m.solver = "EXACT"
+    m.object = c
+    finish(ob, 30)
+    bpy.data.objects.remove(c)
+    return ob
+
+
+# A thin continuous metal lip along the bottom edge, standing 4 mm proud of the plinth.
+me = bpy.data.meshes.new("base_lip")
+bm = bmesh.new()
+rr = rounded_rect(BASE_W + 0.008, BASE_D + 0.008, BASE_R + 0.004, PY)
+lo = [bm.verts.new((x, y, 0)) for x, y in rr]
+hi = [bm.verts.new((x, y, 0.016)) for x, y in rr]
+for i in range(len(rr)):
+    j = (i + 1) % len(rr)
+    bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+bm.faces.new(list(reversed(lo)))
+bm.faces.new(hi)
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+bm.to_mesh(me)
+bm.free()
+lip = bpy.data.objects.new("base_lip", me)
+col.objects.link(lip)
+lip.data.materials.append(M["steel_bright"])
+lip.modifiers.new("bevel", "BEVEL").width = 0.003
+finish(lip, 35)
+# The dark backing wall inside the bay, then the smoked glass filling it, both cut flush with the front plane.
+flush_front(cyl("drum_core", DRUM_R - 0.09, 0.016, BASE_H - 0.03, "core", x=DRUM_X, y=DRUM_Y + 0.05))
+flush_front(cyl("drum", DRUM_R, 0.016, BASE_H - 0.02, "glass", x=DRUM_X, y=DRUM_Y, bevel=0.008))
+cyl("platter", PLATTER_R, BASE_H, PLATTER_TOP - BASE_H, "platter", y=PY, bevel=0.006)
+
+SET = ["niche", "frame", "step", "track", "keystone", "base", "base_lip", "drum_core", "drum", "platter"]
 
 # ---------- light ----------
 world = bpy.data.worlds.new("world")
@@ -398,11 +438,11 @@ def area(name, loc, target, size, energy, color):
     col.objects.link(ob)
 
 
-# Warm-white key (#FFF7EB) from the upper left (the live key's three.js position (-4.5, 6.5, 5.5) in Blender axes), so the
+# Warm-white key (#FFF6E8) from the upper left (the live key's three.js position (-5, 7, 5) in Blender axes), so the
 # left inner wall of the recess falls into a soft shadow, the right inner bevel and the keystone's left facets catch it;
-# a broad warm fill (#E6E0D3) and a soft top light; a faint rim for the metal edges.
-area("key", (-4.5, -7.5, 6.5), (0.2, 0, 0.9), 2.6, 2300, srgb(255, 247, 235))
-area("fill", (4.5, -3.5, 1.8), (0, 0, 0.8), 5.0, 85, srgb(223, 216, 202))
+# a broad warm fill (#CFC8BA) and a soft top light; a faint rim for the metal edges.
+area("key", (-5.0, -7.0, 7.0), (0.2, 0, 0.9), 2.6, 2300, srgb(255, 246, 232))
+area("fill", (4.5, -3.5, 1.8), (0, 0, 0.8), 5.0, 75, srgb(207, 200, 186))
 area("top", (0.4, -1.6, 4.4), (0, -0.5, 0), 2.6, 70, srgb(255, 247, 235))
 area("rim", (3.2, 1.5, 3.4), (0, -0.6, 0.6), 1.2, 90, srgb(240, 236, 228))
 
@@ -457,6 +497,7 @@ if MODE == "render":
     cy.use_denoising = True
     scene.view_settings.view_transform = "AgX"
     scene.view_settings.look = "AgX - Base Contrast"
+    scene.view_settings.exposure = float(arg("--exposure", "-0.55"))
     # The catchers still show in reflections: give them the wall's plaster so the metal reflects the room.
     for ob in (wall, floor):
         ob.data.materials[0] = M["plaster"]
@@ -468,7 +509,7 @@ if MODE == "render":
         "floorLine": stage_pct((0, 0, 0))[1],
         "platterTop": stage_pct((0, PY, PLATTER_TOP)),
         "platterFront": stage_pct((0, PY - PLATTER_R, PLATTER_TOP)),
-        "drumFrontBottom": stage_pct((DRUM_X, DRUM_Y - DRUM_R, 0)),
+        "drumFrontBottom": stage_pct((DRUM_X, BASE_FRONT, 0)),
         "keystoneTop": stage_pct((0, -0.09, KEY_Z + 0.1)),
     }
     print("STAGE_JSON " + json.dumps(info))
@@ -573,7 +614,7 @@ for n in SH:
 
 # Plaster parts, per theme: full light, scaled so the frame's face matches the CSS wall colour of that theme.
 cy.samples = 512
-TARGET = {"light": (226, 220, 208), "dark": (46, 41, 37)}
+TARGET = {"light": (212, 206, 193), "dark": (46, 41, 37)}
 for theme in ("light", "dark"):
     M["plaster"].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*srgb(*PLASTER[theme][0]), 1)
     M["plaster_back"].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*srgb(*PLASTER[theme][1]), 1)

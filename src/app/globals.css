@@ -437,16 +437,16 @@
    lit from the top left with a faint shaft of light falling right. Tokens are re-pointed inside it so text, borders,
    inputs and the embossed logo keep their contrast on the wall (muted text about 6:1). */
 .hero-backdrop {
-  /* Warm sand / oatmeal wall, the same tone as the baked plaster of the arch. */
-  --background: #e3ddd1;
+  /* Warm taupe limestone wall, the same tone as the baked plaster of the arch and the floor. */
+  --background: #d4cec1;
   --muted-foreground: oklch(0.42 0.015 60);
   --border: oklch(0.78 0.015 75);
   --input: oklch(0.74 0.015 75);
   --card: oklch(0.97 0.008 80 / 0.55);
   --logo-face: var(--background);
   --page-bg: oklch(0.985 0.006 75);
-  --wall-light: #e9e4d9;
-  --wall-shade: #d6cfc1;
+  --wall-light: #dcd6ca;
+  --wall-shade: #c9c2b5;
 }
 .hero-backdrop::before {
   content: "";
@@ -480,10 +480,11 @@
   /* Shadow under the preview cards. */
   --niche-shade: oklch(0.42 0.03 60 / 0.3);
   /* Floor. */
-  --floor-far: #d6d0c3;
-  --floor: #ddd7ca;
-  --floor-near: #e2dccf;
-  --floor-crease: oklch(0.45 0.03 60 / 0.2);
+  /* Seamless cyclorama: the floor starts in the wall's own colour, so there is no line where they meet. */
+  --floor-far: #d4cec1;
+  --floor: #d6d0c4;
+  --floor-near: #dbd5c9;
+  --floor-crease: transparent;
   /* Nav brackets and preview cards. */
   --nav-gold: oklch(0.8 0.07 82);
   --nav-ink: oklch(0.3 0.012 60);
@@ -518,12 +519,20 @@
     background-image: url("/hero/stage-dark-sm.webp");
   }
 }
-/* Studio floor: meets the wall at a soft crease, a pool of light around the podium, and a faint shaft of light. */
+/* Studio floor: a seamless cyclorama, fading in from the wall with no line where they meet, a pool of light around
+   the podium, and a faint shaft of light. */
 .stage-floor {
   background:
-    radial-gradient(ellipse 34rem 45% at 50% 30%, var(--floor-near), transparent 70%),
+    radial-gradient(ellipse 34rem 45% at 50% 45%, color-mix(in srgb, var(--floor-near) 60%, transparent), transparent 70%),
     linear-gradient(115deg, transparent 56%, oklch(1 0 0 / 0.2) 62%, transparent 70%),
-    linear-gradient(180deg, var(--floor-far), var(--floor) 22%, var(--floor-near) 60%, var(--page-bg));
+    linear-gradient(
+      in srgb 180deg,
+      color-mix(in srgb, var(--floor-far) 0%, transparent),
+      color-mix(in srgb, var(--floor-far) 60%, transparent) 25%,
+      var(--floor) 50%,
+      var(--floor-near) 70%,
+      var(--page-bg)
+    );
 }
 .stage-floor::before {
   content: "";
