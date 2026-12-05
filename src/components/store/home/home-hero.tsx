@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/store/skeleton";
 import { cn } from "@/lib/utils";
 import { listFeaturedProducts } from "@/server/public";
 import { BrandLogo } from "@/components/store/brand-logo";
+import { MagneticLink } from "./magnetic-link";
 import { PieceArch } from "./piece-arch";
 
 const STAGE_ID = "home-stage";
@@ -120,16 +121,16 @@ export function HomeHero() {
         <Suspense fallback={<PicksSkeleton />}>
           <Picks />
         </Suspense>
-        <Link
+        <MagneticLink
           href="/shop"
           className={cn(
             buttonVariants({ size: "lg" }),
-            "group mt-5 h-11 bg-brand px-5 text-brand-foreground shadow-md shadow-brand/25 hover:bg-brand/90",
+            "group mt-5 h-11 bg-brand px-5 text-brand-foreground shadow-md shadow-brand/25 will-change-transform hover:bg-brand/90 hover:shadow-lg hover:shadow-brand/30",
           )}
         >
           Browse the shop
           <ArrowRight aria-hidden className="size-4 transition-transform group-hover:translate-x-0.5" />
-        </Link>
+        </MagneticLink>
       </section>
     </div>
   );
