@@ -23,7 +23,6 @@ const DOORS = [
 
 /** Vertical rhythm between home sections (also used by the loading skeletons so nothing jumps). */
 const SECTION = "mt-16 sm:mt-20";
-const TILE = "min-h-24 rounded-lg";
 
 /** Section header link: the arrow keeps it reading as a link without hover; the underline grows on hover/focus. */
 function SectionLink({ href, children }: { href: string; children: string }) {
@@ -41,6 +40,12 @@ function SectionLink({ href, children }: { href: string; children: string }) {
   );
 }
 
+/** Studio stills for the top-level categories (public/categories/<slug>.webp, cut on the tile colour). */
+const CATEGORY_STILLS = new Set(["tops", "bottoms", "shoes", "accessories", "bags"]);
+/** Tile colour the stills were shot on: the image edges disappear into it. Fixed in both themes. */
+const STILL_BG = "bg-[#C7BEB1]";
+const TILE = "aspect-[416/362] rounded-2xl";
+
 async function Categories() {
   const categories = (await listCategories()).filter((c) => c.parentId === null);
   if (categories.length === 0) return null;
@@ -56,14 +61,31 @@ async function Categories() {
               href={`/shop/${c.slug}`}
               className={cn(
                 TILE,
-                "group press flex h-full flex-col justify-between gap-3 border border-border bg-card p-4 text-base font-medium tracking-tight outline-none hover:border-brand hover:bg-accent hover:shadow-md hover:shadow-foreground/5 focus-visible:ring-3 focus-visible:ring-ring/60 motion-safe:hover:-translate-y-0.5",
+                STILL_BG,
+                "group press relative block overflow-hidden text-[#24211D] outline-none hover:shadow-md hover:shadow-foreground/10 focus-visible:ring-3 focus-visible:ring-ring/60 motion-safe:hover:-translate-y-0.5",
               )}
             >
+              {CATEGORY_STILLS.has(c.slug) && (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- small static still; next/image adds nothing here */}
+                  <img
+                    src={`/categories/${c.slug}.webp`}
+                    alt=""
+                    width={416}
+                    height={362}
+                    loading="lazy"
+                    decoding="async"
+                    draggable={false}
+                    className="absolute inset-0 size-full object-cover transition-transform duration-(--motion-slow) ease-out-soft motion-safe:group-hover:scale-[1.03]"
+                  />
+                </>
+              )}
               <ArrowUpRight
                 aria-hidden
-                className="size-4 self-end text-muted-foreground transition-[translate,color] duration-(--motion-base) ease-out-soft group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:text-brand group-focus-visible:translate-x-0.5 group-focus-visible:-translate-y-0.5 group-focus-visible:text-brand"
+                strokeWidth={1.5}
+                className="absolute top-[7%] right-[6%] size-5 transition-[translate] duration-(--motion-base) ease-out-soft group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-focus-visible:translate-x-0.5 group-focus-visible:-translate-y-0.5"
               />
-              <span>{c.name}</span>
+              <span className="absolute bottom-[6%] left-[6%] text-sm sm:text-base">{c.name}</span>
             </Link>
           </li>
         ))}
