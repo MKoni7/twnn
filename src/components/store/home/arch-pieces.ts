@@ -18,6 +18,9 @@ export type ArchPiece = {
   dropEmissive?: boolean;
   /** Fabric finish in place of the model's own metal/roughness maps; `mono` flattens its colours to dark grey. */
   fabric?: { roughness: number; metalness: number; mono?: boolean };
+  /** Room-reflection fill on the piece (default 0.65). Higher on black garments, so seams, zips and the hood's
+   * shape read instead of a flat silhouette; it lifts the piece only, never the set. */
+  env?: number;
   credit: { title: string; author: string; url: string; changed?: string };
 };
 
@@ -45,6 +48,7 @@ export const ARCH_PIECES: readonly ArchPiece[] = [
     fit: 2.9,
     // Satin-matte quilted nylon, its chest badge dark.
     fabric: { roughness: 0.46, metalness: 0.05, mono: true },
+    env: 0.9,
     credit: {
       title: "Canada Goose Winter Jacket",
       author: "maxsbond.work",
@@ -55,8 +59,9 @@ export const ARCH_PIECES: readonly ArchPiece[] = [
     id: "fleece",
     category: "Tracksuits",
     model: "/models/tech-fleece.glb",
-    yaw: 1.05,
+    yaw: 1.36,
     fit: 2.8,
+    env: 1.35,
     credit: {
       title: "Nike Tech Fleece Full Zip Hoodie",
       author: "PROXY",
@@ -67,7 +72,7 @@ export const ARCH_PIECES: readonly ArchPiece[] = [
     id: "duffel",
     category: "Bags",
     model: "/models/lingot-duffel.glb",
-    yaw: 0.85,
+    yaw: 1.16,
     fit: 3.4,
     credit: {
       title: "Bag Dinor Lingot 50",

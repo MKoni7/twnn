@@ -21,6 +21,7 @@ import {
   Shape,
   ShapeGeometry,
   ShadowMaterial,
+  SpotLight,
   SRGBColorSpace,
   Texture,
   Vector3,
@@ -79,7 +80,7 @@ const PLASTER_ENV = 0;
 /** Strength of the soft shadows the set casts on the CSS wall and floor. */
 const SHADOW = { light: 0.22, dark: 0.4 };
 /** Light levels per theme: the dark wall wants dimmer metal and a softer key. */
-const LIGHT = { light: { env: 1, key: 1.2, fill: 0.45 }, dark: { env: 0.18, key: 0.9, fill: 0.3 } };
+const LIGHT = { light: { env: 1, key: 1.2, fill: 0.45, rim: 1 }, dark: { env: 0.18, key: 0.9, fill: 0.3, rim: 0.8 } };
 /** Resting turn of the piece: a slight three-quarter view (about 18 degrees). */
 const REST_YAW = 0.31;
 /** The rig's base yaw: each piece's own `yaw` in arch-pieces.ts already faces it to the camera through this. */
@@ -188,6 +189,13 @@ export async function mountArchScene(
   Object.assign(key.shadow.camera, { left: -3.2, right: 3.2, top: 3, bottom: -3, near: 3, far: 20 });
   const fill = new AmbientLight(0xcfc8ba, LIGHT.light.fill);
   scene.add(key, key.target, fill);
+  // Rim light from behind and above the piece (to its right), a tight cone on the piece only: it traces the edge of a
+  // black garment (hood, shoulders, sleeves) against the wall. No shadow, so the wall does not block it, and lighting
+  // from behind leaves the wall's front and the plaster as calibrated against the still.
+  const rim = new SpotLight(0xfff8ee, LIGHT.light.rim, 0, 0.15, 0.6, 0);
+  rim.position.set(2.5, PIECE_Y + 4.5, PLATTER_Z - 3.5);
+  rim.target.position.set(0, PIECE_Y, PLATTER_Z);
+  scene.add(rim, rim.target);
 
   // ---- the set ----
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -261,6 +269,7 @@ export async function mountArchScene(
     scene.environmentIntensity = LIGHT[t].env;
     key.intensity = LIGHT[t].key;
     fill.intensity = LIGHT[t].fill;
+    rim.intensity = LIGHT[t].rim;
   }
   setLights(theme());
 
@@ -340,7 +349,7 @@ export async function mountArchScene(
       if (!(o instanceof Mesh)) return;
       o.castShadow = true;
       // Grounded studio contrast: less room reflection than the default.
-      if (o.material instanceof MeshStandardMaterial) o.material.envMapIntensity = 0.65;
+      if (o.material instanceof MeshStandardMaterial) o.material.envMapIntensity = p.env ?? 0.65;
       if (o.material instanceof MeshStandardMaterial && p.fabric) {
         const m = o.material;
         m.roughness = p.fabric.roughness;

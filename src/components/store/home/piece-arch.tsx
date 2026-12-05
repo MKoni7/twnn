@@ -142,7 +142,7 @@ export function PieceArch({ stageId }: { stageId: string }) {
           (niche and podium, their shadows falling on the CSS wall and floor), shown until the live 3D set takes over.
           The live scene moves the floor line with its camera through --floor-y. */}
       <div className="hero-stage group/stage relative aspect-[4/5.2]" data-live={live || undefined}>
-        <div aria-hidden className="stage-floor absolute top-(--floor-y,96.9%) -bottom-16 -inset-x-[100vw] z-[-1]" />
+        <div aria-hidden className="stage-floor absolute top-(--floor-y,96.9%) -bottom-28 -inset-x-[100vw] z-[-1]" />
         {/* Wider than the stage; the store shell clips what runs past the screen edge. */}
         <div aria-hidden className="stage-render absolute -inset-x-1/4 -top-[2%] -bottom-[12%] transition-opacity duration-700 group-data-live/stage:opacity-0" />
       </div>

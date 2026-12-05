@@ -460,6 +460,8 @@
     radial-gradient(ellipse 50% 55% at 18% 15%, var(--wall-light), transparent 75%),
     radial-gradient(ellipse 60% 70% at 95% 90%, var(--wall-shade), transparent 70%),
     linear-gradient(180deg, var(--background) 82%, var(--page-bg));
+  /* Every layer fades out at the bottom (the radial shade would otherwise stop in a hard line above the band). */
+  mask-image: linear-gradient(180deg, #000 calc(100% - 14rem), transparent);
   pointer-events: none;
 }
 .dark .hero-backdrop {
@@ -471,6 +473,23 @@
   --page-bg: oklch(0.145 0 0);
   --wall-light: oklch(0.3 0.014 70);
   --wall-shade: oklch(0.19 0.01 60);
+}
+
+/* Home page frame: wider than the store's 72rem column, so the hero and the sections below use a wide screen.
+   Applied to the header, main and footer columns (`.page-frame`) only when the page holds the home stage. */
+body:has(#home-stage) .page-frame {
+  max-width: 1720px;
+  padding-inline: 1.5rem;
+}
+@media (min-width: 48rem) {
+  body:has(#home-stage) .page-frame {
+    padding-inline: 2.5rem;
+  }
+}
+@media (min-width: 80rem) {
+  body:has(#home-stage) .page-frame {
+    padding-inline: 4rem;
+  }
 }
 
 /* Hero arch: the floor and the controls over the rendered set, coloured from these tokens so they work in
@@ -533,6 +552,10 @@
       var(--floor-near) 70%,
       var(--page-bg)
     );
+}
+/* Fades in from the wall and out into the page, so neither end of the strip draws a line across the screen. */
+.stage-floor {
+  mask-image: linear-gradient(180deg, transparent, #000 35%, #000 55%, transparent);
 }
 .stage-floor::before {
   content: "";

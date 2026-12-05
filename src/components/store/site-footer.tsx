@@ -9,7 +9,7 @@ const linkClass =
 export function SiteFooter() {
   return (
     <footer className="mt-24 border-t border-border">
-      <div className="mx-auto grid w-full max-w-6xl gap-8 px-4 py-10 text-sm sm:grid-cols-3">
+      <div className="page-frame mx-auto grid w-full max-w-6xl gap-8 px-4 py-10 text-sm sm:grid-cols-3">
         <div className="space-y-2">
           <p className="font-semibold tracking-tight">{BRAND_NAME}</p>
           <p className="max-w-xs text-muted-foreground">
@@ -36,7 +36,7 @@ export function SiteFooter() {
         </nav>
       </div>
       {/* CC BY 4.0 attribution for the home page's 3D models. */}
-      <p className="mx-auto w-full max-w-6xl px-4 pb-6 text-[0.7rem] leading-relaxed text-muted-foreground">
+      <p className="page-frame mx-auto w-full max-w-6xl px-4 pb-6 text-[0.7rem] leading-relaxed text-muted-foreground">
         3D models:{" "}
         {ARCH_PIECES.map((p, i) => (
           <span key={p.id}>

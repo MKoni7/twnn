@@ -15,7 +15,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <SiteHeader />
-      <main id="main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 pt-8 outline-none">
+      <main id="main" tabIndex={-1} className="page-frame mx-auto w-full max-w-6xl flex-1 px-4 pt-8 outline-none">
         {children}
       </main>
       <SiteFooter />

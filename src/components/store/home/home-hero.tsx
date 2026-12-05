@@ -68,16 +68,16 @@ export function HomeHero() {
   return (
     <div
       id={STAGE_ID}
-      className="hero-backdrop relative isolate grid gap-x-10 gap-y-10 pt-4 [grid-template-areas:'arch'_'ask'_'shop'] sm:pt-8 sm:[grid-template-areas:'arch_arch'_'ask_shop'] sm:grid-cols-2 lg:grid-cols-[1fr_minmax(0,26rem)_1fr] xl:grid-cols-[1fr_minmax(0,30rem)_1fr] lg:gap-x-8 xl:gap-x-10 lg:items-center lg:[grid-template-areas:'ask_arch_shop'] lg:pt-12"
+      className="hero-backdrop relative isolate grid gap-x-10 gap-y-10 pt-4 [grid-template-areas:'arch'_'ask'_'shop'] sm:pt-8 sm:[grid-template-areas:'arch_arch'_'ask_shop'] sm:grid-cols-2 lg:grid-cols-[1fr_minmax(0,26rem)_1fr] xl:grid-cols-[minmax(0,1.05fr)_minmax(0,1.15fr)_minmax(0,0.95fr)] lg:gap-x-8 xl:gap-x-10 2xl:gap-x-16 lg:items-center lg:[grid-template-areas:'ask_arch_shop'] lg:pt-12"
     >
       <section aria-labelledby="hero-heading" className="stagger [grid-area:ask]">
-        <h1 id="hero-heading" className="animate-enter text-4xl leading-[1.05] font-semibold tracking-tight text-balance sm:text-5xl">
+        <h1 id="hero-heading" className="animate-enter text-4xl leading-[1.05] font-semibold tracking-tight text-balance sm:text-5xl 2xl:text-6xl min-[1800px]:text-[4.25rem]">
           Clothes, shoes and bags, <span className="text-brand">at real prices.</span>
         </h1>
-        <p className="animate-enter mt-4 max-w-md text-pretty text-muted-foreground">
+        <p className="animate-enter mt-4 max-w-md text-pretty text-muted-foreground 2xl:max-w-lg 2xl:text-lg">
           Pieces sourced in China for buyers in Canada. Every price is an estimate in CAD, confirmed before you pay.
         </p>
-        <form action="/shop" role="search" aria-label="Search the catalogue" className="animate-enter mt-6 flex gap-2">
+        <form action="/shop" role="search" aria-label="Search the catalogue" className="animate-enter mt-6 flex max-w-xl gap-2">
           <label className="flex h-11 min-w-0 flex-1 items-center gap-2 rounded-md border border-input bg-card px-3 focus-within:ring-3 focus-within:ring-ring/60">
             <Search aria-hidden className="size-4 shrink-0 text-muted-foreground" />
             <span className="sr-only">Search the catalogue</span>
@@ -114,8 +114,8 @@ export function HomeHero() {
       </div>
 
       <section aria-labelledby="picks-heading" className="[grid-area:shop]">
-        <BrandLogo id="hero-logo" title={null} className="logo-emboss mb-6 hidden w-56 lg:block xl:w-64" />
-        <h2 id="picks-heading" className="text-2xl font-semibold tracking-tight text-balance">
+        <BrandLogo id="hero-logo" title={null} className="logo-emboss mb-6 hidden w-56 lg:block xl:w-64 2xl:w-80" />
+        <h2 id="picks-heading" className="text-2xl font-semibold tracking-tight text-balance 2xl:text-3xl">
           Just added, <span className="text-brand">ready to quote.</span>
         </h2>
         <Suspense fallback={<PicksSkeleton />}>

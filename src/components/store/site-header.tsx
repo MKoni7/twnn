@@ -27,7 +27,7 @@ export function SiteHeader() {
   return (
     // Sticky and translucent where backdrop-filter works (solid otherwise); a shadow fades in once the page scrolls.
     <header className="header-scroll-shadow sticky top-0 z-40 border-b border-border bg-background supports-[backdrop-filter]:bg-background/85 supports-[backdrop-filter]:backdrop-blur-md">
-      <div className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4">
+      <div className="page-frame mx-auto flex h-16 w-full max-w-6xl items-center justify-between gap-4 px-4">
         <Link
           href="/"
           aria-label={BRAND_NAME}
