@@ -417,6 +417,18 @@
   --logo-rim: oklch(1 0 0 / 0.35);
   --logo-shade: oklch(0 0 0 / 0.9);
 }
+/* Raised plaster relief of the mark (home hero): wall-coloured face, light from the upper left. */
+.logo-relief {
+  --relief-face: var(--background);
+  --relief-hi: rgb(255 255 255 / 0.65);
+  --relief-lo: rgb(155 146 130 / 0.45);
+  --relief-drop: rgb(155 146 130 / 0.45);
+}
+.dark .logo-relief {
+  --relief-hi: rgb(255 255 255 / 0.14);
+  --relief-lo: rgb(0 0 0 / 0.5);
+  --relief-drop: rgb(0 0 0 / 0.6);
+}
 
 /* Home hero arch: a warm foil rim around the sneaker stage. */
 /* Home band: the quote promises scrolling past; static (and wrapped) under reduced motion. */

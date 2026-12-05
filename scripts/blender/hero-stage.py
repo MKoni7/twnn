@@ -1,7 +1,7 @@
 """Home hero studio set, built in Blender: a tall, slim arched niche set into the wall in matte limestone plaster
 (a stepped moulding: an outer chamfered frame and an inner chamfered reveal, a deep recess with a thin back rim, a
 faceted lozenge keystone at the crown) and a two-tier podium in front of it (a low plinth with rounded vertical
-corners in brushed aluminium, a smoked-glass cylinder set into a recess at its front centre, a wide charcoal
+corners in brushed aluminium, a smoked-glass shell over a dark metal core, set into a recess at its front centre, a wide charcoal
 turntable disc with a thin metal trim on top).
 
 Two modes, same geometry and light (warm-white key from the top left, warm ambient fill, a faint rim):
@@ -115,15 +115,18 @@ PLASTER = {"light": ((223, 217, 205), (214, 208, 196)), "dark": ((36, 33, 30), (
 M = {
     "plaster": principled("plaster", srgb(*PLASTER[THEME][0]), 0.82, bump=0.05, spec=0.25),
     "plaster_back": principled("plaster_back", srgb(*PLASTER[THEME][1]), 0.85, bump=0.05, spec=0.25),
-    "steel": principled("steel", srgb(184, 181, 174), 0.28, metal=0.88, aniso=0.6),
+    # Brushed satin-silver / anodised aluminium (#C5C2BB) for the plinth wings.
+    "steel": principled("steel", srgb(197, 194, 187), 0.24, metal=0.88, aniso=0.6),
     "steel_bright": principled("steel_bright", srgb(214, 211, 204), 0.2, metal=1.0),
-    "glass": principled("glass", srgb(20, 21, 23), 0.08, spec=0.5),
+    # Smoked-glass shell (#16181B) over a dark recessed metal core, so the core shows depth through the glass.
+    "glass": principled("glass", srgb(22, 24, 27), 0.06, spec=0.5),
+    "core": principled("core", srgb(42, 43, 45), 0.3, metal=0.9, aniso=0.4),
     "platter": principled("platter", srgb(26, 27, 29), 0.35, metal=0.2, spec=0.4),
     "white": principled("white", (0.8, 0.8, 0.8), 0.9),
 }
 _g = M["glass"].node_tree.nodes["Principled BSDF"]
-_g.inputs["Transmission Weight"].default_value = 0.45
-_g.inputs["IOR"].default_value = 1.5
+_g.inputs["Transmission Weight"].default_value = 0.55
+_g.inputs["IOR"].default_value = 1.52
 
 
 def select_only(ob):
@@ -364,11 +367,12 @@ bpy.data.objects.remove(cut)
 base.data.materials.clear()
 base.data.materials.append(M["steel"])
 cyl("drum_foot", DRUM_R + 0.006, 0, 0.02, "steel_bright", x=DRUM_X, y=DRUM_Y, bevel=0.006)
+cyl("drum_core", DRUM_R - 0.07, 0.02, BASE_H - 0.02, "core", x=DRUM_X, y=DRUM_Y + 0.02, bevel=0.006)
 cyl("drum", DRUM_R, 0.02, BASE_H - 0.02, "glass", x=DRUM_X, y=DRUM_Y, bevel=0.01)
 cyl("platter_rim", PLATTER_R + 0.015, BASE_H, 0.016, "steel_bright", y=PY, bevel=0.006)
 cyl("platter", PLATTER_R, BASE_H + 0.016, PLATTER_TOP - BASE_H - 0.016, "platter", y=PY, bevel=0.01)
 
-SET = ["niche", "frame", "step", "track", "keystone", "base", "drum_foot", "drum", "platter_rim", "platter"]
+SET = ["niche", "frame", "step", "track", "keystone", "base", "drum_foot", "drum_core", "drum", "platter_rim", "platter"]
 
 # ---------- light ----------
 world = bpy.data.worlds.new("world")
@@ -394,10 +398,11 @@ def area(name, loc, target, size, energy, color):
     col.objects.link(ob)
 
 
-# Warm-white key (#FFF7EB) from the top left, so the shadows fall right inside the recess and behind the podium;
+# Warm-white key (#FFF7EB) from the upper left (the live key's three.js position (-4.5, 6.5, 5.5) in Blender axes), so the
+# left inner wall of the recess falls into a soft shadow, the right inner bevel and the keystone's left facets catch it;
 # a broad warm fill (#E6E0D3) and a soft top light; a faint rim for the metal edges.
-area("key", (-4.2, -3.6, 4.4), (0.2, 0, 0.9), 2.4, 950, srgb(255, 247, 235))
-area("fill", (4.5, -3.5, 1.8), (0, 0, 0.8), 5.0, 110, srgb(230, 224, 211))
+area("key", (-4.5, -7.5, 6.5), (0.2, 0, 0.9), 2.6, 2300, srgb(255, 247, 235))
+area("fill", (4.5, -3.5, 1.8), (0, 0, 0.8), 5.0, 85, srgb(223, 216, 202))
 area("top", (0.4, -1.6, 4.4), (0, -0.5, 0), 2.6, 70, srgb(255, 247, 235))
 area("rim", (3.2, 1.5, 3.4), (0, -0.6, 0.6), 1.2, 90, srgb(240, 236, 228))
 

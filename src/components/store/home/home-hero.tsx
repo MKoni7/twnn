@@ -113,7 +113,7 @@ export function HomeHero() {
       </div>
 
       <section aria-labelledby="picks-heading" className="[grid-area:shop]">
-        <BrandLogo id="hero-logo" title={null} className="logo-emboss mb-6 hidden w-56 lg:block xl:w-64" />
+        <BrandLogo id="hero-logo" title={null} relief className="logo-relief mb-6 hidden w-56 lg:block xl:w-64" />
         <h2 id="picks-heading" className="text-2xl font-semibold tracking-tight text-balance">
           Just added, <span className="text-brand">ready to quote.</span>
         </h2>

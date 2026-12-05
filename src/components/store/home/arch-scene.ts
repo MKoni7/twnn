@@ -71,7 +71,7 @@ const BAKED = ["niche", "frame", "step", "track", "keystone"] as const;
 /** Fine tint on the baked plaster (linear), so its lit face sits on the CSS wall colour of each theme. */
 const PLASTER_TINT: Record<"light" | "dark", [number, number, number]> = { light: [0.84, 0.82, 0.78], dark: [0.36, 0.35, 0.36] };
 /** Light levels per theme: the dark wall wants dimmer metal and a softer key. */
-const LIGHT = { light: { env: 0.8, key: 2.4, fill: 0.7 }, dark: { env: 0.35, key: 1.3, fill: 0.25 } };
+const LIGHT = { light: { env: 0.8, key: 2.4, fill: 0.55 }, dark: { env: 0.35, key: 1.3, fill: 0.25 } };
 /** Resting turn of the piece: a slight three-quarter view (about 18 degrees). */
 const REST_YAW = 0.31;
 /** The rig's base yaw: each piece's own `yaw` in arch-pieces.ts already faces it to the camera through this. */
@@ -163,21 +163,22 @@ export async function mountArchScene(
   const camera = new PerspectiveCamera(35, 1, 0.1, 60);
   camera.position.set(0, CAM_Y, CAM_Z);
 
-  // Warm-white key from the top left (casts the piece's soft shadow to the right), a faint rim from the back right for
-  // the edges of the piece and the podium, and a warm ambient fill (#E6E0D3).
+  // Warm-white key from the upper left (the same position as the baked key in hero-stage.py; casts the piece's soft
+  // shadow down-right onto the platter), a faint rim from the back right for the edges of the piece and the podium, and
+  // a warm, slightly lowered fill (#DFD8CA).
   const key = new DirectionalLight(0xfff7eb, 2.4);
-  key.position.set(-2.6, 4.6, PLATTER_Z + 3.2);
+  key.position.set(-4.5, 6.5, 5.5);
   key.target.position.set(0, PLATTER_TOP, PLATTER_Z);
   key.castShadow = true;
   key.shadow.mapSize.set(1024, 1024);
   key.shadow.radius = 8;
   key.shadow.bias = -0.0006;
   key.shadow.normalBias = 0.02;
-  Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 1.8, bottom: -1.2, near: 1, far: 14 });
+  Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 1.8, bottom: -1.4, near: 4, far: 17 });
   const rim = new DirectionalLight(0xf3eee4, 0.9);
   rim.position.set(3, 3, WALL_Z - 1.5);
-  const fill = new HemisphereLight(0xe6e0d3, 0xb8a98f, 0.7);
-  scene.add(key, key.target, rim, fill, new AmbientLight(0xe6e0d3, 0.18));
+  const fill = new HemisphereLight(0xdfd8ca, 0xb8a98f, 0.55);
+  scene.add(key, key.target, rim, fill, new AmbientLight(0xdfd8ca, 0.14));
 
   // ---- the set ----
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
@@ -202,9 +203,11 @@ export async function mountArchScene(
   const plasterMats = new Map<string, MeshBasicMaterial>();
   const metal = {
     // Brushed satin aluminium wings: the grain runs across the plinth.
-    base: new MeshPhysicalMaterial({ color: 0xb8b5ae, metalness: 0.88, roughness: 0.28, envMapIntensity: 0.32 }),
-    // Smoked glass / tinted acrylic core: some light passes through, dark glassy reflections.
-    drum: new MeshPhysicalMaterial({ color: 0x141517, metalness: 0, roughness: 0.08, transmission: 0.45, ior: 1.5, thickness: 0.6, attenuationColor: 0x141517, attenuationDistance: 0.4, envMapIntensity: 1.1 }),
+    // Brushed satin-silver / anodised aluminium wings, with crisp highlights along the top chamfer.
+    base: new MeshPhysicalMaterial({ color: 0xc5c2bb, metalness: 0.88, roughness: 0.24, envMapIntensity: 0.5 }),
+    // Smoked-glass shell: semi-translucent, so the dark metal core behind it shows depth and curved reflections.
+    drum: new MeshPhysicalMaterial({ color: 0x16181b, metalness: 0, roughness: 0.06, transmission: 0.55, opacity: 0.85, transparent: true, ior: 1.52, thickness: 0.4, envMapIntensity: 1.1 }),
+    core: new MeshPhysicalMaterial({ color: 0x2a2b2d, metalness: 0.9, roughness: 0.3, envMapIntensity: 0.6 }),
     bright: new MeshPhysicalMaterial({ color: 0xd6d3cc, metalness: 1, roughness: 0.2 }),
     // Satin charcoal turntable.
     platter: new MeshPhysicalMaterial({ color: 0x1a1b1d, metalness: 0.15, roughness: 0.35, envMapIntensity: 0.3 }),
@@ -229,6 +232,7 @@ export async function mountArchScene(
       o.material =
         name === "base" ? metal.base
         : name === "drum" ? metal.drum
+        : name === "drum_core" ? metal.core
         : name === "platter" ? metal.platter
         : metal.bright;
       o.receiveShadow = name === "platter" || name === "base" || name === "platter_rim";
