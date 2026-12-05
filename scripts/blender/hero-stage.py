@@ -4,12 +4,11 @@ thin back rim, a sharp faceted diamond keystone straddling the peak) and a podiu
 rounded vertical corners in dark brushed pewter #8F8B83 with a thin metal lip at the floor, a smoked-glass bay over a
 dark backing wall cut flush into its front centre, a narrower charcoal turntable disc seated 2 cm proud on its deck).
 
-Two modes, same geometry and light (warm-white key from the top left, warm ambient fill, a faint rim):
+Two modes, same geometry and light (warm-white key from the upper left, warm ambient fill):
 
-  --mode bake    Exports set.glb (geometry and UVs only) and the light baked into textures (Cycles): the plaster
-                 parts as finished colour per theme, and the shadows the set casts on the wall and floor as
-                 black-with-alpha, so they lie over the CSS wall and floor. The live three.js scene draws the plaster
-                 unlit from these textures and lights the metal itself.
+  --mode bake    Exports set.glb: geometry only (no baked light, no wall or floor planes). The live three.js scene gives
+                 every part its PBR material and lights it itself, and catches the shadows on invisible wall and floor
+                 planes, so nothing is lit twice and no plane edge shows over the CSS wall and floor.
   --mode render  Renders the still (stage-<theme>.png): the same set from the live scene's resting camera, with the
                  wall and floor as shadow catchers. It shows before the live scene loads, and under reduced motion.
 
@@ -32,7 +31,6 @@ import sys
 
 import bmesh
 import bpy
-import numpy as np
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 
@@ -64,12 +62,14 @@ TRACK_W, TRACK_H = 1.08, 2.29
 KEY_Z = ARCH_OUT_H - 0.012  # centre of the keystone: it straddles the peak and stands above the top curve
 # Podium.
 PY = -0.66  # centre of the plinth, in front of the wall
-BASE_W, BASE_D, BASE_H, BASE_R = 1.7, 1.2, 0.36, 0.12
+BASE_W, BASE_D, BASE_H, BASE_R = 1.7, 1.26, 0.36, 0.12
 BASE_FRONT = PY - BASE_D / 2
-# Glass bay: a cylinder set back behind the front face and cut off flush with it, so nothing bulges past the front.
-DRUM_R, DRUM_X, DRUM_Y = 0.38, 0.0, BASE_FRONT + 0.14
-# Charcoal turntable: narrower than the deck, seated on it and raised 2 cm, so the pewter top shows around it.
-PLATTER_R = 0.5
+# Glass bay: a slot cut into the front centre, closed by a curved glass panel whose crown is flush with the front face
+# (its sides curve back into the slot, nothing bulges past the front), a dark metal wall behind it.
+BAY_HW, BAY_D, BAY_GLASS_R = 0.36, 0.24, 0.62
+DRUM_R, DRUM_X, DRUM_Y = BAY_HW, 0.0, BASE_FRONT  # for the still's anchor points
+# Charcoal turntable: about 68% of the plinth's width, raised 2 cm, so the pewter deck shows at both sides.
+PLATTER_R = 0.57
 PLATTER_TOP = BASE_H + 0.02
 
 # Extents of the shadow planes exported for the live scene.
@@ -116,17 +116,20 @@ def principled(name, color, rough, metal=0.0, coat=0.0, aniso=0.0, bump=0.0, spe
 
 # Warm taupe limestone plaster (#D4CEC1, roughness 0.85, not metallic) for the wall, floor and moulding alike; the
 # recess a darker stone (#BEB7AA).
-PLASTER = {"light": ((212, 206, 193), (190, 183, 170)), "dark": ((36, 33, 30), (29, 27, 24))}
+# The same values as the live scene's materials (arch-scene.ts): moulding and keystone #CFC8BA (roughness 0.88), the
+# recess #B6AEA0 (roughness 0.9).
+PLASTER = {"light": ((207, 200, 186), (182, 174, 160)), "dark": ((36, 33, 30), (29, 27, 24))}
 M = {
-    "plaster": principled("plaster", srgb(*PLASTER[THEME][0]), 0.85, bump=0.05, spec=0.25),
-    "plaster_back": principled("plaster_back", srgb(*PLASTER[THEME][1]), 0.85, bump=0.05, spec=0.25),
-    # Darker brushed pewter / warm gunmetal (#8F8B83) for the plinth, the grain running across it.
-    "steel": principled("steel", srgb(143, 139, 131), 0.28, metal=0.85, aniso=0.7),
-    "steel_bright": principled("steel_bright", srgb(168, 164, 156), 0.22, metal=0.9),
-    # Smoked glass (#141618) over a dark backing wall.
-    "glass": principled("glass", srgb(20, 22, 24), 0.08, spec=0.5),
-    "core": principled("core", srgb(14, 15, 16), 0.45, metal=0.3),
-    "platter": principled("platter", srgb(24, 25, 27), 0.35, metal=0.2, spec=0.4),
+    "plaster": principled("plaster", srgb(*PLASTER[THEME][0]), 0.88, bump=0.05, spec=0.25),
+    "plaster_back": principled("plaster_back", srgb(*PLASTER[THEME][1]), 0.9, bump=0.05, spec=0.25),
+    # Darker brushed pewter / warm gunmetal (#8A867E) for the plinth, the grain running across it.
+    "steel": principled("steel", srgb(138, 134, 126), 0.36, metal=0.78, aniso=0.6),
+    "steel_bright": principled("steel_bright", srgb(160, 156, 148), 0.3, metal=0.85),
+    # Smoked glass (#15171A) over a dark metal backing wall.
+    "glass": principled("glass", srgb(21, 23, 26), 0.08, spec=0.5),
+    "core": principled("core", srgb(30, 31, 33), 0.4, metal=0.7),
+    "platter": principled("platter", srgb(24, 25, 27), 0.42, metal=0.1, spec=0.4),
+    "platter_rim": principled("platter_rim", srgb(58, 59, 62), 0.4, metal=0.6),
     "white": principled("white", (0.8, 0.8, 0.8), 0.9),
 }
 _g = M["glass"].node_tree.nodes["Principled BSDF"]
@@ -356,9 +359,10 @@ bm.free()
 base = bpy.data.objects.new("base", me)
 col.objects.link(base)
 base.data.materials.append(M["steel"])
-# The bay: the same cylinder (a hair wider) cut out of the plinth's front centre.
-bpy.ops.mesh.primitive_cylinder_add(vertices=128, radius=DRUM_R + 0.008, depth=BASE_H * 3, location=(DRUM_X, DRUM_Y, 0))
+# The bay: a slot cut out of the plinth's front centre, the full height of the plinth.
+bpy.ops.mesh.primitive_cube_add(size=1, location=(0, BASE_FRONT - 0.5 + BAY_D / 2, BASE_H / 2))
 cut = bpy.context.active_object
+cut.scale = (BAY_HW * 2, 1 + BAY_D, BASE_H * 3)
 m = base.modifiers.new("recess", "BOOLEAN")
 m.operation = "DIFFERENCE"
 m.solver = "EXACT"
@@ -374,13 +378,13 @@ base.data.materials.clear()
 base.data.materials.append(M["steel"])
 
 
-def flush_front(ob):
-    """Cuts a part off at the plinth's front plane, so it sits flush with the front face."""
-    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, BASE_FRONT - 1, BASE_H / 2))
+def keep_in_bay(ob):
+    """Trims a part to the slot, so the curved glass's crown lies on the front plane and nothing passes it."""
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, BASE_FRONT + BAY_D / 2, BASE_H / 2))
     c = bpy.context.active_object
-    c.scale = (4, 2, 4)
-    m = ob.modifiers.new("flush", "BOOLEAN")
-    m.operation = "DIFFERENCE"
+    c.scale = (BAY_HW * 2 - 0.004, BAY_D, BASE_H)
+    m = ob.modifiers.new("bay", "BOOLEAN")
+    m.operation = "INTERSECT"
     m.solver = "EXACT"
     m.object = c
     finish(ob, 30)
@@ -407,12 +411,15 @@ col.objects.link(lip)
 lip.data.materials.append(M["steel_bright"])
 lip.modifiers.new("bevel", "BEVEL").width = 0.003
 finish(lip, 35)
-# The dark backing wall inside the bay, then the smoked glass filling it, both cut flush with the front plane.
-flush_front(cyl("drum_core", DRUM_R - 0.09, 0.016, BASE_H - 0.03, "core", x=DRUM_X, y=DRUM_Y + 0.05))
-flush_front(cyl("drum", DRUM_R, 0.016, BASE_H - 0.02, "glass", x=DRUM_X, y=DRUM_Y, bevel=0.008))
-cyl("platter", PLATTER_R, BASE_H, PLATTER_TOP - BASE_H, "platter", y=PY, bevel=0.006)
+# The dark metal wall at the back of the slot, and the curved glass panel in front of it: a slice of a wide cylinder
+# whose crown touches the front plane, its sides curving back into the slot.
+box("drum_core", (BAY_HW * 2, 0.03, BASE_H - 0.03), (0, BASE_FRONT + BAY_D - 0.015, 0.016 + (BASE_H - 0.03) / 2), "core")
+keep_in_bay(cyl("drum", BAY_GLASS_R, 0.016, BASE_H - 0.03, "glass", x=0, y=BASE_FRONT + BAY_GLASS_R, verts=192))
+# Turntable: a dark gunmetal edge ring and the matte charcoal disc set into it.
+cyl("platter_rim", PLATTER_R, BASE_H, PLATTER_TOP - BASE_H, "platter_rim", y=PY, bevel=0.005)
+cyl("platter", PLATTER_R - 0.012, BASE_H + 0.004, PLATTER_TOP - BASE_H - 0.002, "platter", y=PY)
 
-SET = ["niche", "frame", "step", "track", "keystone", "base", "base_lip", "drum_core", "drum", "platter"]
+SET = ["niche", "frame", "step", "track", "keystone", "base", "base_lip", "drum_core", "drum", "platter_rim", "platter"]
 
 # ---------- light ----------
 world = bpy.data.worlds.new("world")
@@ -515,125 +522,9 @@ if MODE == "render":
     print("STAGE_JSON " + json.dumps(info))
     sys.exit(0)
 
-# ---------- bake ----------
-r.bake.margin = 16
-r.bake.use_clear = True
-
-
-def uv_unwrap(ob):
-    select_only(ob)
-    bpy.ops.object.mode_set(mode="EDIT")
-    bpy.ops.mesh.select_all(action="SELECT")
-    bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.01)
-    bpy.ops.object.mode_set(mode="OBJECT")
-
-
-def bake(ob, size, kind, pass_filter=None):
-    """Bakes into a float image through a temporary active image node; returns an (h, w, 4) linear array."""
-    w, h = size
-    img = bpy.data.images.new(f"{ob.name}-{kind}", w, h, alpha=True, float_buffer=True)
-    added = []
-    for slot in ob.material_slots:
-        nt = slot.material.node_tree
-        n = nt.nodes.new("ShaderNodeTexImage")
-        n.image = img
-        nt.nodes.active = n
-        added.append((nt, n))
-    select_only(ob)
-    if pass_filter:
-        bpy.ops.object.bake(type=kind, pass_filter=pass_filter)
-    else:
-        bpy.ops.object.bake(type=kind)
-    a = np.empty(w * h * 4, np.float32)
-    img.pixels.foreach_get(a)
-    for nt, n in added:
-        nt.nodes.remove(n)
-    bpy.data.images.remove(img)
-    return a.reshape(h, w, 4)
-
-
-def blur(a, rad):
-    """Separable box blur, twice (close to a Gaussian), over the first two axes."""
-    for _ in range(2):
-        for axis in (0, 1):
-            pad = [(rad + 1, rad) if i == axis else (0, 0) for i in range(a.ndim)]
-            c = np.cumsum(np.pad(a, pad, mode="edge"), axis=axis)
-            n = c.shape[axis]
-            a = (np.take(c, range(2 * rad + 1, n), axis=axis) - np.take(c, range(0, n - 2 * rad - 1), axis=axis)) / (2 * rad + 1)
-    return a
-
-
-def save_png(arr, path):
-    """Writes an (h, w, 4) array of 0..1 values as they are (no colour transform)."""
-    h, w = arr.shape[:2]
-    img = bpy.data.images.new(os.path.basename(path), w, h, alpha=True)
-    img.colorspace_settings.name = "Non-Color"
-    img.pixels.foreach_set(np.clip(arr, 0, 1).astype(np.float32).ravel())
-    img.filepath_raw = path
-    img.file_format = "PNG"
-    img.save()
-    bpy.data.images.remove(img)
-
-
-def lin_to_srgb(x):
-    x = np.clip(x, 0, None)
-    return np.where(x <= 0.0031308, x * 12.92, 1.055 * np.power(x, 1 / 2.4) - 0.055)
-
-
-SIZES = {"niche": 1024, "frame": 1024, "step": 1024, "track": 512, "keystone": 128}
-for n in SIZES:
-    uv_unwrap(scene.objects[n])
-planar_uv(wall, 0, 2, -WALL_X, WALL_X, 0, WALL_TOP)
-planar_uv(floor, 0, 1, -WALL_X, WALL_X, FLOOR_FRONT, 0)
-
-# Shadows on the wall and floor: diffuse light with the set in place over the light without it.
-cy.samples = 1024
-SH = {"wall_shadow": (1024, round(1024 * WALL_TOP / (2 * WALL_X))), "floor_shadow": (1024, round(1024 * -FLOOR_FRONT / (2 * WALL_X)))}
-lit = {n: bake(scene.objects[n], SH[n], "DIFFUSE", {"DIRECT", "INDIRECT"}) for n in SH}
-for n in SET:
-    scene.objects[n].hide_render = True
-bare = {n: bake(scene.objects[n], SH[n], "DIFFUSE", {"DIRECT", "INDIRECT"}) for n in SH}
-for n in SET:
-    scene.objects[n].hide_render = False
-EDGE = 0.1
-for n in SH:
-    a = blur(lit[n][..., :3].mean(axis=2), 3)
-    b = blur(bare[n][..., :3].mean(axis=2), 3)
-    shade = np.clip(1 - a / np.maximum(b, 1e-4), 0, 1)
-    shade[b < 1e-4] = 0
-    h, w = shade.shape
-    u = np.linspace(0, 1, w)[None, :]
-    v = np.linspace(0, 1, h)[:, None]
-    fade = np.minimum(np.clip(u / EDGE, 0, 1), np.clip((1 - u) / EDGE, 0, 1))
-    # The wall fades out at its top, the floor at its front (v runs bottom to top in the image).
-    fade = fade * (np.clip((1 - v) / EDGE, 0, 1) if n == "wall_shadow" else np.clip(v / EDGE, 0, 1))
-    out = np.zeros((h, w, 4))
-    out[..., 0], out[..., 1], out[..., 2] = 0.16, 0.11, 0.07
-    out[..., 3] = np.clip(shade * 1.15, 0, 1) * fade
-    save_png(out, os.path.join(OUT, f"bake-{n}.png"))
-
-# Plaster parts, per theme: full light, scaled so the frame's face matches the CSS wall colour of that theme.
-cy.samples = 512
-TARGET = {"light": (212, 206, 193), "dark": (46, 41, 37)}
-for theme in ("light", "dark"):
-    M["plaster"].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*srgb(*PLASTER[theme][0]), 1)
-    M["plaster_back"].node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*srgb(*PLASTER[theme][1]), 1)
-    baked = {n: bake(scene.objects[n], (s, s), "COMBINED") for n, s in SIZES.items()}
-    f = baked["frame"]
-    face = f[f[..., 3] > 0.5][:, :3]
-    # Soft film curve y = 1 - exp(-k x) per channel, with k set so the frame's median lands on the target colour:
-    # highlights roll off instead of clipping, as in the still.
-    target = np.array([srgb_to_lin(c) for c in TARGET[theme]])
-    k = -np.log(1 - target) / np.median(face, axis=0)
-    print("CURVE", theme, k)
-    for n, a in baked.items():
-        out = np.ones_like(a)
-        out[..., :3] = lin_to_srgb(1 - np.exp(-blur(a[..., :3], 1) * k))
-        save_png(out, os.path.join(OUT, f"bake-{n}-{theme}.png"))
-
 # Geometry for the live scene.
 for o in scene.objects:
-    o.select_set(o.name in SET + ["wall_shadow", "floor_shadow"])
+    o.select_set(o.name in SET)
 bpy.ops.export_scene.gltf(
     filepath=os.path.join(OUT, "set.glb"),
     export_format="GLB",
@@ -644,4 +535,4 @@ bpy.ops.export_scene.gltf(
     export_texcoords=True,
     export_normals=True,
 )
-print("BAKE_DONE")
+print("EXPORT_DONE")

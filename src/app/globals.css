@@ -506,17 +506,17 @@
    transparent apart from their shadows, so it sits on the CSS wall and floor. The box is the stage widened to [-25%, 125%] by [-2%, 112%]; the phone size loads on narrow
    screens and the dark render under .dark. The store shell clips anything here that runs past the screen edge. */
 .stage-render {
-  background: url("/hero/stage-light.webp") center / 100% 100% no-repeat;
+  background: url("/hero/stage-light.webp?v=5") center / 100% 100% no-repeat;
 }
 .dark .stage-render {
-  background-image: url("/hero/stage-dark.webp");
+  background-image: url("/hero/stage-dark.webp?v=5");
 }
 @media (max-width: 40rem) {
   .stage-render {
-    background-image: url("/hero/stage-light-sm.webp");
+    background-image: url("/hero/stage-light-sm.webp?v=5");
   }
   .dark .stage-render {
-    background-image: url("/hero/stage-dark-sm.webp");
+    background-image: url("/hero/stage-dark-sm.webp?v=5");
   }
 }
 /* Studio floor: a seamless cyclorama, fading in from the wall with no line where they meet, a pool of light around

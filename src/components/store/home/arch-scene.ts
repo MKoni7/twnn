@@ -1,8 +1,9 @@
 import {
   ACESFilmicToneMapping,
   AmbientLight,
+  BackSide,
   Box3,
-  CanvasTexture,
+  BoxGeometry,
   DirectionalLight,
   DoubleSide,
   Group,
@@ -11,8 +12,8 @@ import {
   MeshBasicMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
-  PCFShadowMap,
   PerspectiveCamera,
+  PlaneGeometry,
   PMREMGenerator,
   Raycaster,
   Vector2,
@@ -22,8 +23,8 @@ import {
   ShadowMaterial,
   SRGBColorSpace,
   Texture,
-  TextureLoader,
   Vector3,
+  VSMShadowMap,
   WebGLRenderer,
   type Material,
   type Object3D,
@@ -34,11 +35,11 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { ARCH_PIECES, type ArchPiece } from "./arch-pieces";
 
 /**
- * Home hero 3D set. The niche and podium come from Blender (scripts/blender/hero-stage.py exports public/hero/set.glb
- * and bakes its light into public/hero/bake-*.webp). The plaster parts draw unlit from their baked textures; the
- * shadows the set casts on the wall and floor are baked too, as black-with-alpha planes over the CSS wall and floor.
- * The podium (brushed pewter plinth with a metal lip, flush smoked-glass bay, charcoal turntable) is lit live, and
- * only the turntable turns.
+ * Home hero 3D set. The niche and podium come from Blender (scripts/blender/hero-stage.py exports public/hero/set.glb,
+ * geometry only). Every part gets its PBR material here and is lit live by one key and an ambient fill, the same as
+ * the still behind the canvas, so the cross-fade does not jump. The canvas is transparent: the wall and floor are the
+ * page's CSS, and invisible shadow catchers put the set's soft shadows on them. The podium is a brushed pewter plinth
+ * with a metal lip, a flush curved smoked-glass bay and a charcoal turntable; only the turntable turns.
  *
  * The pieces (meshopt GLBs listed in arch-pieces.ts) float over the platter, cast a real shadow on it and on the back
  * of the niche, and take turns: `show(i)` slides the current one out and spins the next one in. The first piece loads
@@ -60,23 +61,23 @@ const CAM_Z = 4.5;
 const DIST = CAM_Z - WALL_Z;
 const STAGE_H = 2.6;
 const STAGE_TOP = 2.52;
-/** Platter centre (front of the wall) and top, and where the piece floats, from the render script. */
+/** Platter centre (front of the wall) and where the piece floats, from the render script. */
 const PLATTER_Z = WALL_Z + 0.66;
-const PLATTER_TOP = 0.38;
 const PIECE_Y = 1.25;
 /** World size of a piece: its `fit` scaled, capped so a long piece (the sneaker) never reaches back into the wall. */
 const pieceScale = (p: ArchPiece) => Math.min(p.fit * 0.44, 1.2) / p.fit;
 const NICHE = { w: 1.18, h: 2.35, back: WALL_Z - 0.34 };
-const BAKED = ["niche", "frame", "step", "track", "keystone"] as const;
-/** Tint on the baked plaster (linear): the moulding's lit face sits just above the CSS wall colour (#D4CEC1), and
- * the recess (niche and its back rim) reads as the darker stone (#BEB7AA). */
-const PLASTER_TINT: Record<"light" | "dark", { face: [number, number, number]; recess: [number, number, number] }> = {
-  light: { face: [0.76, 0.75, 0.73], recess: [0.61, 0.6, 0.585] },
-  dark: { face: [0.36, 0.35, 0.36], recess: [0.36, 0.35, 0.36] },
-};
-const plasterTint = (name: string, t: "light" | "dark") => PLASTER_TINT[t][name === "niche" || name === "track" ? "recess" : "face"];
+/** Bump when the files in public/hero change, so browsers fetch the new set instead of a cached one. */
+const ASSET_V = 5;
+/** Matte plaster colours (moulding and keystone; recess) per theme: the same values as hero-stage.py. */
+const PLASTER = { light: { face: 0xcbc6ba, recess: 0xb3ada2 }, dark: { face: 0x24211e, recess: 0x1d1b18 } };
+/** The plaster takes no room reflection: lit by the key and fill alone it matches the still's matte taupe (with
+ * reflection on top it washes out to cream, the old reload pop). */
+const PLASTER_ENV = 0;
+/** Strength of the soft shadows the set casts on the CSS wall and floor. */
+const SHADOW = { light: 0.22, dark: 0.4 };
 /** Light levels per theme: the dark wall wants dimmer metal and a softer key. */
-const LIGHT = { light: { env: 0.6, key: 2.2, fill: 0.5 }, dark: { env: 0.35, key: 1.3, fill: 0.25 } };
+const LIGHT = { light: { env: 1, key: 1.2, fill: 0.45 }, dark: { env: 0.18, key: 0.9, fill: 0.3 } };
 /** Resting turn of the piece: a slight three-quarter view (about 18 degrees). */
 const REST_YAW = 0.31;
 /** The rig's base yaw: each piece's own `yaw` in arch-pieces.ts already faces it to the camera through this. */
@@ -105,33 +106,8 @@ function keepLeftShoe(root: Object3D) {
   });
 }
 
-/** A machined sheen for the platter: a faint turning sector in the roughness, so its slow spin catches the light. */
-function platterSheen() {
-  const c = document.createElement("canvas");
-  c.width = c.height = 256;
-  const ctx = c.getContext("2d");
-  if (ctx) {
-    const g = ctx.createConicGradient(0, 128, 128);
-    g.addColorStop(0, "#5a5a5a");
-    g.addColorStop(0.18, "#2a2a2a");
-    g.addColorStop(0.5, "#4a4a4a");
-    g.addColorStop(0.72, "#262626");
-    g.addColorStop(1, "#5a5a5a");
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 256, 256);
-    // Fine concentric turning marks.
-    ctx.strokeStyle = "rgba(255,255,255,0.05)";
-    for (let r = 6; r < 128; r += 3) {
-      ctx.beginPath();
-      ctx.arc(128, 128, r, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-  }
-  return new CanvasTexture(c);
-}
-
-/** The niche's back wall as an arch, to catch the piece's shadow. */
-function archShape(w: number, h: number) {
+/** An arch outline (w wide, h tall, standing on y = 0). */
+function archPath(w: number, h: number) {
   const r = w / 2;
   const s = new Shape();
   s.moveTo(-r, 0);
@@ -139,7 +115,32 @@ function archShape(w: number, h: number) {
   s.absarc(0, h - r, r, Math.PI, 0, true);
   s.lineTo(r, 0);
   s.lineTo(-r, 0);
-  return new ShapeGeometry(s, 48);
+  return s;
+}
+
+/** The niche's back wall as an arch, to catch the piece's shadow. */
+const archShape = (w: number, h: number) => new ShapeGeometry(archPath(w, h), 48);
+
+/**
+ * The room the set reflects, like the Blender still's: a warm taupe plaster studio (the wall colour) with a soft
+ * warm-white panel at the upper left where the key is, so the pewter and glass pick up the wall's warmth, not grey.
+ */
+function studioRoom() {
+  const room = new Scene();
+  const walls = new Mesh(new BoxGeometry(24, 14, 24), new MeshBasicMaterial({ color: 0xd4cec1, side: BackSide }));
+  walls.position.y = 5;
+  const panel = (w: number, h: number, strength: number, x: number, y: number, z: number) => {
+    const m = new MeshBasicMaterial({ color: 0xfff6e8 });
+    m.color.multiplyScalar(strength);
+    const p = new Mesh(new PlaneGeometry(w, h), m);
+    p.position.set(x, y, z);
+    p.lookAt(0, 1, 0);
+    room.add(p);
+  };
+  room.add(walls);
+  panel(5, 4, 3.2, -6, 7, 6);
+  panel(8, 3, 1.1, 0, 11.5, 0);
+  return room;
 }
 
 const isDark = () => document.documentElement.classList.contains("dark");
@@ -155,97 +156,104 @@ export async function mountArchScene(
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.92;
+  renderer.toneMappingExposure = 0.88;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PCFShadowMap;
+  // Variance shadows: wide, smooth penumbras like the still's area light (PCF gave a hard band across the recess).
+  renderer.shadowMap.type = VSMShadowMap;
 
   const scene = new Scene();
   const pmrem = new PMREMGenerator(renderer);
   const envTexture = pmrem.fromScene(new RoomEnvironment(), 0.02).texture;
-  scene.environment = envTexture;
+  const studioTexture = pmrem.fromScene(studioRoom(), 0.03).texture;
+  scene.environment = studioTexture;
   scene.environmentIntensity = 0.85;
 
   const camera = new PerspectiveCamera(35, 1, 0.1, 60);
   camera.position.set(0, CAM_Y, CAM_Z);
 
-  // Warm-white key from the upper left (the same position as the baked key in hero-stage.py; casts the piece's soft
-  // shadow down-right onto the platter), a faint rim from the back right for the edges of the piece and the podium, and
-  // a warm taupe fill (#CFC8BA).
-  const key = new DirectionalLight(0xfff6e8, 2.2);
+  // One warm-white key from the upper left (the same position as the key in hero-stage.py), with soft shadows, and a
+  // subtle warm ambient fill (#CFC8BA). Nothing in the set is pre-lit, so this is the only light on it; the metal and
+  // glass also reflect the warm studio room. Levels are calibrated against the still, so the cross-fade does not jump.
+  const key = new DirectionalLight(0xfff6e8, LIGHT.light.key);
   key.position.set(-5, 7, 5);
-  key.target.position.set(0, PLATTER_TOP, PLATTER_Z);
+  key.target.position.set(0, 1, WALL_Z);
   key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  key.shadow.radius = 8;
-  key.shadow.bias = -0.0006;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.radius = 24;
+  key.shadow.blurSamples = 25;
+  key.shadow.bias = -0.0003;
   key.shadow.normalBias = 0.02;
-  Object.assign(key.shadow.camera, { left: -1.6, right: 1.6, top: 1.8, bottom: -1.4, near: 4, far: 17 });
-  const rim = new DirectionalLight(0xf3eee4, 0.9);
-  rim.position.set(3, 3, WALL_Z - 1.5);
-  const fill = new HemisphereLight(0xcfc8ba, 0xa89b84, 0.5);
-  scene.add(key, key.target, rim, fill, new AmbientLight(0xcfc8ba, 0.12));
+  Object.assign(key.shadow.camera, { left: -3.2, right: 3.2, top: 3, bottom: -3, near: 3, far: 20 });
+  const fill = new AmbientLight(0xcfc8ba, LIGHT.light.fill);
+  scene.add(key, key.target, fill);
 
   // ---- the set ----
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  const texLoader = new TextureLoader();
-  const loadTex = async (url: string) => {
-    const t = await texLoader.loadAsync(url);
-    t.flipY = false;
-    t.colorSpace = SRGBColorSpace;
-    t.anisotropy = 4;
-    return t;
-  };
   const theme = (): "light" | "dark" => (isDark() ? "dark" : "light");
-  const [setGltf, wallShadow, floorShadow, ...plaster] = await Promise.all([
-    loader.loadAsync("/hero/set.glb"),
-    loadTex("/hero/bake-wall_shadow.webp"),
-    loadTex("/hero/bake-floor_shadow.webp"),
-    ...BAKED.map((n) => loadTex(`/hero/bake-${n}-${theme()}.webp`)),
-  ]);
+  const setGltf = await loader.loadAsync(`/hero/set.glb?v=${ASSET_V}`);
   const set = setGltf.scene;
   set.position.z = WALL_Z;
-  const textures: Texture[] = [wallShadow, floorShadow, ...plaster];
-  const plasterMats = new Map<string, MeshBasicMaterial>();
-  const metal = {
-    // Darker brushed pewter / warm gunmetal plinth.
-    base: new MeshPhysicalMaterial({ color: 0x8f8b83, metalness: 0.85, roughness: 0.28, envMapIntensity: 0.5 }),
-    // Smoked glass in the flush front bay, over a dark backing wall.
-    drum: new MeshPhysicalMaterial({ color: 0x141618, metalness: 0, roughness: 0.08, transmission: 0.45, ior: 1.5, thickness: 0.4, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 1.4 }),
-    core: new MeshPhysicalMaterial({ color: 0x0e0f10, metalness: 0.3, roughness: 0.45, envMapIntensity: 0.3 }),
-    // The thin metal lip along the plinth's bottom edge.
-    bright: new MeshPhysicalMaterial({ color: 0xa8a49c, metalness: 0.9, roughness: 0.22 }),
-    // Matte charcoal turntable.
-    platter: new MeshPhysicalMaterial({ color: 0x18191b, metalness: 0.15, roughness: 0.35, envMapIntensity: 0.3 }),
+  // Matte plaster, lit live: the moulding and keystone in warm taupe, the recess a darker limestone.
+  const plaster = {
+    face: new MeshStandardMaterial({ color: PLASTER[theme()].face, roughness: 0.88, metalness: 0, envMapIntensity: PLASTER_ENV }),
+    recess: new MeshStandardMaterial({ color: PLASTER[theme()].recess, roughness: 0.9, metalness: 0, envMapIntensity: PLASTER_ENV }),
   };
-  const sheen = platterSheen();
-  metal.platter.roughnessMap = sheen;
-  textures.push(sheen);
+  const metal = {
+    // Darker brushed pewter / warm gunmetal plinth: rough, and reflecting the warm room, not a bright light, so it
+    // reads taupe-pewter as in the still, with no white glare on its corners.
+    base: new MeshPhysicalMaterial({ color: 0x8a867e, metalness: 0.78, roughness: 0.36, envMapIntensity: 2.8 }),
+    // Curved smoked-glass panel, flush with the front, over a dark metal wall that shows through it. Plain alpha
+    // blending: three's transmission pass rendered it solid black here.
+    drum: new MeshPhysicalMaterial({ color: 0x15171a, metalness: 0, roughness: 0.08, opacity: 0.8, transparent: true, ior: 1.5, envMapIntensity: 2.5 }),
+    core: new MeshPhysicalMaterial({ color: 0x6a645c, metalness: 0.7, roughness: 0.4, envMapIntensity: 1.5 }),
+    // The thin metal lip along the plinth's bottom edge.
+    lip: new MeshPhysicalMaterial({ color: 0xa09c94, metalness: 0.85, roughness: 0.3, envMapIntensity: 2.4 }),
+    // Matte charcoal turntable (no room reflection, so it stays charcoal) in a dark gunmetal edge ring.
+    platter: new MeshPhysicalMaterial({ color: 0x141517, metalness: 0.1, roughness: 0.58, envMapIntensity: 0 }),
+    rim: new MeshPhysicalMaterial({ color: 0x3a3b3e, metalness: 0.6, roughness: 0.4, envMapIntensity: 0.5 }),
+  };
   let platter: Object3D | null = null;
   set.traverse((o) => {
     if (!(o instanceof Mesh)) return;
     const name = o.name;
     const old = o.material as Material;
-    if (name === "wall_shadow" || name === "floor_shadow") {
-      o.material = new MeshBasicMaterial({ map: name === "wall_shadow" ? wallShadow : floorShadow, transparent: true, depthWrite: false, toneMapped: false });
-      o.renderOrder = -1;
-    } else if ((BAKED as readonly string[]).includes(name)) {
-      const m = new MeshBasicMaterial({ map: plaster[BAKED.indexOf(name as (typeof BAKED)[number])], toneMapped: false });
-      m.color.setRGB(...plasterTint(name, theme()));
-      plasterMats.set(name, m);
-      o.material = m;
-    } else {
-      o.material =
-        name === "base" ? metal.base
-        : name === "drum" ? metal.drum
-        : name === "drum_core" ? metal.core
-        : name === "platter" ? metal.platter
-        : metal.bright;
-      o.receiveShadow = name === "platter" || name === "base";
-      if (name === "platter") platter = o;
-    }
+    o.material =
+      name === "niche" || name === "track" ? plaster.recess
+      : name === "frame" || name === "step" || name === "keystone" ? plaster.face
+      : name === "base" ? metal.base
+      : name === "base_lip" ? metal.lip
+      : name === "drum" ? metal.drum
+      : name === "drum_core" ? metal.core
+      : name === "platter" ? metal.platter
+      : metal.rim;
+    o.castShadow = name !== "drum";
+    o.receiveShadow = true;
+    if (name === "platter") platter = o;
     old.dispose();
   });
   scene.add(set);
+
+  // Invisible shadow catchers: the CSS wall and floor show through everywhere except where the set (or the piece)
+  // casts a soft shadow. The wall catcher leaves the niche opening clear; both run far past the canvas, so no edge
+  // of them is ever seen.
+  const shadowMat = new ShadowMaterial({ opacity: SHADOW[theme()], color: 0x2a1c10 });
+  const wallShape = new Shape();
+  wallShape.moveTo(-12, 0);
+  wallShape.lineTo(12, 0);
+  wallShape.lineTo(12, 10);
+  wallShape.lineTo(-12, 10);
+  wallShape.lineTo(-12, 0);
+  wallShape.holes.push(archPath(NICHE.w + 0.01, NICHE.h + 0.005));
+  const wallCatch = new Mesh(new ShapeGeometry(wallShape, 48), shadowMat);
+  wallCatch.position.z = WALL_Z + 0.001;
+  wallCatch.receiveShadow = true;
+  // The floor catcher starts a little in front of the wall: seen edge-on at the back, the soft shadow map would
+  // otherwise draw a thin dark line across the canvas where floor meets wall.
+  const floorCatch = new Mesh(new PlaneGeometry(24, 14), shadowMat);
+  floorCatch.rotation.x = -Math.PI / 2;
+  floorCatch.position.set(0, 0.001, WALL_Z + 0.1 + 7);
+  floorCatch.receiveShadow = true;
+  scene.add(wallCatch, floorCatch);
 
   function setLights(t: "light" | "dark") {
     scene.environmentIntensity = LIGHT[t].env;
@@ -260,35 +268,21 @@ export async function mountArchScene(
   backShadow.receiveShadow = true;
   scene.add(backShadow);
 
-  // Dark mode swaps the plaster textures (fetched the first time they are needed).
+  // Dark mode: darker plaster and dimmer light.
   if (theme() === "dark") (backShadow.material as ShadowMaterial).opacity = 0.4;
-  const themed = new Map<string, Texture[]>([[theme(), plaster]]);
   let shownTheme = theme();
-  async function applyTheme() {
+  function applyTheme() {
     const t = theme();
     if (t === shownTheme) return;
     shownTheme = t;
-    let pack = themed.get(t);
-    if (!pack) {
-      pack = await Promise.all(BAKED.map((n) => loadTex(`/hero/bake-${n}-${t}.webp`)));
-      themed.set(t, pack);
-      textures.push(...pack);
-    }
-    if (disposed || shownTheme !== t) return;
-    const maps = pack;
-    BAKED.forEach((n, i) => {
-      const m = plasterMats.get(n);
-      if (m) {
-        m.map = maps[i]!;
-        m.color.setRGB(...plasterTint(n, t));
-        m.needsUpdate = true;
-      }
-    });
+    plaster.face.color.set(PLASTER[t].face);
+    plaster.recess.color.set(PLASTER[t].recess);
+    shadowMat.opacity = SHADOW[t];
     (backShadow.material as ShadowMaterial).opacity = t === "dark" ? 0.4 : 0.22;
     setLights(t);
     loop();
   }
-  const themeWatch = new MutationObserver(() => void applyTheme());
+  const themeWatch = new MutationObserver(applyTheme);
   themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 
   // ---- thumbnails: each piece rendered once, small and transparent, through the same renderer ----
@@ -342,6 +336,8 @@ export async function mountArchScene(
     turn.traverse((o) => {
       if (!(o instanceof Mesh)) return;
       o.castShadow = true;
+      // Grounded studio contrast: less room reflection than the default.
+      if (o.material instanceof MeshStandardMaterial) o.material.envMapIntensity = 0.65;
       if (o.material instanceof MeshStandardMaterial && p.fabric) {
         const m = o.material;
         m.roughness = p.fabric.roughness;
@@ -631,8 +627,8 @@ export async function mountArchScene(
           }
         }
       });
-      for (const tex of textures) tex.dispose();
       envTexture.dispose();
+      studioTexture.dispose();
       pmrem.dispose();
       renderer.dispose();
       renderer.domElement.remove();
