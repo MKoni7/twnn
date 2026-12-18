@@ -1,7 +1,7 @@
 # PROJECT — China Sourcing Commerce Platform
 
 > Authoritative summary. Read this first, every session. Details live in the linked documents; this file does not repeat them.
-> Original business specification: [`../china_sourcing_platform_handoff.md`](../china_sourcing_platform_handoff.md) (never edited).
+> Original business specification: [`HANDOFF_SPEC.md`](HANDOFF_SPEC.md) (never edited).
 
 ## Purpose
 

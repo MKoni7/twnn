@@ -1,6 +1,6 @@
 # REQUIREMENTS MATRIX
 
-Every section of `china_sourcing_platform_handoff.md` → status → where specified → milestone → how verified. Status legend in [PROJECT.md](PROJECT.md#requirement-status-labels-used-across-all-docs).
+Every section of `HANDOFF_SPEC.md` → status → where specified → milestone → how verified. Status legend in [PROJECT.md](PROJECT.md#requirement-status-labels-used-across-all-docs).
 
 | § | Requirement | Status | Spec | M | Verification |
 |---|---|---|---|---|---|

@@ -13,7 +13,7 @@ Request-and-quote sourcing commerce platform (catalogue → order request → qu
 2. Read [`docs/PROJECT.md`](docs/PROJECT.md) only when the task touches the stack, locked rules or the doc map.
 3. Load only the specialized docs the task needs.
 
-`china_sourcing_platform_handoff.md` is the original business specification. **Never edit it** (a hook enforces this). Docs interpret it; [`docs/DECISIONS.md`](docs/DECISIONS.md) records every ruling that refines it. Grep DECISIONS.md for the id you need; do not read it whole.
+`docs/HANDOFF_SPEC.md` is the original business specification. **Never edit it** (a hook enforces this). Docs interpret it; [`docs/DECISIONS.md`](docs/DECISIONS.md) records every ruling that refines it. Grep DECISIONS.md for the id you need; do not read it whole.
 
 ## Non-negotiables (details in PROJECT.md / SECURITY.md)
 - No customer accounts; order access only via hashed, revocable token — never by order number.

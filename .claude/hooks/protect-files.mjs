@@ -6,7 +6,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-const HANDOFF = "china_sourcing_platform_handoff.md";
+const HANDOFF = "docs/HANDOFF_SPEC.md";
 const ORCHESTRATOR_ONLY = [/^docs\//, /^CLAUDE\.md$/, /^src\/contracts\//, /^src\/components\/ui\//, /^\.claude\//, /^\.github\//];
 // `>` redirection counts as a write, except stderr/fd redirects such as `2>` and `>&`.
 const SHELL_WRITE = /((?<![0-9&])>(?!&)|\bset-content\b|\badd-content\b|\bout-file\b|\bremove-item\b|\bmove-item\b|\brename-item\b|\bcopy-item\b|\brm\b|\bmv\b|\bcp\b|\btee\b|\btruncate\b|sed\s+-i|perl\s+-i|git\s+(checkout|restore|rm|mv)\b)/i;
@@ -41,13 +41,13 @@ if (["Write", "Edit", "MultiEdit", "NotebookEdit"].includes(tool)) {
   const target = ti.file_path ?? ti.notebook_path;
   if (!target) process.exit(0);
   const r = rel(target);
-  if (r.toLowerCase() === HANDOFF) block(`${HANDOFF} is the immutable original specification.`);
+  if (r.toLowerCase() === HANDOFF.toLowerCase()) block(`${HANDOFF} is the immutable original specification.`);
   if (isSubagent && ORCHESTRATOR_ONLY.some((re) => re.test(r))) {
     block(`${r} is orchestrator-owned. Return a Contract/Decision Request instead (docs/AGENTS.md).`);
   }
 } else if (tool === "Bash" || tool === "PowerShell") {
   const cmd = String(ti.command ?? "");
-  if (cmd.toLowerCase().includes(HANDOFF) && SHELL_WRITE.test(cmd)) {
+  if (cmd.toLowerCase().includes(HANDOFF.toLowerCase()) && SHELL_WRITE.test(cmd)) {
     block(`shell command appears to modify ${HANDOFF}. Read it with Read/cat/git show instead.`);
   }
 }

@@ -1,4 +1,4 @@
-// Handoff numeric examples (china_sourcing_platform_handoff.md §18-41, docs/PRICING_ENGINE.md,
+// Handoff numeric examples (docs/HANDOFF_SPEC.md §18-41, docs/PRICING_ENGINE.md,
 // docs/SHIPPING_ENGINE.md §7). Plain data only (no imports) so unit, integration and e2e tests
 // can share it. Money is integer cents/fen; rates are decimal strings.
 
