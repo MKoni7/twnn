@@ -7,5 +7,9 @@ allowBuilds:
   core-js: false
 
 # Patched uuid for exceljs (GHSA-w5hq-g745-h8pq)
+# Patched transitive deps flagged by pnpm audit (high/critical), 2026-12-18
 overrides:
   uuid: ">=11.1.1"
+  vite: ">=8.3.7"
+  dompurify: ">=3.5.0"
+  unzipper: ">=0.12.5"
